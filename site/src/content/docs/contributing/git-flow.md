@@ -15,7 +15,7 @@ Open pull requests against `develop`.
 
 ## Versions
 
-Until 1.0, each release raises the middle number: 0.3.0, 0.4.0, 0.5.0… The version is in
+Until 1.0, each release raises the middle number: 0.4.0, 0.5.0, 0.6.0… The version is in
 `backend/pyproject.toml`, `backend/src/wirefly/__init__.py`, `frontend/package.json` and `site/package.json`.
 
 ## A release
