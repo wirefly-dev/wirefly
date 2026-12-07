@@ -5,8 +5,8 @@ import os
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from bluenode.runtime import FlowDef, NodeDef
-from bluenode.subflows import IN, OUT, PREFIX, SubflowDef, expand, find_cycle
+from wirefly.runtime import FlowDef, NodeDef
+from wirefly.subflows import IN, OUT, PREFIX, SubflowDef, expand, find_cycle
 
 EXAMPLES = int(os.environ.get("FUZZ_EXAMPLES", "20")) * 5
 SUBFLOW_IDS = ["a", "b", "c"]

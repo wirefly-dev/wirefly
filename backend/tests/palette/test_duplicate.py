@@ -1,4 +1,4 @@
-"""Tests for duplicating a palette node into a project node (src/bluenode/palette/duplicate.py).
+"""Tests for duplicating a palette node into a project node (src/wirefly/palette/duplicate.py).
 
 Every built-in node type is duplicated into a file that the Studio validates (in its worker)
 and registers under the new type. A real default registry and a Studio on `tmp_path`.
@@ -12,11 +12,11 @@ from pathlib import Path
 
 import pytest
 
-from bluenode.events import EventBus
-from bluenode.node import Node
-from bluenode.palette.duplicate import duplicate_source
-from bluenode.registry import Registry, default_registry
-from bluenode.studio.service import MODULE_PREFIX, Studio
+from wirefly.events import EventBus
+from wirefly.node import Node
+from wirefly.palette.duplicate import duplicate_source
+from wirefly.registry import Registry, default_registry
+from wirefly.studio.service import MODULE_PREFIX, Studio
 
 BUILTINS = [(d["type"], d["label"]) for d in default_registry().describe() if d["source"] == "builtin"]
 
@@ -33,7 +33,7 @@ def studio(tmp_path: Path, registry: Registry) -> Studio:
 
 @pytest.fixture(autouse=True)
 def cleanup_modules():
-    """Project nodes are imported under `bluenode_project_nodes.*`; drop them after each test."""
+    """Project nodes are imported under `wirefly_project_nodes.*`; drop them after each test."""
     yield
     for key in [k for k in sys.modules if k.startswith(MODULE_PREFIX)]:
         del sys.modules[key]
@@ -41,7 +41,7 @@ def cleanup_modules():
 
 SHAPES = textwrap.dedent(
     '''
-    from bluenode.node import Node
+    from wirefly.node import Node
 
 
     def scale(value):
@@ -150,13 +150,13 @@ def test_duplicate_route_saves_a_project_node_and_a_pack_node(tmp_path) -> None:
     """Through the API: a built-in and a node of a pack become project nodes, opened in the Studio."""
     from fastapi.testclient import TestClient
 
-    from bluenode.registry import default_registry
-    from bluenode.server import create_app
+    from wirefly.registry import default_registry
+    from wirefly.server import create_app
 
     pack = tmp_path / "nodes" / "packs" / "demo"
     pack.mkdir(parents=True)
     (pack / "shout.py").write_text(
-        "from bluenode.node import Node\n\n\nclass Shout(Node):\n"
+        "from wirefly.node import Node\n\n\nclass Shout(Node):\n"
         '    """Shouts the payload."""\n\n    type = "shout"\n    label = "Shout"\n\n'
         "    async def on_message(self, msg, send):\n        msg['payload'] = str(msg['payload']).upper()\n        await send(msg)\n"
     )

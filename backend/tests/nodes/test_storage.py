@@ -11,10 +11,10 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from bluenode.nodes.storage import NODES, FileIn, FileOut
-from bluenode.registry import default_registry
-from bluenode.runtime import FlowDef, NodeDef, Runtime
-from bluenode.testing import NodeHarness
+from wirefly.nodes.storage import NODES, FileIn, FileOut
+from wirefly.registry import default_registry
+from wirefly.runtime import FlowDef, NodeDef, Runtime
+from wirefly.testing import NodeHarness
 
 REG = default_registry()
 
@@ -694,7 +694,7 @@ async def test_lines_do_not_share_nested_objects(tmp_path):
 
 
 async def test_file_in_reads_the_file_a_watch_node_reports(tmp_path, monkeypatch):
-    from bluenode.nodes.watch import Watch
+    from wirefly.nodes.watch import Watch
 
     monkeypatch.chdir(tmp_path)  # not the watched folder: a bare file name would be looked up here
     inbox = tmp_path / "inbox"

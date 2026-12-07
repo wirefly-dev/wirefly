@@ -6,7 +6,7 @@ from pathlib import Path
 
 from mcp.client import Client
 
-from bluenode.widgets import AI_MARKER
+from wirefly.widgets import AI_MARKER
 
 from .test_mcp import call, fails, running
 
@@ -64,5 +64,5 @@ async def test_tool_descriptions_teach_the_api(tmp_path: Path) -> None:
         async with Client(app.state.mcp) as c:
             tools = {t.name: t.description or "" for t in (await c.list_tools()).tools}
     doc = tools["write_widget"]
-    for word in ("bluenode.onValue", "bluenode.send", "bluenode.set", "--bn-accent", "2 MB", "ui-html", "network"):
+    for word in ("wirefly.onValue", "wirefly.send", "wirefly.set", "--bn-accent", "2 MB", "ui-html", "network"):
         assert word in doc, word

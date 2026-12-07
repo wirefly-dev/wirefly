@@ -10,9 +10,9 @@ from __future__ import annotations
 import json
 import math
 
-from bluenode.events import sanitize
-from bluenode.nodes.dashboard import NODES, UiHtml
-from bluenode.testing import NodeHarness
+from wirefly.events import sanitize
+from wirefly.nodes.dashboard import NODES, UiHtml
+from wirefly.testing import NodeHarness
 
 
 def harness(config: dict | None = None) -> NodeHarness:

@@ -12,10 +12,10 @@ cd site && npm run build           # the site: node reference, links, base path
 
 ## Develop the UI
 
-Run BlueNode as usual, then the UI's dev server, which reloads as you edit and sends the API calls to it:
+Run Wirefly as usual, then the UI's dev server, which reloads as you edit and sends the API calls to it:
 
 ```bash
-cd backend && uv run bluenode run ../examples/home
+cd backend && uv run wirefly run ../examples/home
 cd frontend && npm run dev          # http://localhost:5173, API proxied to :1890
 ```
 
@@ -46,8 +46,8 @@ Run it from the repository:
 ```bash
 cd frontend && npm run build && cd ..
 cd backend && uv sync --extra desktop
-uv run bluenode-desktop            # your own project, in your user data folder
-uv run bluenode-desktop ~/my-home  # or any project folder
+uv run wirefly-desktop            # your own project, in your user data folder
+uv run wirefly-desktop ~/my-home  # or any project folder
 ```
 
 The Linux release is built in Ubuntu 22.04 so that it runs on older systems; build it the same way from any
@@ -61,8 +61,8 @@ docker run --rm -v "$PWD":/src:ro -v /tmp/bn-linux:/out -e OWNER="$(id -u):$(id 
 A standalone build — one folder, no Python needed on the target:
 
 ```bash
-uv run --project backend --extra desktop --with pyinstaller --with uv pyinstaller desktop/bluenode.spec
-dist/BlueNode/BlueNode
+uv run --project backend --extra desktop --with pyinstaller --with uv pyinstaller desktop/wirefly.spec
+dist/Wirefly/Wirefly
 ```
 
 ## Continuous integration

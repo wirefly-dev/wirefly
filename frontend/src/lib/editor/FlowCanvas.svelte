@@ -12,7 +12,7 @@
   import { Plus, ZoomIn, ZoomOut, Maximize, Wand2, Map as MapIcon, Undo2, Redo2, Boxes, X, FileUp, Pencil, Trash2, UserCheck } from '@lucide/svelte';
   import { live } from '../stores/live.svelte';
   import type { ClipboardData } from '../stores/flows.svelte';
-  import BlueNode from './BlueNode.svelte';
+  import Wirefly from './Wirefly.svelte';
   import DeleteFlowDialog from './DeleteFlowDialog.svelte';
   import CanvasApi, { type FlowApi } from './CanvasApi.svelte';
   import { nodeCornerAt } from './dropposition';
@@ -66,7 +66,7 @@
     return !!kind && provided(c.source) === kind;
   }
 
-  const nodeTypes: NodeTypes = { bn: BlueNode as NodeTypes[string] };
+  const nodeTypes: NodeTypes = { bn: Wirefly as NodeTypes[string] };
   const edgeTypes: EdgeTypes = { pulse: PulseEdge, service: ServiceEdge };
 
   // The helpers of the <SvelteFlow> on screen, handed over by <CanvasApi> from inside it (see there
@@ -148,7 +148,7 @@
     if (text) {
       try {
         const parsed = JSON.parse(text);
-        if (parsed?.bluenode === 1 && Array.isArray(parsed.nodes)) data = parsed;
+        if (parsed?.wirefly === 1 && Array.isArray(parsed.nodes)) data = parsed;
       } catch {
         // not ours: ignore
       }
@@ -222,7 +222,7 @@
   function ondrop(e: DragEvent) {
     e.preventDefault();
     dragOver = false;
-    const type = e.dataTransfer?.getData('application/bluenode');
+    const type = e.dataTransfer?.getData('application/wirefly');
     if (!type) return;
     const sf = flows.subflowOfType(type);
     if (sf && !flows.canPlace(sf.id)) {
@@ -235,7 +235,7 @@
     const p = nodeCornerAt(center, GRID);
     let config: Record<string, unknown> | undefined;
     try {
-      config = JSON.parse(e.dataTransfer?.getData('application/bluenode-config') || 'null') ?? undefined;
+      config = JSON.parse(e.dataTransfer?.getData('application/wirefly-config') || 'null') ?? undefined;
     } catch {
       config = undefined;
     }
@@ -244,7 +244,7 @@
   }
 
   function ondragover(e: DragEvent) {
-    if (!e.dataTransfer?.types.includes('application/bluenode')) return;
+    if (!e.dataTransfer?.types.includes('application/wirefly')) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
     dragOver = true;

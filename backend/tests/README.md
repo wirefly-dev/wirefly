@@ -4,7 +4,7 @@
 covers each item of this checklist (or says in a comment why an item does not apply).
 
 One test file per node module: `tests/nodes/test_<module>.py`. Use
-`bluenode.testing.NodeHarness` for unit tests and a real `Runtime` for the
+`wirefly.testing.NodeHarness` for unit tests and a real `Runtime` for the
 integration test.
 
 ## Checklist (per node)

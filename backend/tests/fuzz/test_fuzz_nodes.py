@@ -28,10 +28,10 @@ from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
-from bluenode.events import sanitize
-from bluenode.node import Node
-from bluenode.registry import default_registry
-from bluenode.testing import NodeHarness
+from wirefly.events import sanitize
+from wirefly.node import Node
+from wirefly.registry import default_registry
+from wirefly.testing import NodeHarness
 
 REG = default_registry()
 # examples per node: 20 for everyday runs; `FUZZ_EXAMPLES=500 pytest tests/fuzz` for a deep campaign
@@ -90,7 +90,7 @@ def messages(draw: st.DrawFn) -> dict[str, Any]:
 
 
 STRING_SAMPLES = ["", "msg.payload", "payload.a.b", "{{ payload }}", "/x", "a..b"]
-ASCII = st.characters(max_codepoint=127)  # the rules' regexes are ASCII (see bluenode.fields)
+ASCII = st.characters(max_codepoint=127)  # the rules' regexes are ASCII (see wirefly.fields)
 
 
 def _patterns(p: dict[str, Any]) -> list[str]:

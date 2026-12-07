@@ -83,7 +83,7 @@
   <header class="topbar">
     <div class="brand">
       <img src="/logo.svg" alt="" width="26" height="26" />
-      <span class="name">BlueNode</span>
+      <span class="name">Wirefly</span>
       {#if project}<span class="project">{project}</span>{/if}
     </div>
 

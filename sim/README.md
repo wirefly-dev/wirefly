@@ -34,8 +34,8 @@ An x86_64 server alongside the Pis:
 | Name from the Pis | `nuc` or `mainserv` |
 
 - **Docker-in-Docker**: the container runs privileged. Its `/var/lib/docker` lives in the
-  `bluenode-sim-nuc-docker` volume, so images and swarm state survive `./sim reset nuc`.
-  `docker volume rm bluenode-sim-nuc-docker` gives a truly fresh Docker.
+  `wirefly-sim-nuc-docker` volume, so images and swarm state survive `./sim reset nuc`.
+  `docker volume rm wirefly-sim-nuc-docker` gives a truly fresh Docker.
 - It has its own SSH key, authorized on the Pis: from the nuc, `ssh rpi3` logs in as `pi`.
   The key is generated once in `.keys/nuc/` (not committed) and kept across resets.
 - The inner Docker uses `10.200.0.0/24` and `10.201.0.0/16` (`/etc/docker/daemon.json`): never
@@ -78,7 +78,7 @@ echo '172.24.0.10 nuc mainserv' | sudo tee -a /etc/hosts
 For a plain `ssh rpi1` (also scp, rsync, Ansible), add this line at the **top** of `~/.ssh/config`:
 
 ```
-Include ~/Projects/BlueNode/sim/ssh_config
+Include ~/Projects/wirefly/sim/ssh_config
 ```
 
 Host keys change with each reset, so host-key checking is off for these 5 hosts.

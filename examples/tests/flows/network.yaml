@@ -48,7 +48,7 @@ nodes:
   x: 460
   y: 0
   config:
-    url: http://127.0.0.1:${BLUENODE_PORT:-1890}/node-tests/hello
+    url: http://127.0.0.1:${WIREFLY_PORT:-1890}/node-tests/hello
     parse: text
   wires: [[network-get-an-endpoint-check]]
 - id: network-get-an-endpoint-ep
@@ -113,7 +113,7 @@ nodes:
   x: 460
   y: 160
   config:
-    url: http://127.0.0.1:${BLUENODE_PORT:-1890}/node-tests/echo
+    url: http://127.0.0.1:${WIREFLY_PORT:-1890}/node-tests/echo
     method: POST
   wires: [[network-post-json-check]]
 - id: network-post-json-ep
@@ -180,7 +180,7 @@ nodes:
   x: 460
   y: 320
   config:
-    url: http://127.0.0.1:${BLUENODE_PORT:-1890}/node-tests/query?x=1
+    url: http://127.0.0.1:${WIREFLY_PORT:-1890}/node-tests/query?x=1
   wires: [[network-query-string-check]]
 - id: network-query-string-ep
   type: http-in
@@ -237,7 +237,7 @@ nodes:
   x: 460
   y: 480
   config:
-    url: http://127.0.0.1:${BLUENODE_PORT:-1890}/node-tests/params
+    url: http://127.0.0.1:${WIREFLY_PORT:-1890}/node-tests/params
   wires: [[network-params-of-the-message-check]]
 - id: network-params-of-the-message-ep
   type: http-in
@@ -294,7 +294,7 @@ nodes:
   x: 460
   y: 640
   config:
-    url: http://127.0.0.1:${BLUENODE_PORT:-1890}/node-tests/missing
+    url: http://127.0.0.1:${WIREFLY_PORT:-1890}/node-tests/missing
   wires: [[network-status-code-check]]
 - id: network-status-code-ep
   type: http-in
@@ -352,7 +352,7 @@ nodes:
   x: 460
   y: 800
   config:
-    url: http://127.0.0.1:${BLUENODE_PORT:-1890}/node-tests/created
+    url: http://127.0.0.1:${WIREFLY_PORT:-1890}/node-tests/created
   wires: [[network-status-code-of-the-message-check]]
 - id: network-status-code-of-the-message-ep
   type: http-in
@@ -417,7 +417,7 @@ nodes:
   x: 460
   y: 960
   config:
-    url: http://127.0.0.1:${BLUENODE_PORT:-1890}/node-tests/headers
+    url: http://127.0.0.1:${WIREFLY_PORT:-1890}/node-tests/headers
   wires: [[network-response-headers-check]]
 - id: network-response-headers-ep
   type: http-in
@@ -482,7 +482,7 @@ nodes:
   x: 460
   y: 1120
   config:
-    url: http://127.0.0.1:${BLUENODE_PORT:-1890}/node-tests/req-headers
+    url: http://127.0.0.1:${WIREFLY_PORT:-1890}/node-tests/req-headers
   wires: [[network-request-headers-check]]
 - id: network-request-headers-ep
   type: http-in
@@ -592,7 +592,7 @@ nodes:
   x: 460
   y: 1370
   config:
-    url: ws://127.0.0.1:${BLUENODE_PORT:-1890}/node-tests/ws
+    url: ws://127.0.0.1:${WIREFLY_PORT:-1890}/node-tests/ws
   wires: [[network-websocket-echo-check]]
 - id: network-websocket-echo-srv
   type: websocket
@@ -644,7 +644,7 @@ nodes:
   x: 460
   y: 1530
   config:
-    url: ws://127.0.0.1:${BLUENODE_PORT:-1890}/node-tests/ws-json
+    url: ws://127.0.0.1:${WIREFLY_PORT:-1890}/node-tests/ws-json
   wires: [[network-websocket-json-check]]
 - id: network-websocket-json-srv
   type: websocket
@@ -696,7 +696,7 @@ nodes:
   x: 460
   y: 1690
   config:
-    url: ws://127.0.0.1:${BLUENODE_PORT:-1890}/node-tests/ws-session
+    url: ws://127.0.0.1:${WIREFLY_PORT:-1890}/node-tests/ws-session
   wires: [[]]
 - id: network-websocket-server-sees-the-session-n1
   type: websocket

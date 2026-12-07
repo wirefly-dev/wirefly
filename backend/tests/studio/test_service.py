@@ -1,4 +1,4 @@
-"""Tests for the Node Studio service (src/bluenode/studio/service.py).
+"""Tests for the Node Studio service (src/wirefly/studio/service.py).
 
 Covers project files, validation and registration in a real default registry,
 the event bus, test cases (YAML + generated pytest), plugin export and the
@@ -21,18 +21,18 @@ from typing import Any
 
 import pytest
 
-from bluenode.events import EventBus
-from bluenode.node import Node
-from bluenode.registry import Registry, default_registry
-from bluenode.runtime import FlowDef, NodeDef, Runtime
-from bluenode.studio.service import MODULE_PREFIX, Studio, StudioError, check_name
-from bluenode.testing import NodeHarness
+from wirefly.events import EventBus
+from wirefly.node import Node
+from wirefly.registry import Registry, default_registry
+from wirefly.runtime import FlowDef, NodeDef, Runtime
+from wirefly.studio.service import MODULE_PREFIX, Studio, StudioError, check_name
+from wirefly.testing import NodeHarness
 
 
 def doubler(type_: str = "my-doubler", factor: int = 2, label: str = "My doubler") -> str:
     return textwrap.dedent(
         f'''
-        from bluenode.node import Node
+        from wirefly.node import Node
 
         class MyDoubler(Node):
             """Doubles the payload."""
@@ -48,7 +48,7 @@ def doubler(type_: str = "my-doubler", factor: int = 2, label: str = "My doubler
 
 CHECKED = textwrap.dedent(
     '''
-    from bluenode.node import Node
+    from wirefly.node import Node
 
     class Checked(Node):
         type = "checked"
@@ -64,7 +64,7 @@ CHECKED = textwrap.dedent(
 
 ON_START_FAILS = textwrap.dedent(
     '''
-    from bluenode.node import Node
+    from wirefly.node import Node
 
     class Fragile(Node):
         type = "fragile"
@@ -114,9 +114,9 @@ def studio(tmp_path: Path, registry: Registry, bus: EventBus) -> Studio:
 
 @pytest.fixture
 def cleanup_modules():
-    """Project nodes and exported plugin packages are imported under `bluenode_*` names; drop them after the test."""
+    """Project nodes and exported plugin packages are imported under `wirefly_*` names; drop them after the test."""
     yield
-    for key in [k for k in sys.modules if k.startswith("bluenode_") and not k.startswith("bluenode.")]:
+    for key in [k for k in sys.modules if k.startswith("wirefly_") and not k.startswith("wirefly.")]:
         del sys.modules[key]
 
 
@@ -460,19 +460,19 @@ async def test_export_is_a_pip_package_with_the_entry_point(studio: Studio) -> N
     assert (await studio.save("my_doubler", code))["ok"] is True
     blob = studio.export_plugin("my_doubler")
 
-    root = "bluenode-my-doubler/"
+    root = "wirefly-my-doubler/"
     with zipfile.ZipFile(io.BytesIO(blob)) as z:
         assert set(z.namelist()) == {
             root + "pyproject.toml",
-            root + "src/bluenode_my_doubler/__init__.py",
-            root + "src/bluenode_my_doubler/my_doubler.py",
+            root + "src/wirefly_my_doubler/__init__.py",
+            root + "src/wirefly_my_doubler/my_doubler.py",
             root + "README.md",
         }  # no tests: no cases saved
         pyproject = tomllib.loads(z.read(root + "pyproject.toml").decode())
-        assert pyproject["project"]["name"] == "bluenode-my-doubler"
-        assert pyproject["project"]["dependencies"] == ["bluenode"]
-        assert pyproject["project"]["entry-points"]["bluenode.nodes"] == {"my_doubler": "bluenode_my_doubler"}
-        assert z.read(root + "src/bluenode_my_doubler/my_doubler.py").decode() == code
+        assert pyproject["project"]["name"] == "wirefly-my-doubler"
+        assert pyproject["project"]["dependencies"] == ["wirefly"]
+        assert pyproject["project"]["entry-points"]["wirefly.nodes"] == {"my_doubler": "wirefly_my_doubler"}
+        assert z.read(root + "src/wirefly_my_doubler/my_doubler.py").decode() == code
 
 
 async def test_export_with_cases_ships_the_tests_and_they_pass(studio: Studio, tmp_path: Path) -> None:
@@ -485,11 +485,11 @@ async def test_export_with_cases_ships_the_tests_and_they_pass(studio: Studio, t
     out = tmp_path / "exported"
     with zipfile.ZipFile(io.BytesIO(blob)) as z:
         names = set(z.namelist())
-        assert "bluenode-checked/tests/test_checked.py" in names
-        assert "bluenode-checked/src/bluenode_checked/checked.tests.yaml" in names
+        assert "wirefly-checked/tests/test_checked.py" in names
+        assert "wirefly-checked/src/wirefly_checked/checked.tests.yaml" in names
         z.extractall(out)
 
-    result = run_pytest(out / "bluenode-checked" / "tests" / "test_checked.py")
+    result = run_pytest(out / "wirefly-checked" / "tests" / "test_checked.py")
     assert result.returncode == 0, result.stdout + result.stderr
 
 
@@ -500,8 +500,8 @@ async def test_exported_package_exposes_NODES_as_a_plugin(studio: Studio, tmp_pa
     with zipfile.ZipFile(io.BytesIO(blob)) as z:
         z.extractall(out)
 
-    monkeypatch.syspath_prepend(str(out / "bluenode-exp-doubler" / "src"))
-    module = importlib.import_module("bluenode_exp_doubler")
+    monkeypatch.syspath_prepend(str(out / "wirefly-exp-doubler" / "src"))
+    module = importlib.import_module("wirefly_exp_doubler")
     assert [c.type for c in module.NODES] == ["exported-type"]
 
     plugin_registry = Registry()

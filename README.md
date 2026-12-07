@@ -1,14 +1,17 @@
-# BlueNode
+# Wirefly
 
-![BlueNode — visual flows, Python inside](docs/assets/bluenode-banner.svg)
+![Wirefly — visual flows, Python inside](docs/assets/wirefly-banner.svg)
 
 **Flow-based programming, in Python.** Wire nodes in a modern editor, watch them live on a built-in
 dashboard, write your own nodes in Python — or ask an AI to build the flow for you. Made for home
 automation and MQTT, ready for anything.
 
+> Wirefly was called **BlueNode** until 0.6. Your projects, desktop app data and `BLUENODE_*` settings
+> carry over: see [Coming from BlueNode](https://wirefly-dev.github.io/wirefly/getting-started/install/#coming-from-bluenode).
+
 - **A modern editor** — drag, wire, deploy; a live console, statuses on every node, `Ctrl+K` for any command.
 - **100 % Python** — the runtime and your nodes; settings declared with Pydantic, forms generated.
-- **Node Studio, built in** — write, preview and test a node without leaving BlueNode.
+- **Node Studio, built in** — write, preview and test a node without leaving Wirefly.
 - **Dashboard, built in** — gauges, controls, custom HTML widgets, and one Chart node for 24 kinds of charts.
 - **MCP server, built in** — an AI client builds, deploys and tests flows in its own tabs, every change undoable.
 
@@ -17,7 +20,7 @@ Coming from Node-RED? Your flows import, and `msg.payload` is still `msg["payloa
 ## Quick start
 
 ```bash
-docker run -p 1890:1890 -v bluenode-data:/data ghcr.io/xninety9/bluenode
+docker run -p 1890:1890 -v wirefly-data:/data ghcr.io/wirefly-dev/wirefly
 ```
 
 Then open `http://localhost:1890`. Without Docker (Python ≥ 3.13 with [uv](https://docs.astral.sh/uv/),
@@ -25,27 +28,27 @@ Node.js ≥ 20):
 
 ```bash
 cd frontend && npm install && npm run build && cd ..
-cd backend && uv run bluenode run ~/my-home
+cd backend && uv run wirefly run ~/my-home
 ```
 
 Or install the **desktop app** — Linux (AppImage), Windows (installer), macOS — from the
-[latest release](https://github.com/XNinety9/BlueNode/releases/latest).
+[latest release](https://github.com/wirefly-dev/wirefly/releases/latest).
 
-BlueNode has no login yet: keep it on a network you trust
-([Security and access](https://xninety9.github.io/BlueNode/guides/security/)).
+Wirefly has no login yet: keep it on a network you trust
+([Security and access](https://wirefly-dev.github.io/wirefly/guides/security/)).
 
 ## Documentation
 
-**[xninety9.github.io/BlueNode](https://xninety9.github.io/BlueNode/)**
+**[wirefly-dev.github.io/wirefly](https://wirefly-dev.github.io/wirefly/)**
 
-- [Install](https://xninety9.github.io/BlueNode/getting-started/install/) and
-  [your first flow](https://xninety9.github.io/BlueNode/getting-started/first-flow/)
-- [Guides](https://xninety9.github.io/BlueNode/guides/dashboard/): dashboard, charts, subflows, variables,
+- [Install](https://wirefly-dev.github.io/wirefly/getting-started/install/) and
+  [your first flow](https://wirefly-dev.github.io/wirefly/getting-started/first-flow/)
+- [Guides](https://wirefly-dev.github.io/wirefly/guides/dashboard/): dashboard, charts, subflows, variables,
   server nodes, Apple Home, AI and MCP, coming from Node-RED
-- [Writing nodes](https://xninety9.github.io/BlueNode/nodes/node-studio/) and the
-  [Node API](https://xninety9.github.io/BlueNode/nodes/node-api/)
-- [Node reference](https://xninety9.github.io/BlueNode/reference/) — every built-in node, generated from the code
-- [Contributing](https://xninety9.github.io/BlueNode/contributing/architecture/): architecture, tests, git flow
+- [Writing nodes](https://wirefly-dev.github.io/wirefly/nodes/node-studio/) and the
+  [Node API](https://wirefly-dev.github.io/wirefly/nodes/node-api/)
+- [Node reference](https://wirefly-dev.github.io/wirefly/reference/) — every built-in node, generated from the code
+- [Contributing](https://wirefly-dev.github.io/wirefly/contributing/architecture/): architecture, tests, git flow
 
 The site's sources are in [`site/`](site/).
 
@@ -58,7 +61,7 @@ cd backend && uv run pytest        # the runtime and every node
 cd frontend && npm run check       # type-check the UI
 ```
 
-More in [Running the tests](https://xninety9.github.io/BlueNode/contributing/tests/).
+More in [Running the tests](https://wirefly-dev.github.io/wirefly/contributing/tests/).
 
 ## License
 

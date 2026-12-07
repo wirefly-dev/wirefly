@@ -1,11 +1,11 @@
 ---
 title: AI and MCP
-description: Connect an AI client to BlueNode's MCP server and let it build, deploy and test flows.
+description: Connect an AI client to Wirefly's MCP server and let it build, deploy and test flows.
 ---
 
 import Shot from '../../../components/Shot.astro';
 
-BlueNode serves an [MCP](https://modelcontextprotocol.io) server at `/mcp`. Connect an AI client to it —
+Wirefly serves an [MCP](https://modelcontextprotocol.io) server at `/mcp`. Connect an AI client to it —
 Claude, or any client that speaks MCP — and ask in your own words:
 
 > Turn the bedroom heating on below 19 °C and off above, over MQTT, and put the bedroom temperature on
@@ -21,15 +21,15 @@ console to fix what does not work. This flow was built that way:
 With Claude Code:
 
 ```bash
-claude mcp add --transport http bluenode http://<host>:1890/mcp
+claude mcp add --transport http wirefly http://<host>:1890/mcp
 ```
 
 Other clients take the same address, `http://<host>:1890/mcp`, as a *streamable HTTP* MCP server.
 
-To require a token, start BlueNode with `BLUENODE_MCP_TOKEN=<token>`, and give it to the client:
+To require a token, start Wirefly with `WIREFLY_MCP_TOKEN=<token>`, and give it to the client:
 
 ```bash
-claude mcp add --transport http bluenode http://<host>:1890/mcp --header "Authorization: Bearer <token>"
+claude mcp add --transport http wirefly http://<host>:1890/mcp --header "Authorization: Bearer <token>"
 ```
 
 ## What the AI can do
@@ -40,7 +40,7 @@ claude mcp add --transport http bluenode http://<host>:1890/mcp --header "Author
 | `list_flows`, `get_flow` | Read every tab — to reuse your MQTT broker through a shortcut, for instance. |
 | `create_flow`, `update_flow`, `delete_flow` | Make and change *its own* tabs, deployed at once. |
 | `inject`, `read_debug` | Trigger a node of its tabs, and read the console: how it tests what it built. |
-| `list_widgets`, `get_widget`, `write_widget`, `delete_widget` | Write [custom dashboard widgets](/BlueNode/nodes/widgets/). |
+| `list_widgets`, `get_widget`, `write_widget`, `delete_widget` | Write [custom dashboard widgets](/wirefly/nodes/widgets/). |
 
 ## You stay in charge
 
@@ -49,7 +49,7 @@ claude mcp add --transport http bluenode http://<host>:1890/mcp --header "Author
 - **Every AI change can be undone**: the editor shows a notification with **Undo**. Undo goes back one
   change at a time, and is refused when you edited the tab since — your edits are kept.
 - **Right-click an AI tab › Keep as my flow** to take it over: the AI can no longer change it.
-- **Widgets**: the AI changes only the widgets it made (they start with `<!-- bluenode: owner=ai -->`;
+- **Widgets**: the AI changes only the widgets it made (they start with `<!-- wirefly: owner=ai -->`;
   remove that line to take one over).
 - An AI change never overwrites what you are editing: with nothing edited, the editor reloads at once;
   otherwise it tells you the flows changed, as for a deploy from another window.
@@ -58,6 +58,6 @@ claude mcp add --transport http bluenode http://<host>:1890/mcp --header "Author
 
 :::caution
 Anyone who can reach `/mcp` can build and run flows, like anyone who can reach the editor. Set
-`BLUENODE_MCP_TOKEN` when BlueNode is reachable beyond your own computer, and read
-[Security and access](/BlueNode/guides/security/).
+`WIREFLY_MCP_TOKEN` when Wirefly is reachable beyond your own computer, and read
+[Security and access](/wirefly/guides/security/).
 :::

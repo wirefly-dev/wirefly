@@ -3,8 +3,8 @@ title: The Node API
 description: Everything a node class can declare and use — metadata, settings, lifecycle, messages, state, widgets and servers.
 ---
 
-Everything here comes from `bluenode.node`. A first tour is in
-[Writing a node by hand](/BlueNode/nodes/by-hand/).
+Everything here comes from `wirefly.node`. A first tour is in
+[Writing a node by hand](/wirefly/nodes/by-hand/).
 
 ## Metadata
 
@@ -21,7 +21,7 @@ Class attributes, read by the palette and the editor:
 | `inputs` | `1` | `0` or `1` input port. |
 | `outputs` | `1` | The number of output ports. |
 | `output_labels` | `[]` | A name per output, shown on hover. |
-| `widget` | `None` | A dashboard widget: `"html:<name>"` for a [custom widget](/BlueNode/nodes/widgets/). |
+| `widget` | `None` | A dashboard widget: `"html:<name>"` for a [custom widget](/wirefly/nodes/widgets/). |
 | `uses` | `{}` | The servers the node needs, by service port: `{"broker": "mqtt"}`. |
 
 ## Settings
@@ -33,13 +33,13 @@ form from the model: `title` is the label, the default the initial value, and `g
 
 | Helper | What it gives |
 | --- | --- |
-| `Field(..., check=…, regex=…, hint=…)` | A text field that checks itself — see [the rules](/BlueNode/nodes/by-hand/#settings-that-check-themselves). |
+| `Field(..., check=…, regex=…, hint=…)` | A text field that checks itself — see [the rules](/wirefly/nodes/by-hand/#settings-that-check-themselves). |
 | `text_field(default, title)` | A multi-line text field. |
 | `Field(..., json_schema_extra=show_if(mode="interval"))` | A field shown only when another field has this value (a list means any of them). |
 | `show_if_any({...}, {...})` | Shown when any of the conditions holds. |
 | `node_list_field(title)` | A list of nodes of the same flow, picked in the editor. |
 
-Any setting can hold `${NAME}`: the node gets the value of the [variable](/BlueNode/guides/variables/).
+Any setting can hold `${NAME}`: the node gets the value of the [variable](/wirefly/guides/variables/).
 
 ## Lifecycle
 
@@ -66,7 +66,7 @@ Any setting can hold `${NAME}`: the node gets the value of the [variable](/BlueN
 - `self.status(color, text)` — a status under the node: `green`, `blue`, `yellow`, `red` or `grey`.
   `self.clear_status()` removes it.
 - `self.log` — a standard `logging` logger, to the server log.
-- Raise an exception to report an error: a [Catch](/BlueNode/reference/common/catch/) node gets it, and the
+- Raise an exception to report an error: a [Catch](/wirefly/reference/common/catch/) node gets it, and the
   node goes on with the next message.
 
 ## State
@@ -81,11 +81,11 @@ Each has `get(key, default=None)`, `set(key, value)`, `delete(key)` and `keys()`
 files that must survive a restart — pairing keys, caches — `self.data_dir("name")` returns the project folder
 `name/`, created and left out of git.
 
-`self.env` holds the parameters of the [subflow](/BlueNode/guides/subflows/) instance the node runs in.
+`self.env` holds the parameters of the [subflow](/wirefly/guides/subflows/) instance the node runs in.
 
 ## Background work
 
-`self.create_task(coro)` starts a task that BlueNode cancels when the node stops; an exception in it is
+`self.create_task(coro)` starts a task that Wirefly cancels when the node stops; an exception in it is
 reported as an error of the node.
 
 ## Dashboard widget
@@ -98,7 +98,7 @@ For a node with a `widget`, `self.ui` drives it on every open dashboard:
 | `self.ui.append(value, keep=50, series=None)` | Add a point to a chart-like widget. |
 | `self.ui.toast(text, level="info")` | A notification on every dashboard. |
 
-What a user does on the widget arrives in `on_widget`. See [Widgets](/BlueNode/nodes/widgets/).
+What a user does on the widget arrives in `on_widget`. See [Widgets](/wirefly/nodes/widgets/).
 
 ## Servers
 
@@ -107,4 +107,4 @@ A connection several nodes share is a **server**: a class that inherits from `Se
 node that needs it declares `uses = {"broker": "mqtt"}`: it gets a service port named `broker`, and
 `self.server("broker")` returns the running server wired to it (or `None`). Servers start before the nodes
 that use them, and those nodes restart when their server changes. See
-[Server nodes](/BlueNode/guides/server-nodes/).
+[Server nodes](/wirefly/guides/server-nodes/).

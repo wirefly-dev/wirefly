@@ -134,7 +134,7 @@ const HISTORY_LIMIT = 100;
 
 /** What Ctrl+C puts in the clipboard (also as JSON text, so it can go to another tab or window). */
 export interface ClipboardData {
-  bluenode: 1;
+  wirefly: 1;
   nodes: { id: string; type: string; x: number; y: number; config: Record<string, unknown> }[];
   edges: ApiEdge[];
 }
@@ -644,7 +644,7 @@ class FlowStore {
     if (!nodes.length) return null;
     const ids = new Set(nodes.map((n) => n.id));
     return {
-      bluenode: 1,
+      wirefly: 1,
       nodes: nodes.map((n) => ({
         id: n.id,
         type: n.data.type,

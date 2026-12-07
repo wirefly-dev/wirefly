@@ -14,10 +14,10 @@ import pytest
 import regex
 from pydantic import ValidationError
 
-from bluenode.nodes.logic import NODES, Change, Delay, Filter, Range, Switch, Trigger
-from bluenode.registry import default_registry
-from bluenode.runtime import FlowDef, NodeDef, Runtime
-from bluenode.testing import FakeRuntime, NodeHarness
+from wirefly.nodes.logic import NODES, Change, Delay, Filter, Range, Switch, Trigger
+from wirefly.registry import default_registry
+from wirefly.runtime import FlowDef, NodeDef, Runtime
+from wirefly.testing import FakeRuntime, NodeHarness
 
 REG = default_registry()
 RANGE_01 = {"from_min": 0, "from_max": 10, "to_min": 0, "to_max": 100}
@@ -1760,7 +1760,7 @@ async def test_filter_in_runtime_drops_repeated_values():
 
 
 async def test_rate_limit_queue_is_bounded(monkeypatch) -> None:
-    import bluenode.nodes.logic as logic_mod
+    import wirefly.nodes.logic as logic_mod
 
     monkeypatch.setattr(logic_mod, "MAX_BACKLOG", 3)
     h = NodeHarness(Delay, {"mode": "rate limit", "seconds": 10})
@@ -1806,7 +1806,7 @@ async def test_switch_regex_does_not_freeze_on_a_catastrophic_pattern():
 
 
 async def test_switch_regex_that_runs_too_long_is_a_clear_error(monkeypatch):
-    from bluenode.nodes import logic
+    from wirefly.nodes import logic
 
     def slow(pattern, text, timeout=None):
         raise TimeoutError
@@ -1860,7 +1860,7 @@ async def test_filter_treats_a_repeated_nan_as_unchanged():
 
 
 async def test_filter_forgets_the_oldest_topics_beyond_its_limit(monkeypatch):
-    from bluenode.nodes import logic
+    from wirefly.nodes import logic
 
     monkeypatch.setattr(logic, "MAX_TOPICS", 3)
     h = NodeHarness(Filter, {"mode": "on change"})

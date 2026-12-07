@@ -25,12 +25,12 @@ import warnings
 import pytest
 from pydantic import BaseModel, Field, ValidationError
 
-from bluenode.node import node_list_field, show_if
-from bluenode.nodes.common import Catch, Comment, Debug, Inject, Status, parse_value
-from bluenode.nodes.logic import Change
-from bluenode.registry import default_registry
-from bluenode.runtime import FlowDef, NodeDef, Runtime
-from bluenode.testing import NodeHarness
+from wirefly.node import node_list_field, show_if
+from wirefly.nodes.common import Catch, Comment, Debug, Inject, Status, parse_value
+from wirefly.nodes.logic import Change
+from wirefly.registry import default_registry
+from wirefly.runtime import FlowDef, NodeDef, Runtime
+from wirefly.testing import NodeHarness
 
 REG = default_registry()
 
@@ -530,20 +530,20 @@ async def test_debug_active_flag_can_be_toggled_by_redeploy(rt):
     [("msg.payload", "21"), ("msg", "{'payload': 21}")],
 )
 async def test_console_option_logs_payload_or_whole_message(rt, caplog, output, expected):
-    caplog.set_level(logging.INFO, logger="bluenode.debug")
+    caplog.set_level(logging.INFO, logger="wirefly.debug")
     await rt.deploy(flow(nd("d", "debug", console=True, output=output)))
     rt.inject("d", {"payload": 21})
     await settle()
-    lines = [r.getMessage() for r in caplog.records if r.name == "bluenode.debug.d"]
+    lines = [r.getMessage() for r in caplog.records if r.name == "wirefly.debug.d"]
     assert lines == [expected]
 
 
 async def test_console_disabled_by_default_logs_nothing(rt, caplog):
-    caplog.set_level(logging.INFO, logger="bluenode.debug")
+    caplog.set_level(logging.INFO, logger="wirefly.debug")
     await rt.deploy(flow(nd("d", "debug")))
     rt.inject("d", {"payload": 21})
     await settle()
-    assert [r for r in caplog.records if r.name == "bluenode.debug.d"] == []
+    assert [r for r in caplog.records if r.name == "wirefly.debug.d"] == []
 
 
 @pytest.mark.parametrize(

@@ -2,10 +2,10 @@
 
 import asyncio
 
-from bluenode.nodes.logic import Delay
-from bluenode.registry import default_registry
-from bluenode.runtime import FlowDef, NodeDef, Runtime
-from bluenode.testing import NodeHarness
+from wirefly.nodes.logic import Delay
+from wirefly.registry import default_registry
+from wirefly.runtime import FlowDef, NodeDef, Runtime
+from wirefly.testing import NodeHarness
 
 REG = default_registry()
 

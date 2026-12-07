@@ -8,7 +8,7 @@ import multiply from '../../../snippets/multiply.py?raw';
 import ticker from '../../../snippets/ticker.py?raw';
 
 A node is a Python class that inherits from `Node`. Put the file in your project's `nodes/` folder — or
-write it in the [Node Studio](/BlueNode/nodes/node-studio/), which does that for you — and it appears in
+write it in the [Node Studio](/wirefly/nodes/node-studio/), which does that for you — and it appears in
 the palette.
 
 <Code code={multiply} lang="python" title="nodes/multiply.py" />
@@ -21,7 +21,7 @@ That is a complete node:
   rest is the Help panel. Use the sections the built-in nodes use: *Inputs*, *Outputs*, *Configuration*,
   *Details*.
 - **`Config`** declares its settings with [Pydantic](https://docs.pydantic.dev): the editor builds the form
-  from it — titles, defaults, limits — and BlueNode checks the values at deploy. It inherits `name`.
+  from it — titles, defaults, limits — and Wirefly checks the values at deploy. It inherits `name`.
 - **`on_message`** is called for each message, in order. `msg` is a dict; `send(msg)` sends it on output
   0, `send(msg, 1)` on output 1.
 
@@ -31,7 +31,7 @@ That is a complete node:
 
 - `inputs = 0`: no input port. `outputs` sets the number of outputs, `output_labels` names them.
 - `on_start` runs at deploy; `on_stop` when the node is removed or redeployed.
-- `create_task` runs a background task that BlueNode cancels when the node stops: no timer left behind.
+- `create_task` runs a background task that Wirefly cancels when the node stops: no timer left behind.
 - `self.status(color, text)` shows a status under the node; `self.new_message(payload, topic=…)` makes a
   fresh message.
 
@@ -40,7 +40,7 @@ That is a complete node:
 A text setting can say what it accepts; the editor checks it while you type, and the runtime at deploy:
 
 ```python
-from bluenode.node import Field, Node
+from wirefly.node import Field, Node
 
 class Config(Node.Config):
     name: str = Field("main", title="Name", check="lowercase", min_length=3, max_length=20)
@@ -51,23 +51,23 @@ class Config(Node.Config):
 
 `check=` takes a shortcut — `lowercase`, `uppercase`, `letters`, `digits`, `alphanumeric`, `slug`,
 `identifier`, `ipv4`, `hostname`, `required` — or a list of them; `regex=` a pattern the whole value must
-match; `hint=` the help shown under the field. The [Node API](/BlueNode/nodes/node-api/) lists the other
+match; `hint=` the help shown under the field. The [Node API](/wirefly/nodes/node-api/) lists the other
 field helpers (multi-line text, fields shown only when another field has a value…).
 
 ## Errors
 
-An exception in `on_message` is an error: BlueNode reports it under the node, a
-[Catch](/BlueNode/reference/common/catch/) node can handle it, and the node keeps running for the next
+An exception in `on_message` is an error: Wirefly reports it under the node, a
+[Catch](/wirefly/reference/common/catch/) node can handle it, and the node keeps running for the next
 message.
 
 ## Package it
 
-Several nodes, to share? Put them in a git repository and install it as a [pack](/BlueNode/nodes/packs/),
+Several nodes, to share? Put them in a git repository and install it as a [pack](/wirefly/nodes/packs/),
 or make a Python package with an entry point:
 
 ```toml
-[project.entry-points."bluenode.nodes"]
+[project.entry-points."wirefly.nodes"]
 my_nodes = "my_nodes"   # a module exposing NODES = [Multiply, Ticker]
 ```
 
-`pip install` it next to BlueNode and the runtime finds it.
+`pip install` it next to Wirefly and the runtime finds it.

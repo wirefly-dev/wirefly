@@ -1,0 +1,135 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; color: var(--bn-text); font-family: var(--bn-font); font-size: 13px; }
+  #wrap { padding: 6px 8px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; }
+  header { display: flex; align-items: center; gap: 4px; }
+  header h2 { flex: 1; margin: 0; font-size: 15px; font-weight: 600; text-transform: capitalize; }
+  button { font: inherit; border: 1px solid var(--bn-border); background: var(--bn-surface); color: var(--bn-text); border-radius: 7px; padding: 3px 9px; cursor: pointer; }
+  button:hover { border-color: var(--bn-accent); }
+  .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+  .dow { font-size: 11px; color: var(--bn-muted); padding: 2px 0; text-transform: uppercase; }
+  .day { position: relative; aspect-ratio: 1 / 0.85; display: flex; align-items: center; justify-content: center; border-radius: 8px; cursor: pointer;
+         font-variant-numeric: tabular-nums; border: 1px solid transparent; }
+  .day:hover { background: var(--bn-surface); }
+  .day.out { color: var(--bn-muted); opacity: .45; }
+  .day.we { color: var(--bn-muted); }
+  .day.holiday { color: var(--bn-warn); font-weight: 600; }
+  .day.today { background: var(--bn-accent); color: var(--bn-bg); font-weight: 700; }
+  .day.sel { border-color: var(--bn-accent); }
+  .day .dot { position: absolute; bottom: 3px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--bn-accent); }
+  .day.today .dot { background: var(--bn-bg); }
+  #detail { border-top: 1px solid var(--bn-border); padding-top: 6px; min-height: 2.6em; }
+  #detail .title { font-weight: 600; text-transform: capitalize; margin-bottom: 2px; }
+  #detail .item { color: var(--bn-muted); }
+  #detail .item.holiday { color: var(--bn-warn); }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <header>
+    <button id="prev" title="Previous month">‹</button>
+    <h2 id="title"></h2>
+    <button id="today">Today</button>
+    <button id="next" title="Next month">›</button>
+  </header>
+  <div class="grid" id="grid"></div>
+  <div id="detail"></div>
+</div>
+<script>
+  // the node's value: {events: {"2026-12-24": ["Christmas Eve"]}, holidays: "none" | "fr", weekStart: "monday" | "sunday"}
+  const p2 = n => String(n).padStart(2, '0');
+  const iso = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const monthFmt = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
+  const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  const dowFmt = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
+
+  // Easter (anonymous Gregorian algorithm), for the holidays that follow it
+  function easter(y) {
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4,
+      f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30,
+      i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451),
+      month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+    return new Date(y, month - 1, day);
+  }
+  const HOLIDAYS = {
+    none: () => ({}),
+    fr: y => {
+      const e = easter(y), add = n => { const d = new Date(e); d.setDate(d.getDate() + n); return iso(d); };
+      return {
+        [`${y}-01-01`]: "New Year's Day", [add(1)]: 'Easter Monday', [`${y}-05-01`]: 'Labour Day',
+        [`${y}-05-08`]: 'Victory in Europe Day', [add(39)]: 'Ascension Day', [add(50)]: 'Whit Monday',
+        [`${y}-07-14`]: 'Bastille Day', [`${y}-08-15`]: 'Assumption Day', [`${y}-11-01`]: "All Saints' Day",
+        [`${y}-11-11`]: 'Armistice Day', [`${y}-12-25`]: 'Christmas Day'
+      };
+    }
+  };
+  let holidays = 'none', weekStart = 1, events = {};
+  const cache = {};
+  function holidaysOf(y) {
+    const key = `${holidays}-${y}`;
+    return cache[key] ??= (HOLIDAYS[holidays] || HOLIDAYS.none)(y);
+  }
+
+  let view = new Date(); view.setDate(1);
+  let sel = iso(new Date());
+  const list = v => v == null ? [] : Array.isArray(v) ? v : [v];
+  const grid = document.getElementById('grid'), title = document.getElementById('title'), detail = document.getElementById('detail');
+
+  function render() {
+    title.textContent = monthFmt.format(view);
+    const names = [];
+    for (let i = 0; i < 7; i++) names.push(dowFmt.format(new Date(2024, 0, 7 + weekStart + i)));  // 2024-01-07 is a Sunday
+    grid.innerHTML = names.map(d => `<div class="dow">${esc(d)}</div>`).join('');
+    const todayIso = iso(new Date());
+    const start = new Date(view); start.setDate(1 - ((view.getDay() - weekStart + 7) % 7));  // first day of the first week
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(start); d.setDate(start.getDate() + i);
+      if (i >= 35 && d.getMonth() !== view.getMonth()) break;                                // no empty sixth row
+      const k = iso(d), cell = document.createElement('div');
+      const cls = ['day'];
+      if (d.getMonth() !== view.getMonth()) cls.push('out');
+      if (d.getDay() === 0 || d.getDay() === 6) cls.push('we');
+      if (holidaysOf(d.getFullYear())[k]) cls.push('holiday');
+      if (k === todayIso) cls.push('today');
+      if (k === sel) cls.push('sel');
+      cell.className = cls.join(' ');
+      cell.textContent = d.getDate();
+      if (list(events[k]).length) cell.insertAdjacentHTML('beforeend', '<span class="dot"></span>');
+      cell.onclick = () => {
+        sel = k;
+        if (d.getMonth() !== view.getMonth()) view = new Date(d.getFullYear(), d.getMonth(), 1);
+        render();
+        wirefly.send({ topic: 'day', payload: k });
+      };
+      grid.appendChild(cell);
+    }
+    const [y, m, dd] = sel.split('-').map(Number), sd = new Date(y, m - 1, dd);
+    const h = holidaysOf(y)[sel], ev = list(events[sel]);
+    detail.innerHTML = `<div class="title">${esc(dayFmt.format(sd))}</div>` +
+      (h ? `<div class="item holiday">Public holiday · ${esc(h)}</div>` : '') +
+      ev.map(e => `<div class="item">• ${esc(e)}</div>`).join('') +
+      (!h && !ev.length ? '<div class="item">Nothing planned</div>' : '');
+  }
+
+  document.getElementById('prev').onclick = () => { view.setMonth(view.getMonth() - 1); render(); };
+  document.getElementById('next').onclick = () => { view.setMonth(view.getMonth() + 1); render(); };
+  document.getElementById('today').onclick = () => { view = new Date(); view.setDate(1); sel = iso(new Date()); render(); };
+
+  wirefly.onValue(v => {
+    events = (v && v.events) || {};
+    holidays = (v && v.holidays) || 'none';
+    weekStart = v && v.weekStart === 'sunday' ? 0 : 1;
+    render();
+  });
+
+  // back to the right day after midnight
+  let lastToday = iso(new Date());
+  setInterval(() => { const t = iso(new Date()); if (t !== lastToday) { lastToday = t; render(); } }, 60000);
+  render();
+</script>
+</body>
+</html>

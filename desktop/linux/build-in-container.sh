@@ -4,8 +4,8 @@
 #   docker run --rm -v "$PWD":/src:ro -v /tmp/bn-linux:/out -e OWNER="$(id -u):$(id -g)" \
 #     ubuntu:22.04 bash /src/desktop/linux/build-in-container.sh
 #
-# Works on a copy of the repository (the mounted one is read-only), leaves dist/BlueNode and
-# BlueNode-x86_64.AppImage in /out, owned by OWNER.
+# Works on a copy of the repository (the mounted one is read-only), leaves dist/Wirefly and
+# Wirefly-x86_64.AppImage in /out, owned by OWNER.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
@@ -31,12 +31,12 @@ cd /work
 
 (cd frontend && npm ci --no-audit --no-fund --silent && npm run build --silent)
 uv run --project backend --frozen --no-dev --extra desktop --with pyinstaller --with pillow --with uv \
-  pyinstaller desktop/bluenode.spec --noconfirm --log-level WARN
+  pyinstaller desktop/wirefly.spec --noconfirm --log-level WARN
 
-uv run --project backend --frozen --no-dev python desktop/check_glibc.py dist/BlueNode 2.35
-bash desktop/linux/make-appimage.sh dist/BlueNode BlueNode-x86_64.AppImage
+uv run --project backend --frozen --no-dev python desktop/check_glibc.py dist/Wirefly 2.35
+bash desktop/linux/make-appimage.sh dist/Wirefly Wirefly-x86_64.AppImage
 
-rm -rf /out/BlueNode /out/BlueNode-x86_64.AppImage
-cp -a dist/BlueNode BlueNode-x86_64.AppImage /out/
-chown -R "${OWNER:-0:0}" /out/BlueNode /out/BlueNode-x86_64.AppImage
-du -sh /out/BlueNode /out/BlueNode-x86_64.AppImage
+rm -rf /out/Wirefly /out/Wirefly-x86_64.AppImage
+cp -a dist/Wirefly Wirefly-x86_64.AppImage /out/
+chown -R "${OWNER:-0:0}" /out/Wirefly /out/Wirefly-x86_64.AppImage
+du -sh /out/Wirefly /out/Wirefly-x86_64.AppImage

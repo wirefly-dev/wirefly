@@ -74,7 +74,7 @@
   }
 
   function restartToast(restart: boolean | undefined) {
-    if (restart) live.toast('Restart BlueNode to finish: dependencies in use were changed', 'warning', 6);
+    if (restart) live.toast('Restart Wirefly to finish: dependencies in use were changed', 'warning', 6);
   }
 
   async function retryDeps(pack: string) {

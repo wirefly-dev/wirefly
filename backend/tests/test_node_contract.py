@@ -2,10 +2,10 @@
 
 import pytest
 
-from bluenode.desktop.nodes import NODES as DESKTOP_NODES
-from bluenode.fields import validate_config
-from bluenode.node import Node
-from bluenode.registry import default_registry
+from wirefly.desktop.nodes import NODES as DESKTOP_NODES
+from wirefly.fields import validate_config
+from wirefly.node import Node
+from wirefly.registry import default_registry
 
 REG = default_registry()
 REG.register_all(DESKTOP_NODES)
@@ -31,7 +31,7 @@ def test_home_category_exists() -> None:
     """Packs for home automation (HomeKit, Matter) have their own palette category."""
     import typing
 
-    from bluenode.node import Category
+    from wirefly.node import Category
 
     assert "home" in typing.get_args(Category)
 
@@ -40,6 +40,6 @@ def test_voice_category_exists() -> None:
     """The voice pack (microphone, speech to text, text to speech) has its own palette category."""
     import typing
 
-    from bluenode.node import Category
+    from wirefly.node import Category
 
     assert "voice" in typing.get_args(Category)

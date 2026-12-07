@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from bluenode import desktop
-from bluenode.desktop import EmbeddedServer, ProjectLock, bind_socket, data_dir
-from bluenode.server import create_app
+from wirefly import desktop
+from wirefly.desktop import EmbeddedServer, ProjectLock, bind_socket, data_dir
+from wirefly.server import create_app
 
 
 def get(port: int, path: str) -> dict:
@@ -100,7 +100,7 @@ def test_release_twice_is_harmless(tmp_path: Path) -> None:
 
 
 def test_stale_lock_file_does_not_block(tmp_path: Path) -> None:
-    (tmp_path / ".bluenode.lock").write_text("")  # left behind by a killed app
+    (tmp_path / ".wirefly.lock").write_text("")  # left behind by a killed app
     lock = ProjectLock(tmp_path)
     assert lock.acquire()
     lock.release()
@@ -162,10 +162,10 @@ def test_embedded_server_start_failure_is_reported(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("platform", "env", "expected"),
     [
-        ("linux", {"XDG_DATA_HOME": "/x/data"}, Path("/x/data/bluenode")),
-        ("linux", {}, Path.home() / ".local/share/bluenode"),
-        ("darwin", {}, Path.home() / "Library/Application Support/BlueNode"),
-        ("win32", {"APPDATA": "/x/roaming"}, Path("/x/roaming/BlueNode")),
+        ("linux", {"XDG_DATA_HOME": "/x/data"}, Path("/x/data/wirefly")),
+        ("linux", {}, Path.home() / ".local/share/wirefly"),
+        ("darwin", {}, Path.home() / "Library/Application Support/Wirefly"),
+        ("win32", {"APPDATA": "/x/roaming"}, Path("/x/roaming/Wirefly")),
     ],
 )
 def test_data_dir_per_os(
@@ -180,12 +180,12 @@ def test_data_dir_per_os(
 
 
 def test_gui_backend(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("BLUENODE_GUI", raising=False)
+    monkeypatch.delenv("WIREFLY_GUI", raising=False)
     monkeypatch.setattr(sys, "platform", "linux")
     assert desktop.gui_backend() == "qt"
     monkeypatch.setattr(sys, "platform", "darwin")
     assert desktop.gui_backend() is None
-    monkeypatch.setenv("BLUENODE_GUI", "gtk")
+    monkeypatch.setenv("WIREFLY_GUI", "gtk")
     assert desktop.gui_backend() == "gtk"
 
 
@@ -252,8 +252,8 @@ def _flush() -> None:
 
 def test_no_console_logs_to_file(tmp_path: Path, clean_logging) -> None:
     path = desktop.configure_logging("info", stderr=None, folder=tmp_path)
-    assert path == tmp_path / "bluenode.log"
-    logging.getLogger("bluenode.desktop").info("flows stopped")
+    assert path == tmp_path / "wirefly.log"
+    logging.getLogger("wirefly.desktop").info("flows stopped")
     _flush()
     assert "flows stopped" in path.read_text(encoding="utf-8")
 
@@ -261,34 +261,34 @@ def test_no_console_logs_to_file(tmp_path: Path, clean_logging) -> None:
 def test_console_only_by_default(tmp_path: Path, clean_logging) -> None:
     out = io.StringIO()
     assert desktop.configure_logging("info", stderr=out, folder=tmp_path) is None
-    logging.getLogger("bluenode.desktop").info("hello")
+    logging.getLogger("wirefly.desktop").info("hello")
     _flush()
     assert "hello" in out.getvalue()
-    assert not (tmp_path / "bluenode.log").exists()
+    assert not (tmp_path / "wirefly.log").exists()
 
 
 def test_log_file_under_unicode_data_dir(tmp_path: Path, clean_logging) -> None:
     folder = tmp_path / "Élodie Martin"
     path = desktop.configure_logging("info", stderr=None, folder=folder)
-    logging.getLogger("bluenode.desktop").info("démarré")
+    logging.getLogger("wirefly.desktop").info("démarré")
     _flush()
     assert path is not None and "démarré" in path.read_text(encoding="utf-8")
 
 
 # ---- the launcher entry of an AppImage --------------------------------------
 
-from bluenode.desktop.install import exec_line, launch_command  # noqa: E402
+from wirefly.desktop.install import exec_line, launch_command  # noqa: E402
 
 
 def test_appimage_is_the_launch_command(tmp_path: Path, monkeypatch) -> None:
-    image = tmp_path / "BlueNode-x86_64.AppImage"
+    image = tmp_path / "Wirefly-x86_64.AppImage"
     image.write_bytes(b"")
     monkeypatch.setenv("APPIMAGE", str(image))
     assert launch_command() == [str(image)]
 
 
 def test_appimage_path_with_spaces_in_exec(tmp_path: Path, monkeypatch) -> None:
-    image = tmp_path / "Mes Téléchargements" / "BlueNode-x86_64.AppImage"
+    image = tmp_path / "Mes Téléchargements" / "Wirefly-x86_64.AppImage"
     image.parent.mkdir()
     image.write_bytes(b"")
     monkeypatch.setenv("APPIMAGE", str(image))
@@ -311,7 +311,7 @@ def test_app_mutex_only_on_windows(monkeypatch) -> None:
 
 
 def test_app_mutex_name_matches_the_installer() -> None:
-    iss = (Path(__file__).resolve().parents[3] / "desktop" / "windows" / "bluenode.iss").read_text()
+    iss = (Path(__file__).resolve().parents[3] / "desktop" / "windows" / "wirefly.iss").read_text()
     assert f"AppMutex={desktop.APP_MUTEX}" in iss
 
 
@@ -333,7 +333,7 @@ def test_other_systems_window_icon_is_the_png(monkeypatch) -> None:
 import http.server  # noqa: E402
 import types  # noqa: E402
 
-ISS = Path(__file__).resolve().parents[3] / "desktop" / "windows" / "bluenode.iss"
+ISS = Path(__file__).resolve().parents[3] / "desktop" / "windows" / "wirefly.iss"
 
 
 def test_installer_is_per_user_only() -> None:
@@ -398,7 +398,7 @@ def test_second_instance_without_a_running_server(tmp_path: Path) -> None:
 def test_show_route_calls_back(tmp_path: Path) -> None:
     from fastapi.testclient import TestClient
 
-    from bluenode.registry import default_registry
+    from wirefly.registry import default_registry
 
     ui = tmp_path / "ui"
     ui.mkdir()

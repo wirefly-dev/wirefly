@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from bluenode.node import Node
-from bluenode.registry import default_registry
-from bluenode.runtime import Runtime
-from bluenode.testing import NodeHarness
+from wirefly.node import Node
+from wirefly.registry import default_registry
+from wirefly.runtime import Runtime
+from wirefly.testing import NodeHarness
 
 
 class Keeper(Node):

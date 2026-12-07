@@ -3,8 +3,8 @@
 import importlib.util
 from pathlib import Path
 
-from bluenode.node import Node
-from bluenode.testing import NodeHarness
+from wirefly.node import Node
+from wirefly.testing import NodeHarness
 
 SNIPPETS = Path(__file__).resolve().parents[2] / "site" / "src" / "snippets"
 

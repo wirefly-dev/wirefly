@@ -44,7 +44,7 @@
 </section>
 
 <section>
-  <h3 class="label">Sent by the widget <span>bluenode.send(…)</span></h3>
+  <h3 class="label">Sent by the widget <span>wirefly.send(…)</span></h3>
   {#if studio.sends.length}
     <ul class="sends">
       {#each [...studio.sends].reverse() as s, i (studio.sends.length - i)}

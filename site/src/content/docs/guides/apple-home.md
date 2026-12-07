@@ -1,30 +1,30 @@
 ---
 title: Apple Home
-description: Make BlueNode a HomeKit bridge, and its nodes accessories of the Home app.
+description: Make Wirefly a HomeKit bridge, and its nodes accessories of the Home app.
 ---
 
-With the **Apple Home** pack, BlueNode becomes a bridge in the Home app: each accessory node of your flows
+With the **Apple Home** pack, Wirefly becomes a bridge in the Home app: each accessory node of your flows
 is an accessory you see in Home, control with Siri and use in Home automations. Your home hub (Apple TV,
 HomePod or iPad) keeps it reachable when you are away.
 
 ## Install the pack
 
-In BlueNode: **Manage palette › Install › From git**, and give the pack's address:
+In Wirefly: **Manage palette › Install › From git**, and give the pack's address:
 
 ```
-https://github.com/XNinety9/bluenode-apple-home
+https://github.com/wirefly-dev/wirefly-apple-home
 ```
 
 Check the preview — the code, and the Python packages it installs (HAP-python and what it needs) — then
 **Install**. The nodes appear in the palette's **Home** category. More on packs in
-[Packs and Manage palette](/BlueNode/nodes/packs/).
+[Packs and Manage palette](/wirefly/nodes/packs/).
 
 ## Network
 
 The Home app finds the bridge through mDNS on your local network:
 
-- BlueNode and the iPhone must be on the **same network** (same Wi-Fi or VLAN, multicast allowed);
-- with Docker, run BlueNode on the **host network**, with the override file:
+- Wirefly and the iPhone must be on the **same network** (same Wi-Fi or VLAN, multicast allowed);
+- with Docker, run Wirefly on the **host network**, with the override file:
 
   ```bash
   docker compose -f docker-compose.yml -f docker-compose.apple-home.yml up --build
@@ -49,7 +49,7 @@ Light level, Motion, Occupancy, Leak, Smoke, Contact, Window covering, Thermosta
 and a generic **HomeKit accessory** node for any other HomeKit service. A message sets the accessory's
 state; a change made in the Home app comes out of the node, so your flow can act on it.
 
-The pack's [README](https://github.com/XNinety9/bluenode-apple-home#nodes) lists what each node reads and
+The pack's [README](https://github.com/wirefly-dev/wirefly-apple-home#nodes) lists what each node reads and
 sends, and has an example tab with every accessory.
 
 ## When it does not show up
@@ -59,4 +59,4 @@ sends, and has an example tab with every accessory.
 - **Status `port 51826 in use`**: another bridge, or another program, uses the port: change it in the
   bridge node.
 - **Start again from scratch**: remove the bridge in the Home app, delete `homekit/<bridge node id>.*` in
-  the project, restart BlueNode and pair again.
+  the project, restart Wirefly and pair again.

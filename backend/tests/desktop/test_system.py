@@ -11,8 +11,8 @@ from typing import Any
 
 import pytest
 
-from bluenode.desktop import install, system
-from bluenode.desktop.system import (
+from wirefly.desktop import install, system
+from wirefly.desktop.system import (
     APP_ID,
     Clipboard,
     DBusNotifier,
@@ -122,7 +122,7 @@ async def test_hotkeys_batches_registrations() -> None:
     await settle()
     assert len(backend.applied) == 1  # one bind for a whole deploy
     assert set(backend.applied[0]) == {"ctrl-alt-a", "ctrl-alt-b"}
-    assert backend.applied[0]["ctrl-alt-a"][1] == "BlueNode: Ctrl+Alt+A"  # default description
+    assert backend.applied[0]["ctrl-alt-a"][1] == "Wirefly: Ctrl+Alt+A"  # default description
     assert backend.applied[0]["ctrl-alt-b"][1] == "B!"
     assert s1 == [("yellow", "registering…"), ("green", "Ctrl+Alt+A")]
     assert s2[-1] == ("green", "Ctrl+Alt+B")
@@ -452,7 +452,7 @@ async def test_dbus_notify_arguments() -> None:
     assert nid == 42
     body = next(c for c in bus.calls if c[2] == "Notify")[3]
     app, replaces, icon, title, text, actions, hints, expire = body
-    assert (app, replaces, icon, title) == ("BlueNode", 0, "/icon.png", "Title")
+    assert (app, replaces, icon, title) == ("Wirefly", 0, "/icon.png", "Title")
     assert text == "a &lt; b &amp; c"  # escaped for servers that render markup
     assert actions == ["default", "", "0", "Snooze", "1", "Done"]
     assert hints["urgency"].value == 2
@@ -616,7 +616,7 @@ async def test_clipboard_write_failure() -> None:
 
 
 async def test_missing_tool() -> None:
-    c = Clipboard(["bluenode-no-such-tool"], ["bluenode-no-such-tool"])
+    c = Clipboard(["wirefly-no-such-tool"], ["wirefly-no-such-tool"])
     with pytest.raises(DesktopError, match="not installed"):
         await c.read()
 
@@ -768,19 +768,19 @@ def test_desktop_entry_installed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     entry = install.install_desktop_entry(icon, base=tmp_path / "share")
     assert entry == tmp_path / "share" / "applications" / f"{APP_ID}.desktop"
     text = entry.read_text()
-    assert "Name=BlueNode" in text and f"Icon={APP_ID}" in text and f"StartupWMClass={APP_ID}" in text
+    assert "Name=Wirefly" in text and f"Icon={APP_ID}" in text and f"StartupWMClass={APP_ID}" in text
     assert (tmp_path / "share/icons/hicolor/512x512/apps" / f"{APP_ID}.png").read_bytes() == b"png"
     assert install.install_desktop_entry(icon, base=tmp_path / "share") is None  # unchanged: not rewritten
 
 
 def test_desktop_entry_refreshed_when_command_changes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sys, "platform", "linux")
-    monkeypatch.setattr(install, "launch_command", lambda: ["/old/bluenode-desktop"])
+    monkeypatch.setattr(install, "launch_command", lambda: ["/old/wirefly-desktop"])
     entry = install.install_desktop_entry(None, base=tmp_path)
-    assert entry and "Exec=/old/bluenode-desktop" in entry.read_text() and "Icon=bluenode" in entry.read_text()
-    monkeypatch.setattr(install, "launch_command", lambda: ["/new path/BlueNode"])
+    assert entry and "Exec=/old/wirefly-desktop" in entry.read_text() and "Icon=wirefly" in entry.read_text()
+    monkeypatch.setattr(install, "launch_command", lambda: ["/new path/Wirefly"])
     entry = install.install_desktop_entry(None, base=tmp_path)
-    assert entry and 'Exec="/new path/BlueNode"' in entry.read_text()
+    assert entry and 'Exec="/new path/Wirefly"' in entry.read_text()
 
 
 def test_desktop_entry_only_on_linux(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -798,12 +798,12 @@ def test_desktop_entry_unwritable_is_not_fatal(tmp_path: Path, monkeypatch: pyte
 
 def test_launch_command(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(sys, "frozen", True, raising=False)
-    monkeypatch.setattr(sys, "executable", "/opt/BlueNode/BlueNode")
-    assert install.launch_command() == ["/opt/BlueNode/BlueNode"]
+    monkeypatch.setattr(sys, "executable", "/opt/Wirefly/Wirefly")
+    assert install.launch_command() == ["/opt/Wirefly/Wirefly"]
     monkeypatch.delattr(sys, "frozen")
-    script = tmp_path / "bluenode-desktop"
+    script = tmp_path / "wirefly-desktop"
     script.write_text("")
     monkeypatch.setattr(sys, "argv", [str(script)])
     assert install.launch_command() == [str(script)]
     monkeypatch.setattr(sys, "argv", ["/usr/lib/python/pytest"])
-    assert install.launch_command()[1:] == ["-m", "bluenode.desktop"]
+    assert install.launch_command()[1:] == ["-m", "wirefly.desktop"]

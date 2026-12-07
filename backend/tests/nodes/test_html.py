@@ -2,8 +2,8 @@
 
 import pytest
 
-from bluenode.nodes.html import Html
-from bluenode.testing import NodeHarness
+from wirefly.nodes.html import Html
+from wirefly.testing import NodeHarness
 
 PAGE = '<ul><li class="a b" id="1">One <b>1</b></li><li>Two</li></ul>'
 

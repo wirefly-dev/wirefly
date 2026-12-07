@@ -15,10 +15,10 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from bluenode.registry import Registry, default_registry
+from wirefly.registry import Registry, default_registry
 
 # Where the pages are served (Astro `base` + the docs folder): the site's link checker wants absolute links.
-URL_ROOT = "/BlueNode/reference"
+URL_ROOT = "/wirefly/reference"
 
 CATEGORIES: dict[str, str] = {
     "common": "Common",
@@ -176,8 +176,8 @@ def write_reference(registry: Registry, out_dir: Path) -> list[Path]:
     )
     top = out_dir / "index.md"
     top.write_text(
-        _front("Node reference", "Every node built into BlueNode.", "All nodes")
-        + f"BlueNode ships {total} nodes. Each page is generated from the node's own help, the same text "
+        _front("Node reference", "Every node built into Wirefly.", "All nodes")
+        + f"Wirefly ships {total} nodes. Each page is generated from the node's own help, the same text "
         "as the editor's Help panel.\n\n"
         + cats
         + "\n",

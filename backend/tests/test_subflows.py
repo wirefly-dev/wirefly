@@ -5,11 +5,11 @@ import asyncio
 import pytest
 from fastapi.testclient import TestClient
 
-from bluenode.project import Project
-from bluenode.registry import default_registry
-from bluenode.runtime import FlowDef, NodeDef, Runtime
-from bluenode.server import create_app
-from bluenode.subflows import (
+from wirefly.project import Project
+from wirefly.registry import default_registry
+from wirefly.runtime import FlowDef, NodeDef, Runtime
+from wirefly.server import create_app
+from wirefly.subflows import (
     IN,
     OUT,
     SubflowDef,

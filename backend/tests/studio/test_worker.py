@@ -1,11 +1,11 @@
-"""Tests for the Node Studio worker (src/bluenode/studio/worker.py).
+"""Tests for the Node Studio worker (src/wirefly/studio/worker.py).
 
 Two levels, as in production:
 - `describe()` is called in-process for the static checks (fast, no subprocess);
 - `run` and the JSON-over-stdout contract go through `call_worker`, i.e. a real
-  `python -m bluenode.studio.worker` subprocess, exactly as the server uses it.
+  `python -m wirefly.studio.worker` subprocess, exactly as the server uses it.
 
-The templates (src/bluenode/studio/templates.py) are checked here too, since the
+The templates (src/wirefly/studio/templates.py) are checked here too, since the
 worker is what validates them.
 """
 
@@ -17,9 +17,9 @@ from typing import Any
 
 import pytest
 
-from bluenode.studio import templates
-from bluenode.studio.service import call_worker
-from bluenode.studio.worker import describe
+from wirefly.studio import templates
+from wirefly.studio.service import call_worker
+from wirefly.studio.worker import describe
 
 
 def src(code: str) -> str:
@@ -71,7 +71,7 @@ VALID = src(
     '''
     from pydantic import Field
 
-    from bluenode.node import Node
+    from wirefly.node import Node
 
 
     class Doubler(Node):
@@ -113,7 +113,7 @@ def test_valid_file_describes_its_node() -> None:
 def test_syntax_error_reports_line_and_column() -> None:
     code = src(
         '''
-        from bluenode.node import Node
+        from wirefly.node import Node
 
         class Broken(Node):
             type = "broken"
@@ -135,7 +135,7 @@ def test_syntax_error_reports_line_and_column() -> None:
 def test_exception_at_import_points_at_the_deepest_user_line() -> None:
     code = src(
         '''
-        from bluenode.node import Node
+        from wirefly.node import Node
 
         def helper(x):
             return 10 / x
@@ -166,7 +166,7 @@ def test_file_without_node_subclass_is_an_error() -> None:
 def test_NODES_list_decides_what_is_described() -> None:
     code = src(
         '''
-        from bluenode.node import Node
+        from wirefly.node import Node
 
         class Listed(Node):
             type = "listed"
@@ -187,8 +187,8 @@ def test_NODES_list_decides_what_is_described() -> None:
 def test_several_classes_are_all_described_but_imported_nodes_are_not() -> None:
     code = src(
         '''
-        from bluenode.node import Node
-        from bluenode.nodes.common import Debug  # imported, not defined in this file
+        from wirefly.node import Node
+        from wirefly.nodes.common import Debug  # imported, not defined in this file
 
         class First(Node):
             type = "first"
@@ -208,7 +208,7 @@ def test_class_without_type_is_an_error() -> None:
     report = describe(
         src(
             '''
-            from bluenode.node import Node
+            from wirefly.node import Node
 
             class Untyped(Node):
                 label = "Untyped"
@@ -226,7 +226,7 @@ def test_missing_docstring_is_only_a_warning() -> None:
     report = describe(
         src(
             '''
-            from bluenode.node import Node
+            from wirefly.node import Node
 
             class NoHelp(Node):
                 type = "no-help"
@@ -245,7 +245,7 @@ def test_missing_label_is_only_a_warning() -> None:
     report = describe(
         src(
             '''
-            from bluenode.node import Node
+            from wirefly.node import Node
 
             class NoLabel(Node):
                 """Has a help but no label."""
@@ -264,7 +264,7 @@ def test_config_field_without_default_is_an_error() -> None:
     report = describe(
         src(
             '''
-            from bluenode.node import Node
+            from wirefly.node import Node
 
             class Mqtt(Node):
                 type = "mqtt-x"
@@ -287,7 +287,7 @@ def test_config_field_without_default_is_an_error() -> None:
 def test_unknown_check_reported_with_line() -> None:
     code = src(
         '''
-        from bluenode.node import Field, Node
+        from wirefly.node import Field, Node
 
         class Odd(Node):
             type = "odd"
@@ -308,7 +308,7 @@ def test_unknown_check_reported_with_line() -> None:
 def test_non_portable_regex_reported() -> None:
     code = src(
         '''
-        from bluenode.node import Field, Node
+        from wirefly.node import Field, Node
 
         class Odd(Node):
             type = "odd"
@@ -329,7 +329,7 @@ def test_default_breaking_rule_reported() -> None:
     report = describe(
         src(
             '''
-            from bluenode.node import Field, Node
+            from wirefly.node import Field, Node
 
             class Odd(Node):
                 """Odd."""
@@ -352,7 +352,7 @@ def test_default_breaking_rule_reported() -> None:
 def test_exception_in_the_describe_hook_is_reported_with_its_line() -> None:
     code = src(
         '''
-        from bluenode.node import Node
+        from wirefly.node import Node
 
         class Meta(Node):
             """Broken metadata."""
@@ -377,7 +377,7 @@ async def test_print_at_import_does_not_corrupt_the_json_report() -> None:
         '''
         import sys
 
-        from bluenode.node import Node
+        from wirefly.node import Node
 
         print("hello from the top level")
         sys.stdout.write("and some noise\\n")
@@ -400,7 +400,7 @@ async def test_raw_fd_writes_do_not_corrupt_the_report() -> None:
         '''
         import os
 
-        from bluenode.node import Node
+        from wirefly.node import Node
 
         os.write(1, b"raw noise\\n")
 
@@ -417,7 +417,7 @@ def test_duplicate_type_inside_one_file_is_an_error() -> None:
     report = describe(
         src(
             '''
-            from bluenode.node import Node
+            from wirefly.node import Node
 
             class A(Node):
                 type = "same"
@@ -458,7 +458,7 @@ async def test_crashing_worker_returns_a_problem_instead_of_raising() -> None:
 
 DOUBLER = src(
     '''
-    from bluenode.node import Node
+    from wirefly.node import Node
 
     class Doubler(Node):
         type = "doubler"
@@ -488,7 +488,7 @@ async def test_run_reports_outputs_step_markers_and_timestamps() -> None:
 
 SPLITTER = src(
     '''
-    from bluenode.node import Node
+    from wirefly.node import Node
 
     class Splitter(Node):
         type = "splitter"
@@ -517,7 +517,7 @@ async def test_send_list_routes_one_message_per_output_and_none_sends_nothing() 
 
 STRICT = src(
     '''
-    from bluenode.node import Node
+    from wirefly.node import Node
 
     class Strict(Node):
         type = "strict"
@@ -549,7 +549,7 @@ async def test_invalid_config_is_reported_as_config_problems_without_running() -
         '''
         from pydantic import Field
 
-        from bluenode.node import Node
+        from wirefly.node import Node
 
         class Scaled(Node):
             type = "scaled"
@@ -573,7 +573,7 @@ async def test_invalid_config_is_reported_as_config_problems_without_running() -
 async def test_run_reports_every_config_error() -> None:
     code = src(
         '''
-        from bluenode.node import Field, Node
+        from wirefly.node import Field, Node
 
         class Scaled(Node):
             type = "scaled"
@@ -599,7 +599,7 @@ async def test_run_reports_every_config_error() -> None:
 async def test_on_start_failure_stops_the_run_before_any_step() -> None:
     code = src(
         '''
-        from bluenode.node import Node
+        from wirefly.node import Node
 
         class Broken(Node):
             type = "broken-start"
@@ -626,7 +626,7 @@ async def test_on_stop_error_and_background_task_error_are_reported() -> None:
         '''
         import asyncio
 
-        from bluenode.node import Node
+        from wirefly.node import Node
 
         class Messy(Node):
             type = "messy"
@@ -658,7 +658,7 @@ TICKER = src(
     '''
     import asyncio
 
-    from bluenode.node import Node
+    from wirefly.node import Node
 
     class Ticker(Node):
         type = "ticker"
@@ -694,7 +694,7 @@ async def test_timer_node_emits_during_a_wait_step_and_small_waits_are_honoured(
 
 WIDGET_KNOB = src(
     '''
-    from bluenode.node import Node
+    from wirefly.node import Node
 
     class Knob(Node):
         type = "knob"
@@ -724,7 +724,7 @@ async def test_widget_steps_record_values_toasts_and_outputs() -> None:
 async def test_widget_value_read_back_matches_the_runtime() -> None:
     code = src(
         '''
-        from bluenode.node import Node
+        from wirefly.node import Node
 
         class Echo(Node):
             type = "echo"
@@ -741,7 +741,7 @@ async def test_widget_value_read_back_matches_the_runtime() -> None:
 
 BUSY = src(
     '''
-    from bluenode.node import Node
+    from wirefly.node import Node
 
     class Busy(Node):
         type = "busy"
@@ -769,7 +769,7 @@ async def test_status_timeline_includes_the_clear() -> None:
 
 CHATTY = src(
     '''
-    from bluenode.node import Node
+    from wirefly.node import Node
 
     class Chatty(Node):
         type = "chatty"
@@ -797,7 +797,7 @@ async def test_node_logs_and_print_output_are_captured() -> None:
 
 TWO_CLASSES = src(
     '''
-    from bluenode.node import Node
+    from wirefly.node import Node
 
     class First(Node):
         type = "first"

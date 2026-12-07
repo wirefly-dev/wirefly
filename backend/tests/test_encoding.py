@@ -11,8 +11,8 @@ EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "home"
 SCRIPT = """
 import asyncio, sys
 from pathlib import Path
-from bluenode.project import Project
-from bluenode.registry import default_registry
+from wirefly.project import Project
+from wirefly.registry import default_registry
 assert sys.getfilesystemencoding() and __import__("locale").getpreferredencoding(False).lower() in ("ascii", "ansi_x3.4-1968"), __import__("locale").getpreferredencoding(False)
 p = Project(Path(sys.argv[1]), default_registry())
 tabs = p.load_flows()

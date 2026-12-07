@@ -17,6 +17,6 @@ describe('depsLabel', () => {
   it('shows the install in progress, the failure and the restart', () => {
     expect(depsLabel(pack('installing', ['a']))).toEqual({ text: 'Installing dependencies…', tone: 'busy' });
     expect(depsLabel(pack('failed', ['a'], 'no network'))).toEqual({ text: 'Dependencies failed: no network', tone: 'error' });
-    expect(depsLabel(pack('restart', ['a']))).toEqual({ text: 'Restart BlueNode to finish the update', tone: 'warn' });
+    expect(depsLabel(pack('restart', ['a']))).toEqual({ text: 'Restart Wirefly to finish the update', tone: 'warn' });
   });
 });

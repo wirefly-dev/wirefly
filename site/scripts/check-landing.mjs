@@ -1,9 +1,9 @@
 // Browser checks of the built landing page. Needs `npx astro preview` running (SITE_URL, default
-// http://localhost:4321/BlueNode/) and a Chromium (CHROMIUM, default /usr/bin/chromium). From site/:
+// http://localhost:4321/wirefly/) and a Chromium (CHROMIUM, default /usr/bin/chromium). From site/:
 //   node scripts/check-landing.mjs
 import { chromium } from 'playwright-core';
 
-const URL = process.env.SITE_URL ?? 'http://localhost:4321/BlueNode/';
+const URL = process.env.SITE_URL ?? 'http://localhost:4321/wirefly/';
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium' });
 const failures = [];
 const check = (ok, what) => (ok ? console.log(`  ok  ${what}`) : (failures.push(what), console.log(`  FAIL ${what}`)));

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from bluenode.charts import shapes
-from bluenode.charts.shapes import LinkShape
+from wirefly.charts import shapes
+from wirefly.charts.shapes import LinkShape
 
 
 def test_a_list_replaces_and_one_link_sets_its_pair(opts) -> None:  # noqa: ANN001

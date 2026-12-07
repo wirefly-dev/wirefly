@@ -1,5 +1,5 @@
-// Plays the "Your first flow" tutorial in a real BlueNode and captures each step, dark and light.
-// Start BlueNode on an EMPTY folder:  cd backend && uv run bluenode run --port 1893 /tmp/bn-tuto
+// Plays the "Your first flow" tutorial in a real Wirefly and captures each step, dark and light.
+// Start Wirefly on an EMPTY folder:  cd backend && uv run wirefly run --port 1893 /tmp/bn-tuto
 // then, from site/:  node scripts/tutorial.mjs
 // Writes src/assets/captures/first-flow-<n>-{dark,light}.webp. Fails loudly if a step does not do what the
 // tutorial says, so a UI change that breaks the tutorial shows up here.
@@ -7,7 +7,7 @@
 import sharp from 'sharp';
 import { chromium } from 'playwright-core';
 
-const APP = process.env.BLUENODE_URL ?? 'http://localhost:1893';
+const APP = process.env.WIREFLY_URL ?? 'http://localhost:1893';
 const OUT = new URL('../src/assets/captures/', import.meta.url).pathname;
 
 export const FUNCTION_CODE = `import random
@@ -81,7 +81,7 @@ const choose = (key, value) =>
 	page.locator('.field').filter({ has: page.locator(`label[for="f-${key}"]`) }).getByRole('button', { name: value, exact: true }).click();
 
 await page.goto(`${APP}/#/`, { waitUntil: 'networkidle' });
-await expect((await nodes.count()) === 0, 'the project must be empty (restart BlueNode on an empty folder)');
+await expect((await nodes.count()) === 0, 'the project must be empty (restart Wirefly on an empty folder)');
 
 // 1. three nodes, wired
 await drop('Inject', 200, 260);

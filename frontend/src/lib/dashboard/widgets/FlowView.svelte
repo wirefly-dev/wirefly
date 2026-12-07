@@ -3,7 +3,7 @@
   import { SvelteFlow, useSvelteFlow, type NodeTypes, type EdgeTypes, type Node, type Edge } from '@xyflow/svelte';
   import { onDestroy, untrack } from 'svelte';
   import { X } from '@lucide/svelte';
-  import BlueNode from '../../editor/BlueNode.svelte';
+  import Wirefly from '../../editor/Wirefly.svelte';
   import PulseEdge from '../../editor/PulseEdge.svelte';
   import ServiceEdge from '../../editor/ServiceEdge.svelte';
   import JsonTree from '../../editor/JsonTree.svelte';
@@ -14,7 +14,7 @@
 
   let { tabId, interactive, self }: { tabId: string | null; interactive: boolean; self: string } = $props();
 
-  const nodeTypes: NodeTypes = { bn: BlueNode as NodeTypes[string] };
+  const nodeTypes: NodeTypes = { bn: Wirefly as NodeTypes[string] };
   const edgeTypes: EdgeTypes = { pulse: PulseEdge, service: ServiceEdge };
   const { fitView } = useSvelteFlow();
 

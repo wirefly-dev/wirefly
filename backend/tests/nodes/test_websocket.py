@@ -1,4 +1,4 @@
-"""Tests for the WebSocket node (bluenode.nodes.websocket): WebSocketNode, encode, decode, WsTable.
+"""Tests for the WebSocket node (wirefly.nodes.websocket): WebSocketNode, encode, decode, WsTable.
 
 - Server mode: `create_app` + FastAPI `TestClient` (ASGI in-process; the app runs in a portal
   thread). Frames are read with `recv()`, which is bounded, because TestClient blocks forever
@@ -42,13 +42,13 @@ from starlette.websockets import WebSocketDisconnect
 from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosed
 
-from bluenode.fields import validate_config
-from bluenode.nodes import websocket as ws_mod
-from bluenode.nodes.websocket import WebSocketNode, WsTable, decode, encode, ws_table
-from bluenode.registry import default_registry
-from bluenode.runtime import FlowDef, NodeDef, Runtime
-from bluenode.server import create_app
-from bluenode.testing import NodeHarness
+from wirefly.fields import validate_config
+from wirefly.nodes import websocket as ws_mod
+from wirefly.nodes.websocket import WebSocketNode, WsTable, decode, encode, ws_table
+from wirefly.registry import default_registry
+from wirefly.runtime import FlowDef, NodeDef, Runtime
+from wirefly.server import create_app
+from wirefly.testing import NodeHarness
 
 REG = default_registry()
 
@@ -84,7 +84,7 @@ def output_entries(rt: Runtime, node_id: str) -> list[dict[str, Any]]:
 
 
 def sanitized(raw: bytes) -> dict[str, Any]:
-    """What the debug log shows for bytes (see bluenode.events.sanitize)."""
+    """What the debug log shows for bytes (see wirefly.events.sanitize)."""
     return {"$bytes": base64.b64encode(raw).decode(), "size": len(raw)}
 
 
@@ -395,7 +395,7 @@ def test_server_accepts_ordinary_paths(path):
 
 @pytest.mark.parametrize("path", ["/", "   ", "/api", "api", "/api/", "/api/ws", "/api/data/x", " /api/ws "])
 def test_server_rejects_root_and_the_reserved_api_namespace(path):
-    with pytest.raises(ValidationError, match="reserved for BlueNode"):
+    with pytest.raises(ValidationError, match="reserved for Wirefly"):
         WebSocketNode.Config.model_validate({"mode": "server", "url": path})
 
 

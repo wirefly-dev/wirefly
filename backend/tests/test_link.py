@@ -2,9 +2,9 @@
 
 import asyncio
 
-from bluenode.registry import default_registry
-from bluenode.runtime import FlowDef, NodeDef, Runtime
-from bluenode.subflows import IN, SubflowDef, sync_types
+from wirefly.registry import default_registry
+from wirefly.runtime import FlowDef, NodeDef, Runtime
+from wirefly.subflows import IN, SubflowDef, sync_types
 
 LOOP = "def on_message(msg, send):\n    msg['n'] = msg.get('n', 0) + 1\n    send(msg, 0 if msg['n'] < 200 else 1)\n"
 SET_TARGET_42 = "def on_message(msg, send):\n    msg['target'] = 42\n    return msg\n"

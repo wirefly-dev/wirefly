@@ -1,0 +1,777 @@
+"""HTTP/WebSocket server: REST API for the editor, live events, static UI."""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+import logging
+import math
+import os
+import secrets
+from collections.abc import Callable
+from contextlib import asynccontextmanager
+from dataclasses import asdict
+from pathlib import Path
+from typing import Annotated, Any, Literal
+
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    model_serializer,
+    model_validator,
+    StrictStr,
+)
+
+from . import __version__
+from .events import sanitize
+from .fields import FieldError, validate_config
+from .importers.nodered import convert as convert_node_red
+from .jsonutil import jsonable
+from .palette.routes import register as palette_register
+from .palette.startup import ensure_deps, swap_pending, waiting_packs
+from .project import ID_PATTERN, Project
+from .registry import Registry, default_registry
+from .runtime import ENV_SLOT, FlowDef, NodeDef, Runtime
+from .servers import migrate_defs
+from .studio import templates as studio_templates
+from .studio.service import Studio, StudioError
+from .subflows import SubflowDef, SubflowParam, check_param, find_cycle, sync_types
+from .watchdog import LoopWatchdog
+from .widgets import WidgetError, WidgetNotFound, WidgetStore, owner_of
+
+log = logging.getLogger("wirefly.server")
+
+
+# ---------------------------------------------------------------- API models
+# The editor's view of a flow: nodes with a position, and edges between ports.
+
+
+# Ids end up in file names (flows/<tab>.yaml, flows/<tab>/<node>.py): no dots, no slashes.
+ID = Annotated[str, Field(pattern=ID_PATTERN, max_length=80)]
+MAX_OUTPUTS = 64
+
+
+class ApiNode(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
+    id: ID
+    type: str = Field(min_length=1, max_length=100)
+    x: float = Field(default=0, ge=-1e7, le=1e7)
+    y: float = Field(default=0, ge=-1e7, le=1e7)
+    config: dict[str, FiniteJson] = Field(default_factory=dict)
+
+
+class ApiEdge(BaseModel):
+    source: ID
+    output: int = Field(default=0, ge=0, lt=MAX_OUTPUTS)
+    target: ID
+    # a service wire: from a server node to the target's service port `service` (e.g. "broker")
+    service: str | None = Field(default=None, min_length=1, max_length=40, pattern=r"^[a-z][a-z0-9_]*$")
+
+    @model_serializer(mode="wrap")
+    def _drop_empty_service(self, handler: Any) -> dict[str, Any]:
+        data = handler(self)
+        if data.get("service") is None:
+            data.pop("service", None)  # message wires keep their usual shape
+        return data
+
+
+class ApiTab(BaseModel):
+    id: ID
+    label: str = Field(max_length=200)
+    owner: Literal["", "ai"] = ""  # "ai": a tab an AI client made through /mcp
+    nodes: list[ApiNode] = Field(default_factory=list, max_length=5000)
+    edges: list[ApiEdge] = Field(default_factory=list, max_length=20000)
+
+
+class ApiParam(BaseModel):
+    name: str = Field(max_length=60)
+    label: str = Field(default="", max_length=200)
+    type: Literal["str", "num", "bool"] = "str"
+    default: str | float | bool = ""
+
+    @model_validator(mode="after")
+    def _valid(self) -> ApiParam:
+        check_param(SubflowParam(self.name, self.label, self.type, self.default))
+        return self
+
+
+class ApiSubflow(ApiTab):
+    model_config = ConfigDict(allow_inf_nan=False)
+    description: str = Field(default="", max_length=20000)
+    icon: str = Field(default="boxes", max_length=60)
+    params: list[ApiParam] = Field(default_factory=list, max_length=100)
+
+    @model_validator(mode="after")
+    def _unique_params(self) -> ApiSubflow:
+        names = [p.name for p in self.params]
+        if len(names) != len(set(names)):
+            raise ValueError(f"subflow {self.id!r}: two parameters have the same name")
+        return self
+
+
+class ApiFlows(BaseModel):
+    tabs: list[ApiTab] = Field(max_length=500)
+    subflows: list[ApiSubflow] = Field(default_factory=list, max_length=500)
+    rev: int | None = None  # in GET: the deploy these flows come from (ignored in PUT: see `base`)
+
+    @model_validator(mode="after")
+    def _unique_ids(self) -> ApiFlows:
+        graphs = [t.id for t in self.tabs] + [s.id for s in self.subflows]
+        if len(graphs) != len(set(graphs)):
+            raise ValueError("two flow tabs or subflows have the same id")
+        seen: set[str] = set()
+        for t in [*self.tabs, *self.subflows]:
+            for n in t.nodes:
+                if n.id in seen:
+                    raise ValueError(f"node id {n.id!r} is used twice")
+                seen.add(n.id)
+        cycle = find_cycle([SubflowDef(id=s.id, label=s.label, nodes=_graph_defs(s, None)) for s in self.subflows])
+        if cycle:
+            raise ValueError(f"a subflow cannot contain itself: {' → '.join(cycle)}")
+        return self
+
+
+class Placement(BaseModel):
+    id: ID
+    x: int = Field(ge=0, le=1000)
+    y: int = Field(ge=0, le=10000)
+    w: int = Field(ge=1, le=64)
+    h: int = Field(ge=1, le=100)
+
+
+class DashboardData(BaseModel):
+    pages: list[Annotated[str, Field(min_length=1, max_length=60)]] = Field(max_length=100)
+    layouts: dict[Annotated[str, Field(max_length=60)], list[Placement]] = Field(default_factory=dict)
+
+
+def event_json(event: Any) -> str:
+    """An event as JSON text, whatever it holds.
+
+    Events are sanitized where they are produced, but one value JSON cannot write (an object in a
+    status, NaN…) must not close the socket — every reconnection would fail on the same snapshot.
+    """
+    try:
+        return json.dumps(event, allow_nan=False)
+    except (TypeError, ValueError, RecursionError):
+        pass
+    try:  # objects as their repr, everything else untouched
+        return json.dumps(event, allow_nan=False, default=lambda o: sanitize(o))
+    except (TypeError, ValueError, RecursionError):
+        return json.dumps(sanitize(event), allow_nan=False)  # last resort: may truncate
+
+
+MAX_JSON_DEPTH = 100
+
+
+def finite_json(value: Any, _depth: int = 0) -> Any:
+    """Reject NaN/Infinity (Python's parser accepts them, but they are not JSON)."""
+    if isinstance(value, float) and not math.isfinite(value):
+        raise ValueError("NaN and Infinity are not valid JSON values")
+    if isinstance(value, dict | list):
+        if _depth >= MAX_JSON_DEPTH:  # past it, nothing would be checked: refuse instead
+            raise ValueError(f"value nested more than {MAX_JSON_DEPTH} levels deep")
+        for v in value.values() if isinstance(value, dict) else value:
+            finite_json(v, _depth + 1)
+    return value
+
+
+FiniteJson = Annotated[Any, AfterValidator(finite_json)]
+
+
+class ConfigCheck(BaseModel):
+    config: dict[str, FiniteJson] = Field(default_factory=dict)
+
+
+class WidgetInput(BaseModel):
+    value: FiniteJson = None
+
+
+class WidgetState(BaseModel):
+    topic: StrictStr | None = None
+    value: FiniteJson = None
+
+
+class WidgetBody(BaseModel):
+    html: str
+
+
+class WidgetNew(BaseModel):
+    name: str
+    template: str = "blank"
+
+
+class WidgetRename(BaseModel):
+    to: str
+
+
+class StudioCode(BaseModel):
+    code: str
+
+
+class NodeRedImport(BaseModel):
+    flows: Any  # the Node-RED export, as pasted
+    taken: list[str] = Field(default_factory=list, max_length=100000)  # ids already in the editor
+
+
+class StudioRun(BaseModel):
+    code: str
+    type: str | None = None
+    config: dict[str, Any] = Field(default_factory=dict)
+    steps: list[dict[str, Any]] = Field(default_factory=list)
+    timeout: float = Field(default=10, gt=0, le=60)
+
+
+class StudioNew(BaseModel):
+    name: str
+    template: str = "transform"
+
+
+class StudioCases(BaseModel):
+    cases: list[dict[str, Any]]
+
+
+def _graph_api(defs: list[NodeDef]) -> tuple[list[ApiNode], list[ApiEdge]]:
+    nodes = [ApiNode(id=n.id, type=n.type, x=n.position[0], y=n.position[1], config=n.config) for n in defs]
+    edges = [ApiEdge(source=n.id, output=i, target=t) for n in defs for i, targets in enumerate(n.wires) for t in targets]
+    edges += [ApiEdge(source=sid, target=n.id, service=slot) for n in defs for slot, sid in n.uses.items()]
+    edges += [ApiEdge(source=eid, target=n.id, service=ENV_SLOT) for n in defs for eid in n.env_from]
+    return nodes, edges
+
+
+def flows_to_api(flows: list[FlowDef], subflows: list[SubflowDef] | None = None) -> ApiFlows:
+    tabs = []
+    for f in flows:
+        nodes, edges = _graph_api(f.nodes)
+        tabs.append(ApiTab(id=f.id, label=f.label, owner=f.owner, nodes=nodes, edges=edges))
+    subs = []
+    for sf in subflows or []:
+        nodes, edges = _graph_api(sf.nodes)
+        subs.append(
+            ApiSubflow(
+                id=sf.id,
+                label=sf.label,
+                description=sf.description,
+                icon=sf.icon,
+                params=[ApiParam(name=p.name, label=p.label, type=p.type, default=p.default) for p in sf.params],
+                nodes=nodes,
+                edges=edges,
+            )
+        )
+    return ApiFlows(tabs=tabs, subflows=subs)
+
+
+def _graph_defs(tab: ApiTab, registry: Registry | None) -> list[NodeDef]:
+    ids = {n.id for n in tab.nodes}
+    defs = []
+    for n in tab.nodes:
+        cls = registry.get(n.type) if registry else None
+        n_out = int(n.config.get("outputs", 0)) if cls and "outputs" in cls.Config.model_fields else 0
+        n_out = max(n_out, cls.outputs if cls else 0)
+        wires: list[list[str]] = [[] for _ in range(n_out)]
+        mine = [e for e in tab.edges if e.service and e.target == n.id and e.source in ids]
+        uses = {e.service: e.source for e in mine if e.service != ENV_SLOT}
+        env_from = list(dict.fromkeys(e.source for e in mine if e.service == ENV_SLOT))
+        for e in tab.edges:
+            if e.service:
+                continue
+            if e.source == n.id and e.target in ids:
+                while len(wires) <= e.output:
+                    wires.append([])
+                if e.target not in wires[e.output]:
+                    wires[e.output].append(e.target)
+        defs.append(
+            NodeDef(
+                id=n.id, type=n.type, flow_id=tab.id, config=n.config, position=(n.x, n.y), wires=wires, uses=uses,
+                env_from=env_from,
+            )
+        )
+    return defs
+
+
+def api_to_flows(data: ApiFlows, registry: Registry) -> list[FlowDef]:
+    return [FlowDef(id=tab.id, label=tab.label, nodes=_graph_defs(tab, registry), owner=tab.owner) for tab in data.tabs]
+
+
+def api_to_subflows(data: ApiFlows, registry: Registry) -> list[SubflowDef]:
+    return [
+        SubflowDef(
+            id=s.id,
+            label=s.label,
+            description=s.description,
+            icon=s.icon,
+            params=[SubflowParam(p.name, p.label, p.type, p.default) for p in s.params],
+            nodes=_graph_defs(s, registry),
+        )
+        for s in data.subflows
+    ]
+
+
+# ------------------------------------------------------------- same origin
+# The API has no login: any page the user visits could otherwise talk to a Wirefly on
+# localhost (a WebSocket is not bound by the browser's same-origin policy, and a plain
+# POST needs no preflight). Requests carrying an Origin must come from Wirefly's own page.
+
+LOOPBACK = {"localhost", "127.0.0.1", "::1"}
+
+
+def _host_only(netloc: str) -> str:
+    host = netloc.rsplit("@", 1)[-1]
+    if host.startswith("["):  # [::1]:1890
+        return host[1:].split("]", 1)[0]
+    return host.rsplit(":", 1)[0] if ":" in host else host
+
+
+def same_origin(headers: Any) -> bool:
+    """True when the request does not come from another website.
+
+    No Origin header (curl, scripts, same-origin GET) → allowed. Otherwise the Origin must be the
+    host the request was sent to, a loopback page talking to a loopback Wirefly (the UI dev
+    server), or listed in WIREFLY_ALLOWED_ORIGINS (comma-separated, for reverse proxies).
+    """
+    origin = headers.get("origin")
+    if not origin:
+        return True
+    netloc = origin.split("://", 1)[-1].split("/", 1)[0].lower()
+    host = (headers.get("host") or "").lower()
+    if netloc == host:
+        return True
+    if _host_only(netloc) in LOOPBACK and _host_only(host) in LOOPBACK:
+        return True
+    allowed = {o.strip().lower().rstrip("/") for o in os.environ.get("WIREFLY_ALLOWED_ORIGINS", "").split(",") if o.strip()}
+    return origin.lower().rstrip("/") in allowed
+
+
+# ----------------------------------------------------------------- the app
+
+
+class _McpEndpoint:
+    """ASGI wrapper of the MCP app: one endpoint at /mcp (with or without the trailing slash), and the
+    optional bearer token."""
+
+    def __init__(self, inner: Any, token: str | None) -> None:
+        self.inner = inner
+        self.token = token
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        if scope["type"] == "http":
+            if self.token is not None:
+                auth = dict(scope.get("headers") or []).get(b"authorization", b"").decode("latin-1")
+                if not secrets.compare_digest(auth, f"Bearer {self.token}"):
+                    body = b'{"detail": "missing or wrong MCP token"}'
+                    await send({"type": "http.response.start", "status": 401, "headers": [(b"content-type", b"application/json")]})
+                    await send({"type": "http.response.body", "body": body})
+                    return
+            scope = {**scope, "path": "/", "raw_path": b"/", "root_path": ""}
+        await self.inner(scope, receive, send)
+
+
+def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry | None = None) -> FastAPI:
+    registry = registry or default_registry()
+    runtime = Runtime(registry)
+    runtime.project_root = project_dir
+    project = Project(project_dir, registry)
+    studio = Studio(project_dir, registry, runtime.bus)
+    widgets = WidgetStore(project_dir, studio.packs_dir)
+    runtime.widget_exists = widgets.exists
+    watchdog = LoopWatchdog(runtime)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):  # noqa: ANN202
+        swap_pending(studio)  # dependencies an update installed while the old ones were in use
+        studio.load_all()  # project nodes must exist before the flows that use them start
+        subflows = project.load_subflows()
+        flows = project.load_flows()
+        if migrate_defs(flows, subflows):  # flows written before server nodes existed
+            project.save_flows(flows, subflows)
+            log.info("flows migrated to MQTT broker nodes and saved")
+        sync_types(registry, subflows)
+        await runtime.deploy(flows, subflows)
+        await watchdog.start()
+        # packs whose dependencies are not installed for this machine: install them, then start their nodes
+        installing = asyncio.create_task(install_waiting(waiting_packs(studio)))
+        async with app.state.mcp.session_manager.run():
+            yield
+        installing.cancel()
+        with contextlib.suppress(asyncio.CancelledError, Exception):  # logged where it happened
+            await installing
+        await watchdog.stop()
+        await runtime.stop()
+
+    app = FastAPI(title="Wirefly", version=__version__, lifespan=lifespan)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+        # FastAPI echoes the invalid input back; it may hold NaN, bytes… → make it JSON-safe
+        try:
+            detail = jsonable(exc.errors())
+        except ValueError:  # the rejected input is nested too deeply to be echoed in full
+            detail = sanitize(exc.errors())
+        return JSONResponse(status_code=422, content={"detail": detail})
+    app.state.runtime = runtime
+    app.state.project = project
+    app.state.studio = studio
+    app.state.widgets = widgets
+    app.state.watchdog = watchdog
+
+    # ---- user endpoints created by "HTTP in" nodes -------------------------
+    @app.middleware("http")
+    async def http_in_nodes(request: Request, call_next):  # noqa: ANN001, ANN202
+        table = runtime.services.get("http")
+        path = request.url.path
+        ours = path.startswith("/api/") or path == "/mcp" or path.startswith("/mcp/")  # not HTTP-in endpoints
+        if ours and not same_origin(request.headers):
+            return JSONResponse({"detail": "cross-site request refused"}, 403)
+        if ours and request.headers.get("sec-fetch-dest") == "iframe":
+            # nothing of the API is ever shown in a frame: a widget navigating its own frame gets nothing
+            return JSONResponse({"detail": "not for frames"}, 403)
+        node = table.match(request.method, path) if table and not ours else None
+        if node is None:
+            return await call_next(request)
+        body = await request.body()
+        ctype = request.headers.get("content-type", "")
+        payload: Any
+        if request.method == "GET":
+            payload = dict(request.query_params)
+        elif "json" in ctype:
+            try:
+                payload = json.loads(body or b"null")
+            except ValueError:
+                payload = body.decode(errors="replace")
+        elif ctype.startswith("text/") or "form" in ctype:
+            payload = body.decode(errors="replace")
+        else:
+            payload = body
+        req = {
+            "method": request.method,
+            "path": path,
+            "query": dict(request.query_params),
+            "headers": dict(request.headers),
+        }
+        reply = await node.handle(req, payload)
+        if isinstance(reply.body, bytes):
+            return Response(reply.body, reply.status, reply.headers)
+        if isinstance(reply.body, str):
+            return Response(reply.body, reply.status, reply.headers, media_type="text/plain")
+        return JSONResponse(sanitize(reply.body), reply.status, reply.headers)
+
+    # ---- editor API --------------------------------------------------------
+    @app.get("/api/info")
+    async def info() -> dict[str, Any]:
+        return {"name": project.name, "version": __version__, "rev": runtime.rev}
+
+    @app.get("/api/node-types")
+    async def node_types() -> list[dict[str, Any]]:
+        out = registry.describe()
+        for t in out:  # a pack node's "html:<name>" means its own pack's widget first: say which
+            w = t.get("widget")
+            if isinstance(w, str) and w.startswith("html:"):
+                full = widgets.resolve(w[5:], registry.pack(t["type"]))
+                if full:
+                    t["widget"] = f"html:{full}"
+        return out
+
+    @app.post("/api/node-types/{type}/validate")
+    async def validate_node_config(type: str, body: ConfigCheck) -> dict[str, list[FieldError]]:
+        cls = registry.get(type)
+        if cls is None:
+            raise HTTPException(404, f"unknown node type {type!r}")
+        return {"errors": validate_config(cls, body.config, skip_placeholders=True)}
+
+    @app.get("/api/flows")
+    async def get_flows() -> ApiFlows:
+        data = flows_to_api(runtime.flows, runtime.subflows)
+        data.rev = runtime.rev
+        return data
+
+    deploying = asyncio.Lock()  # two editors deploying at once: what runs and what is saved must match
+
+    async def redeploy() -> None:
+        """Start the deployed nodes that could not start (their type just appeared: a pack finished loading)."""
+        async with deploying:
+            await runtime.deploy(runtime.flows, runtime.subflows)
+
+    async def install_waiting(packs: list[str]) -> None:
+        for pack in packs:
+            try:
+                if await ensure_deps(studio, pack):
+                    await redeploy()
+            except Exception:  # one pack must not keep the others from installing
+                log.exception("pack %s: dependencies or redeploy failed", pack)
+
+    async def deploy_locked(data: ApiFlows) -> dict[str, Any]:
+        """Deploy and save. The caller holds `deploying`."""
+        subflows = api_to_subflows(data, registry)
+        # instance node types follow their subflow (palette, outputs, parameter form)
+        if sync_types(registry, subflows):
+            runtime.bus.emit({"t": "catalog"})
+        flows = api_to_flows(data, registry)
+        res = await runtime.deploy(flows, subflows)
+        await asyncio.to_thread(project.save_flows, flows, subflows)
+        return {
+            "rev": runtime.rev,
+            "started": res.started,
+            "stopped": res.stopped,
+            "errors": res.errors,
+            "field_errors": res.field_errors,
+        }
+
+    # the AI's changes to its own tabs (imported here: the workspace module imports this one)
+    from .ai.workspace import AiConflict, AiWorkspace
+
+    def current_flows() -> ApiFlows:
+        return flows_to_api(runtime.flows, runtime.subflows)
+
+    # the same lock as the editor's deploy: an AI change reads what is deployed and applies it in one go
+    ai = AiWorkspace(current=current_flows, apply=deploy_locked, bus=runtime.bus, lock=deploying)
+    app.state.ai = ai
+
+    # the MCP server, at /mcp: an AI client builds and runs flows in its own tabs through the workspace
+    from mcp.server.transport_security import TransportSecuritySettings
+
+    from .ai.mcp_server import build_mcp
+
+    mcp = build_mcp(ai, runtime, registry, current_flows, widgets)
+    app.state.mcp = mcp
+    mcp_http = mcp.streamable_http_app(
+        streamable_http_path="/",
+        json_response=True,
+        stateless_http=True,
+        # like the REST API, any host may call it (a LAN server, a desktop app); WIREFLY_MCP_TOKEN guards it
+        transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+    )
+    mcp_endpoint = _McpEndpoint(mcp_http, os.environ.get("WIREFLY_MCP_TOKEN") or None)
+    app.add_route("/mcp", mcp_endpoint, methods=["GET", "POST", "DELETE"])  # exact: no redirect to /mcp/
+    app.mount("/mcp", mcp_endpoint)
+
+    @app.put("/api/flows")
+    async def deploy(data: ApiFlows, base: int | None = None) -> dict[str, Any]:
+        """Deploy. `base`: the deploy the editor started from — refused (409) if another editor deployed since."""
+        async with deploying:
+            if base is not None and base != runtime.rev:
+                raise HTTPException(409, f"the flows were deployed from another editor (rev {runtime.rev}, yours {base})")
+            return await deploy_locked(data)
+
+    @app.post("/api/ai/undo/{change_id}")
+    async def ai_undo(change_id: str) -> dict[str, int]:
+        try:
+            rev = await ai.undo(change_id)
+        except KeyError as exc:
+            raise HTTPException(404, f"no AI change {change_id!r} to undo (only the last 50 are kept)") from exc
+        except AiConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        return {"rev": rev}
+
+    @app.post("/api/import/node-red")
+    async def import_node_red(body: NodeRedImport) -> dict[str, Any]:
+        """Convert a Node-RED export; the editor adds the result to the project (nothing is deployed)."""
+        try:
+            # in a thread: a big export takes a while, and the runtime must keep running meanwhile
+            result = await asyncio.to_thread(convert_node_red, body.flows, set(body.taken))
+            # what we return must be deployable as is
+            ApiFlows.model_validate({"tabs": result["tabs"], "subflows": result["subflows"]})
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return result
+
+    @app.get("/api/dashboard")
+    async def get_dashboard() -> dict[str, Any]:
+        return project.load_dashboard()
+
+    @app.put("/api/dashboard")
+    async def put_dashboard(body: DashboardData) -> dict[str, Any]:
+        data = body.model_dump()
+        await asyncio.to_thread(project.save_dashboard, data)
+        runtime.bus.emit({"t": "dashboard", "data": data})
+        return {"ok": True}
+
+    @app.post("/api/nodes/{node_id}/inject")
+    async def inject(node_id: str) -> dict[str, Any]:
+        if not runtime.inject(node_id):
+            raise HTTPException(404, "node not running")
+        return {"ok": True}
+
+    @app.post("/api/widgets/{node_id}/state")
+    async def widget_state(node_id: str, data: WidgetState) -> dict[str, Any]:
+        if not await runtime.widget_set(node_id, data.topic, data.value):
+            raise HTTPException(404, "node not running")
+        return {"ok": True}
+
+    @app.post("/api/widgets/{node_id}")
+    async def widget(node_id: str, data: WidgetInput) -> dict[str, Any]:
+        if not await runtime.widget_input(node_id, data.value):
+            raise HTTPException(404, "node not running")
+        return {"ok": True}
+
+    @app.websocket("/api/ws")
+    async def ws(socket: WebSocket) -> None:
+        if not same_origin(socket.headers):
+            await socket.close(code=4403)
+            return
+        await socket.accept()
+        queue = runtime.bus.subscribe()
+        try:
+            await socket.send_text(event_json(runtime.snapshot()))
+            while True:
+                event = await queue.get()
+                batch = [event]
+                # coalesce bursts into one frame
+                while not queue.empty() and len(batch) < 200:
+                    batch.append(queue.get_nowait())
+                await socket.send_text(event_json({"t": "batch", "events": batch}))
+        except (WebSocketDisconnect, RuntimeError):
+            pass
+        finally:
+            runtime.bus.unsubscribe(queue)
+
+    # ---- Node Studio -------------------------------------------------------
+    def studio_call(fn, *args):  # noqa: ANN001, ANN202
+        try:
+            return fn(*args)
+        except StudioError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(404, f"no node file {exc}") from exc
+
+    # ---- HTML widgets ------------------------------------------------------
+    def widget_call(fn: Callable[..., Any], *args: Any) -> Any:
+        try:
+            return fn(*args)
+        except WidgetNotFound as exc:
+            raise HTTPException(404, f"no widget {exc.args[0]!r}") from exc
+        except WidgetError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+    def widget_changed(*names: str) -> None:
+        for name in names:
+            runtime.bus.emit({"t": "widget-file", "name": name})
+
+    @app.get("/api/html-widgets")
+    async def html_widgets() -> list[dict[str, Any]]:
+        return [asdict(i) for i in widgets.list()]
+
+    @app.get("/api/html-widgets/{name:path}")
+    async def html_widget(name: str) -> dict[str, Any]:
+        html = widget_call(widgets.read, name)
+        return {"name": name, "html": html, "owner": owner_of(html), "pack": name.rpartition("/")[0] or None}
+
+    @app.put("/api/html-widgets/{name}")
+    async def html_widget_save(name: str, data: WidgetBody) -> dict[str, Any]:
+        info = await asyncio.to_thread(widget_call, widgets.write, name, data.html)
+        widget_changed(name)
+        return asdict(info)
+
+    @app.delete("/api/html-widgets/{name}")
+    async def html_widget_delete(name: str) -> dict[str, Any]:
+        widget_call(widgets.delete, name)
+        widget_changed(name)
+        return {"ok": True}
+
+    @app.post("/api/html-widgets/{name}/rename")
+    async def html_widget_rename(name: str, data: WidgetRename) -> dict[str, Any]:
+        info = widget_call(widgets.rename, name, data.to)
+        widget_changed(name, data.to)
+        return asdict(info)
+
+    @app.get("/api/studio/widget-templates")
+    async def studio_widget_templates() -> list[dict[str, str]]:
+        return [{k: t[k] for k in ("id", "label", "description")} for t in studio_templates.WIDGET_TEMPLATES]
+
+    @app.post("/api/studio/widgets")
+    async def studio_widget_create(data: WidgetNew) -> dict[str, Any]:
+        try:
+            html = studio_templates.render_widget(data.template)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        if widget_call(widgets.exists, data.name):
+            raise HTTPException(409, f"widgets/{data.name}.html already exists")
+        info = await asyncio.to_thread(widget_call, widgets.write, data.name, html)
+        widget_changed(data.name)
+        return asdict(info)
+
+    @app.get("/api/studio/templates")
+    async def studio_list_templates() -> list[dict[str, str]]:
+        return [{k: t[k] for k in ("id", "label", "description")} for t in studio_templates.TEMPLATES]
+
+    @app.get("/api/studio/nodes")
+    async def studio_list() -> list[dict[str, Any]]:
+        return studio.list()
+
+    @app.post("/api/studio/nodes")
+    async def studio_create(data: StudioNew) -> dict[str, Any]:
+        path = studio_call(studio.path, data.name)
+        if path.exists():
+            raise HTTPException(409, f"nodes/{data.name}.py already exists")
+        code = studio_templates.render(data.template, data.name)
+        report = await studio.save(data.name, code)
+        return {"name": data.name, "code": code, "report": report}
+
+    @app.get("/api/studio/nodes/{name}")
+    async def studio_get(name: str) -> dict[str, Any]:
+        code = studio_call(studio.read, name)
+        return {"name": name, "code": code, "cases": studio.load_cases(name)}
+
+    @app.put("/api/studio/nodes/{name}")
+    async def studio_save(name: str, data: StudioCode) -> dict[str, Any]:
+        studio_call(studio.path, name)
+        return await studio.save(name, data.code)
+
+    @app.delete("/api/studio/nodes/{name}")
+    async def studio_delete(name: str) -> dict[str, Any]:
+        studio_call(studio.path, name)
+        studio.delete(name)
+        return {"ok": True}
+
+    @app.post("/api/studio/nodes/{name}/validate")
+    async def studio_validate(name: str, data: StudioCode) -> dict[str, Any]:
+        studio_call(studio.path, name)
+        return await studio.validate(name, data.code)
+
+    @app.post("/api/studio/nodes/{name}/run")
+    async def studio_run(name: str, data: StudioRun) -> dict[str, Any]:
+        studio_call(studio.path, name)
+        return await studio.run(name, data.code, data.type, data.config, data.steps, data.timeout)
+
+    @app.put("/api/studio/nodes/{name}/cases")
+    async def studio_save_cases(name: str, data: StudioCases) -> dict[str, Any]:
+        target = studio_call(studio.save_cases, name, data.cases)
+        return {"ok": True, "pytest": str(target.relative_to(project_dir)) if target else None}
+
+    @app.post("/api/studio/nodes/{name}/cases/run")
+    async def studio_run_cases(name: str, data: StudioCode) -> list[dict[str, Any]]:
+        studio_call(studio.path, name)
+        return await studio.run_cases(name, data.code)
+
+    @app.get("/api/studio/nodes/{name}/export")
+    async def studio_export(name: str) -> Response:
+        blob = studio_call(studio.export_plugin, name)
+        return Response(
+            blob,
+            media_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="wirefly-{name.replace("_", "-")}.zip"'},
+        )
+
+    # ---- Manage palette: install nodes from a file or git, packs ----------
+    palette_register(app, studio, registry, redeploy)
+
+    # ---- endpoints created by "WebSocket" nodes in server mode --------------
+    @app.websocket("/{path:path}")
+    async def ws_nodes(socket: WebSocket, path: str) -> None:
+        table = runtime.services.get("ws")
+        node = table.match(path) if table else None
+        if node is None:
+            await socket.close(code=4404)
+            return
+        await node.handle(socket)
+
+    # ---- the editor/dashboard UI -------------------------------------------
+    if ui_dir and (ui_dir / "index.html").exists():
+        app.mount("/", StaticFiles(directory=ui_dir, html=True), name="ui")
+
+    return app

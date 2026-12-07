@@ -1,4 +1,4 @@
-"""Tests for the /api/studio endpoints (src/bluenode/server.py) through FastAPI's TestClient.
+"""Tests for the /api/studio endpoints (src/wirefly/server.py) through FastAPI's TestClient.
 
 The app is built with `create_app(tmp_path)` and a real default registry, so project
 nodes are really registered and the palette (/api/node-types) really lists them.
@@ -14,15 +14,15 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from bluenode.registry import default_registry
-from bluenode.server import create_app
-from bluenode.studio import templates
+from wirefly.registry import default_registry
+from wirefly.server import create_app
+from wirefly.studio import templates
 
 
 def doubler(type_: str = "api-doubler", factor: int = 2, label: str = "Api doubler") -> str:
     return textwrap.dedent(
         f'''
-        from bluenode.node import Node
+        from wirefly.node import Node
 
         class ApiDoubler(Node):
             """Doubles the payload."""
@@ -38,7 +38,7 @@ def doubler(type_: str = "api-doubler", factor: int = 2, label: str = "Api doubl
 
 SPIN = textwrap.dedent(
     '''
-    from bluenode.node import Node
+    from wirefly.node import Node
 
     class Spin(Node):
         type = "spin"
@@ -250,10 +250,10 @@ def test_export_is_a_zip_attachment_named_after_the_node(client: TestClient) -> 
     r = client.get("/api/studio/nodes/my_sensor/export")
     assert r.status_code == 200
     assert r.headers["content-type"] == "application/zip"
-    assert r.headers["content-disposition"] == 'attachment; filename="bluenode-my-sensor.zip"'
+    assert r.headers["content-disposition"] == 'attachment; filename="wirefly-my-sensor.zip"'
     names = zipfile.ZipFile(io.BytesIO(r.content)).namelist()
-    assert "bluenode-my-sensor/pyproject.toml" in names
-    assert "bluenode-my-sensor/src/bluenode_my_sensor/my_sensor.py" in names
+    assert "wirefly-my-sensor/pyproject.toml" in names
+    assert "wirefly-my-sensor/src/wirefly_my_sensor/my_sensor.py" in names
 
 
 # ------------------------------------------------------- bad names & 404s

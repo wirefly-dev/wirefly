@@ -135,7 +135,7 @@
         <h2>Node Studio</h2>
         <p>
           Write your own nodes in Python, see them as they will appear in the editor, and test them —
-          without leaving BlueNode. Nodes are saved in the project's <code>nodes/</code> folder and appear in the
+          without leaving Wirefly. Nodes are saved in the project's <code>nodes/</code> folder and appear in the
           palette as soon as they are valid.
         </p>
         <p class="sub">Create one with <b>+</b> in the left panel.</p>

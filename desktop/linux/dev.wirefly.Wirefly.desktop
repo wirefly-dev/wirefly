@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Wirefly
+GenericName=Flow-based automation
+Comment=Visual flows for IoT and automation, in Python
+Exec=Wirefly
+Icon=dev.wirefly.Wirefly
+Terminal=false
+Categories=Development;Utility;
+StartupNotify=true
+StartupWMClass=dev.wirefly.Wirefly

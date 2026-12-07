@@ -19,7 +19,7 @@ def run(entry) -> None:
     except SystemExit as e:
         code = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
     except BaseException:  # noqa: BLE001 - reported, then the process ends
-        logging.getLogger("bluenode.desktop").exception("BlueNode stopped on an error")
+        logging.getLogger("wirefly.desktop").exception("Wirefly stopped on an error")
     finally:
         logging.shutdown()
         for stream in (sys.stdout, sys.stderr):
@@ -30,6 +30,6 @@ def run(entry) -> None:
 
 if __name__ == "__main__":
     multiprocessing.freeze_support()
-    from bluenode.desktop import main
+    from wirefly.desktop import main
 
     run(main)

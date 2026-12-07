@@ -8,10 +8,10 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
-from bluenode.ai.workspace import AiConflict, AiError, from_api_tab, layout
-from bluenode.nodes.mqtt import BrokerConnection
-from bluenode.registry import default_registry
-from bluenode.server import create_app
+from wirefly.ai.workspace import AiConflict, AiError, from_api_tab, layout
+from wirefly.nodes.mqtt import BrokerConnection
+from wirefly.registry import default_registry
+from wirefly.server import create_app
 
 REG = default_registry()
 

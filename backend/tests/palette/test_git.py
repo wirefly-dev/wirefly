@@ -15,11 +15,11 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from bluenode.palette import tokens
-from bluenode.palette.git import pack_name
-from bluenode.registry import default_registry
-from bluenode.server import create_app
-from bluenode.studio.service import PACK_NAME_RE
+from wirefly.palette import tokens
+from wirefly.palette.git import pack_name
+from wirefly.registry import default_registry
+from wirefly.server import create_app
+from wirefly.studio.service import PACK_NAME_RE
 
 PREVIEW = "/api/palette/install/git/preview"
 INSTALL = "/api/palette/install/git"
@@ -29,7 +29,7 @@ PACKS = "/api/palette/packs"
 def node(type_: str, label: str = "Pack node") -> str:
     return textwrap.dedent(
         f'''
-        from bluenode.node import Node
+        from wirefly.node import Node
 
         class PackNode(Node):
             """A node of a test pack."""
@@ -311,10 +311,10 @@ def test_expired_git_preview_folder_is_deleted(tmp_path: Path, upstream: Path, m
     project.mkdir()
     with TestClient(create_app(project, registry=default_registry())) as client:
         assert client.post(PREVIEW, json={"url": str(upstream)}).status_code == 200
-        (first,) = (scratch / "bluenode-palette").iterdir()
+        (first,) = (scratch / "wirefly-palette").iterdir()
         clock["now"] += 601  # the first preview expires; the next use of the store deletes its folder
         assert client.post(PREVIEW, json={"url": str(upstream)}).status_code == 200
-        remaining = list((scratch / "bluenode-palette").iterdir())
+        remaining = list((scratch / "wirefly-palette").iterdir())
         assert len(remaining) == 1
         assert not first.exists()
 
@@ -329,12 +329,13 @@ def test_ext_transport_never_runs_a_command(client: TestClient, tmp_path: Path) 
     assert not (tmp_path / "pwned").exists()
 
 
-def test_a_repository_named_bluenode_gets_another_pack_name(client: TestClient, tmp_path: Path) -> None:
-    """bluenode/<name> are BlueNode's own widgets: no pack may be called bluenode."""
-    bare = tmp_path / "remote" / "bluenode.git"
+@pytest.mark.parametrize("repo", ["wirefly", "bluenode"])
+def test_a_repository_named_wirefly_gets_another_pack_name(client: TestClient, tmp_path: Path, repo: str) -> None:
+    """wirefly/<name> (bluenode/<name> before the rename) are Wirefly's own widgets: no pack takes either name."""
+    bare = tmp_path / "remote" / f"{repo}.git"
     bare.parent.mkdir()
     git(tmp_path, "init", "-q", "--bare", "-b", "main", str(bare))
     work = author(tmp_path, bare)
     publish(work, {"demo_node.py": node("demo-pack-node")})
     p = client.post(PREVIEW, json={"url": str(bare)}).json()
-    assert p["name"] == "bluenode-2"
+    assert p["name"] == f"{repo}-2"

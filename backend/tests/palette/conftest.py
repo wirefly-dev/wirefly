@@ -29,7 +29,7 @@ def build_wheel(folder: Path, name: str, version: str, code: str = "") -> Path:
     files = {
         f"{pkg}/__init__.py": code or f'VERSION = "{version}"\n',
         f"{info}/METADATA": f"Metadata-Version: 2.1\nName: {name}\nVersion: {version}\n",
-        f"{info}/WHEEL": "Wheel-Version: 1.0\nGenerator: bluenode-tests\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
+        f"{info}/WHEEL": "Wheel-Version: 1.0\nGenerator: wirefly-tests\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
     }
     files[f"{info}/RECORD"] = "".join(f"{p},,\n" for p in files) + f"{info}/RECORD,,\n"
     folder.mkdir(parents=True, exist_ok=True)
@@ -43,7 +43,7 @@ def build_wheel(folder: Path, name: str, version: str, code: str = "") -> Path:
 @pytest.fixture
 def wheelhouse(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A local index of demo-dep 1.0 and 2.0; installs read only from it."""
-    from bluenode.palette import deps
+    from wirefly.palette import deps
 
     folder = tmp_path / "wheelhouse"
     build_wheel(folder, "demo-dep", "1.0")

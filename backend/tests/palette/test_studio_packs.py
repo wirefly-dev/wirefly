@@ -10,12 +10,12 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from bluenode.registry import default_registry
-from bluenode.server import create_app
+from wirefly.registry import default_registry
+from wirefly.server import create_app
 
 PACK_NODE = textwrap.dedent(
     '''
-    from bluenode.node import Node
+    from wirefly.node import Node
 
     class DemoNode(Node):
         """A node of the demo pack."""
@@ -68,16 +68,16 @@ import sys  # noqa: E402
 
 import pytest  # noqa: E402
 
-from bluenode.events import EventBus  # noqa: E402
-from bluenode.palette import deps  # noqa: E402
-from bluenode.studio.service import Studio, pack_package  # noqa: E402
+from wirefly.events import EventBus  # noqa: E402
+from wirefly.palette import deps  # noqa: E402
+from wirefly.studio.service import Studio, pack_package  # noqa: E402
 
 
 def node_using(type_: str, statement: str) -> str:
     return textwrap.dedent(
         f'''
         {statement}
-        from bluenode.node import Node
+        from wirefly.node import Node
 
         class UsesSomething(Node):
             """A pack node that imports something."""
@@ -96,7 +96,7 @@ def studio(tmp_path: Path):
     yield Studio(tmp_path, default_registry(), EventBus())
     sys.path[:] = before_path
     for name in set(sys.modules) - before_modules:
-        if name.startswith(("demo_", "bluenode_project")):
+        if name.startswith(("demo_", "wirefly_project")):
             sys.modules.pop(name, None)
 
 
@@ -171,7 +171,7 @@ async def test_deps_folder_on_path_after_load(studio: Studio) -> None:
     assert studio.deps_state["demo"]["state"] == "installed"
     assert str(folder) in sys.path
     site = next(p for p in sys.path if p.endswith("site-packages"))
-    assert sys.path.index(str(folder)) > sys.path.index(site)  # BlueNode's packages win
+    assert sys.path.index(str(folder)) > sys.path.index(site)  # Wirefly's packages win
     assert studio.extra_paths() == [str(folder)]
     assert (await studio.validate("n", (root / "n.py").read_text(), key="packs/demo/n"))["ok"]
 

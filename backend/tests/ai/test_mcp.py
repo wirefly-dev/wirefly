@@ -10,8 +10,8 @@ import httpx
 import pytest
 from mcp.client import Client
 
-from bluenode.registry import default_registry
-from bluenode.server import create_app
+from wirefly.registry import default_registry
+from wirefly.server import create_app
 
 REG = default_registry()
 
@@ -144,12 +144,12 @@ async def test_http_endpoint_with_and_without_slash(tmp_path: Path) -> None:
             for path in ("/mcp", "/mcp/"):
                 res = await client.post(path, json=INITIALIZE, headers=MCP_HEADERS)
                 assert res.status_code == 200
-                assert res.json()["result"]["serverInfo"]["name"] == "BlueNode"
+                assert res.json()["result"]["serverInfo"]["name"] == "Wirefly"
 
 
 
 async def test_token_is_required_when_set(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("BLUENODE_MCP_TOKEN", "s3cret")
+    monkeypatch.setenv("WIREFLY_MCP_TOKEN", "s3cret")
     app = create_app(tmp_path, registry=REG)
     async with app.router.lifespan_context(app), http(app) as client:
         assert (await client.post("/mcp", json=INITIALIZE, headers=MCP_HEADERS)).status_code == 401

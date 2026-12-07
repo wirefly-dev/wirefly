@@ -3,7 +3,7 @@
 Each check is a small flow that runs once at deploy: an inject, the node(s) under test, a Function
 comparing the result with what is expected (status "as expected" when it matches) and a Light on the
 "Tests" dashboard page; the tab Summary counts them. Open the project to see them:
-`bluenode run ../examples/tests` (with an MQTT broker on localhost:1883 for the tab MQTT).
+`wirefly run ../examples/tests` (with an MQTT broker on localhost:1883 for the tab MQTT).
 
 The project is generated: edit backend/scripts/node_tests/cases.py, then run
 `uv run python scripts/node_tests/build.py`.
@@ -23,8 +23,8 @@ from pathlib import Path
 import pytest
 import uvicorn
 
-from bluenode.registry import default_registry
-from bluenode.server import create_app
+from wirefly.registry import default_registry
+from wirefly.server import create_app
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "node_tests"))
 from mqtt_broker import MiniBroker, _matches  # noqa: E402 - next to the generator of the project
@@ -59,8 +59,8 @@ async def test_every_check_of_the_test_project_passes(tmp_path: Path, monkeypatc
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.bind(("127.0.0.1", 0))
     sock.listen(64)  # requests sent before uvicorn accepts wait in the backlog
-    monkeypatch.setenv("BLUENODE_PORT", str(sock.getsockname()[1]))
-    monkeypatch.setenv("BLUENODE_TEST_DIR", str(tmp_path / "files"))
+    monkeypatch.setenv("WIREFLY_PORT", str(sock.getsockname()[1]))
+    monkeypatch.setenv("WIREFLY_TEST_DIR", str(tmp_path / "files"))
     monkeypatch.setenv("MQTT_TEST_BROKER", f"127.0.0.1:{broker.port}")
 
     app = create_app(project, registry=default_registry())

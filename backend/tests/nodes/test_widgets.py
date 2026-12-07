@@ -1,6 +1,6 @@
 """Tests for the ready-made widget nodes: Clock, Timer, Calendar and Alerts (nodes/widgets.py).
 
-Sections follow the checklist in tests/README.md, node by node. Each node shows one of BlueNode's own HTML
+Sections follow the checklist in tests/README.md, node by node. Each node shows one of Wirefly's own HTML
 widgets: what the widget shows is the node's widget value, what it does comes back through `on_widget`.
 Not applicable to all: 5 (messages are not passed on, they set what the widget shows); 9 only for the Timer.
 """
@@ -13,12 +13,12 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from bluenode.nodes import widgets as w
-from bluenode.nodes.widgets import NODES, UiAlerts, UiCalendar, UiClock, UiTimer
-from bluenode.registry import default_registry
-from bluenode.runtime import FlowDef, NodeDef, Runtime
-from bluenode.testing import NodeHarness
-from bluenode.widgets import BUILTIN_DIR
+from wirefly.nodes import widgets as w
+from wirefly.nodes.widgets import NODES, UiAlerts, UiCalendar, UiClock, UiTimer
+from wirefly.registry import default_registry
+from wirefly.runtime import FlowDef, NodeDef, Runtime
+from wirefly.testing import NodeHarness
+from wirefly.widgets import BUILTIN_DIR
 
 
 def value(h: NodeHarness) -> Any:
@@ -40,7 +40,7 @@ def value(h: NodeHarness) -> Any:
 def test_metadata_and_their_widget_file(cls: Any, type_: str, name: str, outputs: int) -> None:
     assert cls in NODES
     d = default_registry().get(type_).describe()  # type: ignore[union-attr]
-    assert (d["category"], d["inputs"], d["outputs"], d["widget"]) == ("dashboard", 1, outputs, f"html:bluenode/{name}")
+    assert (d["category"], d["inputs"], d["outputs"], d["widget"]) == ("dashboard", 1, outputs, f"html:wirefly/{name}")
     assert (BUILTIN_DIR / f"{name}.html").is_file()  # shipped with the package
     props = cls.Config.model_json_schema()["properties"]
     assert props["group"]["format"] == "dashboard-page"
@@ -73,7 +73,7 @@ async def test_clock_message_switches_the_display() -> None:
 async def test_clock_widget_click_is_kept_by_the_node() -> None:
     h = NodeHarness(UiClock)
     await h.start()
-    await h.node.on_widget_set("mode", "digital")  # bluenode.set('mode', 'digital')
+    await h.node.on_widget_set("mode", "digital")  # wirefly.set('mode', 'digital')
     assert value(h) == {"mode": "digital"}
 
 

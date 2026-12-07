@@ -1,6 +1,6 @@
 """Fail when a Linux build needs a newer glibc than the oldest distributions it must run on.
 
-    python desktop/check_glibc.py dist/BlueNode 2.35
+    python desktop/check_glibc.py dist/Wirefly 2.35
 
 Runs `objdump -T` (binutils) on every ELF file of the folder and prints those that need more than the
 limit. Exit 1 when there is any, 0 otherwise.
