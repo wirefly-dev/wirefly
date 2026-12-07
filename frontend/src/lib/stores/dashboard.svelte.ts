@@ -25,7 +25,7 @@ const DEFAULT_SIZE: Record<string, { w: number; h: number }> = {
   flow: { w: 6, h: 3 },
   light: { w: 3, h: 2 },
   html: { w: 4, h: 3 },
-  'html:bluenode/calendar': { w: 4, h: 5 },
+  'html:wirefly/calendar': { w: 4, h: 5 },
 };
 
 // charts that are round or wide get more room than a chart over time

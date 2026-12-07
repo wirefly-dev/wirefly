@@ -18,7 +18,7 @@ describe('buildSrcdoc against hostile widgets', () => {
     const doc = buildSrcdoc(html, {}, 'light', 'n0nce');
     expect(doc.startsWith(OURS)).toBe(true);
     expect(doc.endsWith(html)).toBe(true); // the widget's text, untouched, after ours
-    expect(doc.indexOf('window.bluenode')).toBeLessThan(doc.length - html.length);
+    expect(doc.indexOf('window.wirefly')).toBeLessThan(doc.length - html.length);
   });
   test('a fragment mentioning <html> in a string is left as written', () => {
     const html = '<script>const s = "<html>";</script>';
@@ -31,7 +31,7 @@ describe('buildSrcdoc', () => {
     const doc = buildSrcdoc('<p>hi</p>', { '--bn-bg': '#fff' }, 'light', 'n0nce');
     expect(doc).toContain("default-src 'none'");
     expect(doc.indexOf('Content-Security-Policy')).toBeLessThan(doc.indexOf('<script'));
-    expect(doc.indexOf('window.bluenode')).toBeLessThan(doc.indexOf('<p>hi</p>'));
+    expect(doc.indexOf('window.wirefly')).toBeLessThan(doc.indexOf('<p>hi</p>'));
     expect(doc).toContain('--bn-bg:#fff');
     expect(doc).toContain('"n0nce"');
   });
@@ -44,7 +44,7 @@ describe('buildSrcdoc', () => {
       'n',
     );
     expect(doc.indexOf("default-src 'none'")).toBeLessThan(doc.indexOf('default-src *'));
-    expect(doc.indexOf('window.bluenode')).toBeLessThan(doc.indexOf('default-src *'));
+    expect(doc.indexOf('window.wirefly')).toBeLessThan(doc.indexOf('default-src *'));
   });
 
   test('a full document without head gets one', () => {
@@ -60,15 +60,15 @@ describe('buildSrcdoc', () => {
 });
 
 const N = 'n0nce';
-const m = (data: Record<string, unknown>) => ({ bluenode: 1, nonce: N, ...data });
+const m = (data: Record<string, unknown>) => ({ wirefly: 1, nonce: N, ...data });
 
 describe('Bridge', () => {
   test('only messages carrying the frame nonce count (a page the frame navigated to has none)', () => {
     const frame = {} as Window;
     const sent: unknown[] = [];
     const b = new Bridge(N, () => frame, (v) => sent.push(v));
-    b.handle(msg(frame, { bluenode: 1, kind: 'send', value: 'no nonce' }));
-    b.handle(msg(frame, { bluenode: 1, nonce: 'guess', kind: 'send', value: 'wrong nonce' }));
+    b.handle(msg(frame, { wirefly: 1, kind: 'send', value: 'no nonce' }));
+    b.handle(msg(frame, { wirefly: 1, nonce: 'guess', kind: 'send', value: 'wrong nonce' }));
     b.handle(msg(frame, m({ kind: 'send', value: 'ok' })));
     expect(sent).toEqual(['ok']);
   });
@@ -78,7 +78,7 @@ describe('Bridge', () => {
     let gone = 0;
     const b = new Bridge(N, () => frame, () => {}, Date.now, () => {}, () => gone++);
     b.handle(msg(null, m({ kind: 'gone' })));
-    b.handle(msg({}, { bluenode: 1, nonce: 'guess', kind: 'gone' }));
+    b.handle(msg({}, { wirefly: 1, nonce: 'guess', kind: 'gone' }));
     b.handle(msg({}, m({ kind: 'send', value: 'x' }))); // anything else still needs the frame itself
     expect(gone).toBe(1);
   });
@@ -96,7 +96,7 @@ describe('Bridge', () => {
     expect(sends.length).toBe(18);
   });
 
-  test('the bootstrap offers bluenode.set', () => {
+  test('the bootstrap offers wirefly.set', () => {
     expect(buildSrcdoc('', {}, 'light', 'n')).toContain("set: function (topic, value)");
   });
 
@@ -144,8 +144,8 @@ describe('Bridge', () => {
     b.init(5, { a: 1 }, { '--bn-bg': '#000' }, 'dark');
     b.value(6);
     expect(posted).toEqual([
-      { bluenode: 1, kind: 'init', value: 5, config: { a: 1 }, theme: { vars: { '--bn-bg': '#000' }, mode: 'dark' } },
-      { bluenode: 1, kind: 'value', value: 6 },
+      { wirefly: 1, kind: 'init', value: 5, config: { a: 1 }, theme: { vars: { '--bn-bg': '#000' }, mode: 'dark' } },
+      { wirefly: 1, kind: 'value', value: 6 },
     ]);
   });
 

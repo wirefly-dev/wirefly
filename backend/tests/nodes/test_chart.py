@@ -12,9 +12,9 @@ import asyncio
 import pytest
 from pydantic import ValidationError
 
-from bluenode.charts.kinds import KINDS
-from bluenode.nodes.dashboard import UiChart
-from bluenode.testing import NodeHarness
+from wirefly.charts.kinds import KINDS
+from wirefly.nodes.dashboard import UiChart
+from wirefly.testing import NodeHarness
 
 
 def value(h: NodeHarness):  # noqa: ANN201

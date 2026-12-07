@@ -5,9 +5,9 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from bluenode.nodes.env import Env
-from bluenode.registry import default_registry
-from bluenode.testing import NodeHarness
+from wirefly.nodes.env import Env
+from wirefly.registry import default_registry
+from wirefly.testing import NodeHarness
 
 
 def test_env_defaults() -> None:

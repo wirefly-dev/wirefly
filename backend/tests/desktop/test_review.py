@@ -18,11 +18,11 @@ from typing import Any
 
 import pytest
 
-from bluenode import desktop
-from bluenode.desktop import install, sources, system, wayland
-from bluenode.desktop.install import exec_line
-from bluenode.desktop.sources import IdleMonitor, Inhibitor, open_target
-from bluenode.desktop.system import (
+from wirefly import desktop
+from wirefly.desktop import install, sources, system, wayland
+from wirefly.desktop.install import exec_line
+from wirefly.desktop.sources import IdleMonitor, Inhibitor, open_target
+from wirefly.desktop.system import (
     PORTAL,
     Bus,
     DBusNotifier,
@@ -421,7 +421,7 @@ def test_darwin_keep_awake_is_bound_to_this_process(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(sys, "platform", "darwin")
     cmd = Inhibitor.command(what, "backup")  # type: ignore[arg-type]
     assert cmd[0] == "caffeinate"
-    assert cmd[cmd.index("-w") + 1] == str(os.getpid())  # caffeinate stops when BlueNode exits
+    assert cmd[cmd.index("-w") + 1] == str(os.getpid())  # caffeinate stops when Wirefly exits
 
 
 # ================================================================== 9. project lock
@@ -439,7 +439,7 @@ def test_lock_acquire_release_acquire(tmp_path: Path) -> None:
 
 @pytest.mark.skipif(sys.platform == "win32", reason="flock")
 def test_lock_on_a_replaced_file_locks_the_file_the_path_names(tmp_path: Path) -> None:
-    path = tmp_path / ".bluenode.lock"
+    path = tmp_path / ".wirefly.lock"
     old = path.open("a+")
     fcntl.flock(old.fileno(), fcntl.LOCK_EX)  # a holder of the old file
     path.unlink()
@@ -522,7 +522,7 @@ def test_relative_ui_is_resolved_before_moving_into_the_project(tmp_path: Path, 
         sockets.append(sock)
         return sock
 
-    monkeypatch.setattr("bluenode.server.create_app", fake_create_app)
+    monkeypatch.setattr("wirefly.server.create_app", fake_create_app)
     monkeypatch.setattr(install, "install_desktop_entry", lambda icon, base=None: None)
     monkeypatch.setattr(desktop, "bind_socket", bind)
     monkeypatch.setattr(system, "DIALOGS", system.DIALOGS)  # main() sets it: restored afterwards

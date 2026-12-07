@@ -1,4 +1,4 @@
-// Thin REST client for the BlueNode runtime.
+// Thin REST client for the Wirefly runtime.
 
 export class ApiError extends Error {
   constructor(

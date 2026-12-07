@@ -1,4 +1,4 @@
-"""bluenode.set(topic, value): a widget changes the value its node shows, on every screen, with no message out."""
+"""wirefly.set(topic, value): a widget changes the value its node shows, on every screen, with no message out."""
 
 from __future__ import annotations
 
@@ -6,10 +6,10 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from bluenode.node import Node
-from bluenode.registry import default_registry
-from bluenode.server import create_app
-from bluenode.testing import NodeHarness
+from wirefly.node import Node
+from wirefly.registry import default_registry
+from wirefly.server import create_app
+from wirefly.testing import NodeHarness
 
 
 class Plain(Node):

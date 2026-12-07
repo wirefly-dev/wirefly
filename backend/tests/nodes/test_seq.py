@@ -1,6 +1,6 @@
 """Tests for the helpers shared by the sequence nodes (split, join, csv, html)."""
 
-from bluenode.nodes._seq import new_parts, unescape
+from wirefly.nodes._seq import new_parts, unescape
 
 
 def test_unescape():

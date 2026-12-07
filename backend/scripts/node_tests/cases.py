@@ -8,7 +8,7 @@ of a message through a Complete node: these are tested along the way.
 from __future__ import annotations
 
 from build import BASE, BROKER, DIR, WIDGETS_PAGE, WS, Case, Family, N, Subflow
-from bluenode.subflows import SubflowParam
+from wirefly.subflows import SubflowParam
 
 TIME_GAP = '''gaps = [b - a for a, b in zip(times, times[1:])]
 return got == EXPECTED and all(g >= {min} for g in gaps), (got, [round(g, 2) for g in gaps])'''
@@ -777,7 +777,7 @@ READY = Family(
         failing("ui-alerts", 1, name="Alerts refuse an unknown level", msgs=[{"payload": "x", "level": "panic"}]),
         Case(
             "Custom widget keeps one value per topic",
-            watched(widget("ui-html", {"label": "Test custom widget", "widget": "bluenode/clock"}), "status", *COUNTED),
+            watched(widget("ui-html", {"label": "Test custom widget", "widget": "wirefly/clock"}), "status", *COUNTED),
             msgs=[{"topic": "a", "payload": 1}, {"topic": "b", "payload": 2}, {"topic": "a", "payload": 3}],
             count=2,
             expect=["1 topic", "2 topics"],

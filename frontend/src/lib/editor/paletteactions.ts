@@ -47,7 +47,7 @@ export interface Preview {
   package?: string | null;
   /** update only: its requirements differ from the installed ones */
   requirements_changed?: boolean;
-  /** update only: BlueNode must restart to use the new requirements */
+  /** update only: Wirefly must restart to use the new requirements */
   restart?: boolean;
   /** every file is ok and nothing clashes: the install may go ahead */
   ok: boolean;

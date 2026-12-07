@@ -15,7 +15,7 @@
     value: unknown;
     config: Record<string, unknown>;
     onsend: (value: unknown) => void;
-    /** bluenode.set(topic, value): the widget changes the value it shows */
+    /** wirefly.set(topic, value): the widget changes the value it shows */
     onset: (topic: string | null, value: unknown) => void;
   } = $props();
 

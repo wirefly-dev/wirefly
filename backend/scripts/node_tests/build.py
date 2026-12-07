@@ -11,7 +11,7 @@ The check Function collects the messages, waits a short moment for any message t
 the green status "as expected" (or red with what it got) and sends `ok` to its Light. The summary tab
 counts the results: one Light for all the tests, one Text with the failures.
 
-The project is written by BlueNode's own Project class, so it is exactly what the editor saves.
+The project is written by Wirefly's own Project class, so it is exactly what the editor saves.
 Everything in examples/tests is generated: edit cases.py, not the flows.
 """
 
@@ -27,10 +27,10 @@ from typing import Any
 
 import yaml
 
-from bluenode.project import Project, write_file
-from bluenode.registry import default_registry
-from bluenode.runtime import FlowDef, NodeDef
-from bluenode.subflows import SubflowDef, SubflowParam
+from wirefly.project import Project, write_file
+from wirefly.registry import default_registry
+from wirefly.runtime import FlowDef, NodeDef
+from wirefly.subflows import SubflowDef, SubflowParam
 
 ROOT = Path(__file__).resolve().parents[3] / "examples" / "tests"
 PAGE = "Tests"
@@ -44,9 +44,9 @@ COL, ROW, LANE = 230, 90, 70  # editor layout
 CHECK_COL = 7  # the check and the light are aligned on these columns, whatever the case
 SETTLE = 0.25  # seconds a check waits for a message too many before saying "as expected"
 
-# placeholders the flows use: the pytest sets them, `bluenode run` sets BLUENODE_PORT
-PORT = "${BLUENODE_PORT:-1890}"
-DIR = "${BLUENODE_TEST_DIR:-.test-files}"
+# placeholders the flows use: the pytest sets them, `wirefly run` sets WIREFLY_PORT
+PORT = "${WIREFLY_PORT:-1890}"
+DIR = "${WIREFLY_TEST_DIR:-.test-files}"
 BROKER = "${MQTT_TEST_BROKER:-localhost:1883}"
 BASE = f"http://127.0.0.1:{PORT}"
 WS = f"ws://127.0.0.1:{PORT}"
@@ -444,7 +444,7 @@ CHARTS_PAGE = "Charts"
 
 def build_chart_kinds(built: Built) -> None:
     """Not a check: one chart of each kind, fed with sample data, to look at on the page Charts."""
-    from bluenode.charts.kinds import KINDS  # noqa: PLC0415 - the generator runs with the backend on its path
+    from wirefly.charts.kinds import KINDS  # noqa: PLC0415 - the generator runs with the backend on its path
 
     flow = "chart-kinds"
     defs = [node(f"{flow}-about", "comment", flow, {"name": "Chart kinds", "text": "Look at the page **Charts**: one chart of each kind, fed once with sample data."}, 0, -ROW)]
@@ -527,7 +527,7 @@ def main() -> None:
         shutil.rmtree(ROOT / sub, ignore_errors=True)
     ROOT.mkdir(parents=True, exist_ok=True)
     order = [f.id for f in built.flows]
-    write_file(ROOT / "bluenode.yaml", yaml.safe_dump({"name": "node-tests", "flows": order}, sort_keys=False))
+    write_file(ROOT / "wirefly.yaml", yaml.safe_dump({"name": "node-tests", "flows": order}, sort_keys=False))
     write_file(ROOT / ".gitignore", ".test-files/\ncharts/\n")  # charts/: the chart kept after restart
     project = Project(ROOT, default_registry())
     project.save_flows(built.flows, [build_subflow(s) for s in SUBFLOWS])

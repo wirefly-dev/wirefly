@@ -97,7 +97,7 @@
           <li><Info size={13} /><span><b>{r.node}</b> {r.message}</span></li>
         {/each}
         {#if !result.report.length}
-          <li class="ok"><CircleCheck size={13} /><span>Everything converted to equivalent BlueNode nodes.</span></li>
+          <li class="ok"><CircleCheck size={13} /><span>Everything converted to equivalent Wirefly nodes.</span></li>
         {/if}
       </ul>
     </div>

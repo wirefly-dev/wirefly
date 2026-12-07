@@ -20,8 +20,8 @@ import re
 
 import pytest
 
-from bluenode.desktop.nodes import NODES as DESKTOP_NODES
-from bluenode.registry import default_registry
+from wirefly.desktop.nodes import NODES as DESKTOP_NODES
+from wirefly.registry import default_registry
 
 REG = default_registry()
 REG.register_all(DESKTOP_NODES)  # registered by the desktop app only, documented the same way

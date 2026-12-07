@@ -4,13 +4,13 @@ description: The Env node — variables, secrets and scopes, read as ${NAME} in 
 ---
 
 Settings often share values: a broker address, a room name, an API key. Put them in variables, once,
-with an [Env](/BlueNode/reference/servers/env/) node (palette › Servers), and use them anywhere:
+with an [Env](/wirefly/reference/servers/env/) node (palette › Servers), and use them anywhere:
 
 - `${NAME}` in any setting of any node;
 - `env["NAME"]` in a Function node's code;
 - `${NAME:-default}` for a value used when the variable is not set.
 
-Variables also come from the **environment** BlueNode runs in: `docker run -e MQTT_BROKER=…` makes
+Variables also come from the **environment** Wirefly runs in: `docker run -e MQTT_BROKER=…` makes
 `${MQTT_BROKER}` available everywhere. A setting keeps the `${…}` placeholder in the project; it is
 resolved when the node starts.
 
@@ -40,11 +40,11 @@ of the project altogether.
 
 ## Servers and other tabs
 
-A [server node](/BlueNode/guides/server-nodes/) (an MQTT broker…) gets the variables of the Env nodes wired
+A [server node](/wirefly/guides/server-nodes/) (an MQTT broker…) gets the variables of the Env nodes wired
 to it and of the This page / Pages scopes of its own tab. To use an Env node of another tab, drop its
 **shortcut** (palette › Servers › its name).
 
 ## And AI clients
 
 An Env node in a tab made by an AI client reaches only the AI's tabs. Your secret variables never reach
-them, and an AI reading your tabs sees secrets and passwords empty. See [AI and MCP](/BlueNode/guides/ai-mcp/).
+them, and an AI reading your tabs sees secrets and passwords empty. See [AI and MCP](/wirefly/guides/ai-mcp/).

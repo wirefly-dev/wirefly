@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from bluenode.registry import default_registry
-from bluenode.runtime import FlowDef, NodeDef, Runtime
-from bluenode.subflows import IN, OUT, SubflowDef, SubflowParam, expand, sync_types
+from wirefly.registry import default_registry
+from wirefly.runtime import FlowDef, NodeDef, Runtime
+from wirefly.subflows import IN, OUT, SubflowDef, SubflowParam, expand, sync_types
 
 
 def nd(id, type="debug", graph="f1", wires=None, env_from=None, uses=None, **config) -> NodeDef:

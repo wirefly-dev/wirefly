@@ -10,10 +10,10 @@ from unittest.mock import ANY
 
 import pytest
 
-from bluenode.registry import default_registry
-from bluenode.runtime import Runtime
-from bluenode.testing import NodeHarness
-from bluenode.node import Node
+from wirefly.registry import default_registry
+from wirefly.runtime import Runtime
+from wirefly.testing import NodeHarness
+from wirefly.node import Node
 
 
 @pytest.fixture
@@ -64,7 +64,7 @@ def test_replace_on_an_empty_series_adds(rt: Runtime) -> None:
 def test_window_drops_old_points(rt: Runtime, monkeypatch: pytest.MonkeyPatch) -> None:
     q = rt.bus.subscribe()
     now = [1000.0]
-    monkeypatch.setattr("bluenode.runtime.time.time", lambda: now[0])
+    monkeypatch.setattr("wirefly.runtime.time.time", lambda: now[0])
     rt.append_widget_point("n", 1, keep=50, window=10)
     now[0] += 6
     rt.append_widget_point("n", 2, keep=50, window=10)

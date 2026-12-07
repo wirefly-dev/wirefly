@@ -1,9 +1,9 @@
 ---
 title: Architecture
-description: How BlueNode is put together — the runtime, the server, the UI, and how a message travels.
+description: How Wirefly is put together — the runtime, the server, the UI, and how a message travels.
 ---
 
-BlueNode is one Python process that runs the flows and serves a single-page app.
+Wirefly is one Python process that runs the flows and serves a single-page app.
 
 ```
 browser ── HTTP + WebSocket ──▶  server.py (FastAPI)  ──▶  runtime.py  ──▶  nodes (asyncio)
@@ -16,16 +16,16 @@ browser ── HTTP + WebSocket ──▶  server.py (FastAPI)  ──▶  runti
 
 | Path | What it holds |
 | --- | --- |
-| `backend/src/bluenode/node.py` | The [Node API](/BlueNode/nodes/node-api/): `Node`, `Server`, contexts, field helpers. |
-| `backend/src/bluenode/runtime.py` | Deploy (start, stop, rewire only what changed), message routing, statuses, errors. |
-| `backend/src/bluenode/server.py` | The REST API and the WebSocket the UI talks to; serves the built UI. |
-| `backend/src/bluenode/project.py` | Reads and writes the project folder: `bluenode.yaml`, `flows/*.yaml`, Function code as `.py` files, atomically. |
-| `backend/src/bluenode/nodes/` | The built-in nodes. |
-| `backend/src/bluenode/subflows.py` | Subflow definitions, and their expansion into plain nodes at deploy. |
-| `backend/src/bluenode/ai/` | The MCP server and the AI's own workspace (its tabs, undo). |
-| `backend/src/bluenode/studio/` | The Node Studio's back end: the sandboxed test bench, test cases, export. |
-| `backend/src/bluenode/importers/` | The Node-RED import. |
-| `backend/src/bluenode/charts/` | The Chart node's data shapes. |
+| `backend/src/wirefly/node.py` | The [Node API](/wirefly/nodes/node-api/): `Node`, `Server`, contexts, field helpers. |
+| `backend/src/wirefly/runtime.py` | Deploy (start, stop, rewire only what changed), message routing, statuses, errors. |
+| `backend/src/wirefly/server.py` | The REST API and the WebSocket the UI talks to; serves the built UI. |
+| `backend/src/wirefly/project.py` | Reads and writes the project folder: `wirefly.yaml`, `flows/*.yaml`, Function code as `.py` files, atomically. |
+| `backend/src/wirefly/nodes/` | The built-in nodes. |
+| `backend/src/wirefly/subflows.py` | Subflow definitions, and their expansion into plain nodes at deploy. |
+| `backend/src/wirefly/ai/` | The MCP server and the AI's own workspace (its tabs, undo). |
+| `backend/src/wirefly/studio/` | The Node Studio's back end: the sandboxed test bench, test cases, export. |
+| `backend/src/wirefly/importers/` | The Node-RED import. |
+| `backend/src/wirefly/charts/` | The Chart node's data shapes. |
 | `frontend/` | The editor, the dashboard and the Studio: Svelte 5, Svelte Flow, Monaco, ECharts. |
 | `desktop/` | The desktop app's packaging (PyInstaller). |
 | `examples/home/` | The example project. |

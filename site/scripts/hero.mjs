@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { chromium } from 'playwright-core';
 
-const APP = process.env.BLUENODE_URL ?? 'http://localhost:1891';
+const APP = process.env.WIREFLY_URL ?? 'http://localhost:1891';
 const OUT = new URL('../src/assets/captures/', import.meta.url).pathname;
 const SIZE = { width: 1440, height: 900 };
 const theme = process.argv[2] ?? 'dark';

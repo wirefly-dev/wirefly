@@ -1,4 +1,4 @@
-"""Tests for the desktop nodes (bluenode.desktop.nodes): Hotkey, Notify, Clipboard, ClipboardWatch.
+"""Tests for the desktop nodes (wirefly.desktop.nodes): Hotkey, Notify, Clipboard, ClipboardWatch.
 
 Nothing touches the real OS. A node reaches the OS only through `system_of(runtime)`, which returns
 `runtime.services["desktop"]` when present: every test puts a `FakeSystem` there before the node
@@ -20,12 +20,12 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from bluenode.desktop.nodes import NODES, Clipboard, ClipboardWatch, Hotkey, Notify
-from bluenode.desktop.system import MAX_PENDING_NOTIFICATIONS, DesktopError, Shortcut
-from bluenode.jsonutil import dumps
-from bluenode.registry import default_registry
-from bluenode.runtime import FlowDef, NodeDef, Runtime
-from bluenode.testing import NodeHarness
+from wirefly.desktop.nodes import NODES, Clipboard, ClipboardWatch, Hotkey, Notify
+from wirefly.desktop.system import MAX_PENDING_NOTIFICATIONS, DesktopError, Shortcut
+from wirefly.jsonutil import dumps
+from wirefly.registry import default_registry
+from wirefly.runtime import FlowDef, NodeDef, Runtime
+from wirefly.testing import NodeHarness
 
 REG = default_registry()
 REG.register_all(NODES)
@@ -349,10 +349,10 @@ async def test_on_start_registers_the_parsed_shortcut_once(make_node, shortcut: 
 
 async def test_description_is_passed_to_the_registry(make_node) -> None:
     fake = FakeSystem()
-    h = make_node(Hotkey, {"description": "Open BlueNode"}, fake)
+    h = make_node(Hotkey, {"description": "Open Wirefly"}, fake)
     await h.start()
     _, description, _, _ = fake.hotkeys.registered[0]
-    assert description == "Open BlueNode"
+    assert description == "Open Wirefly"
 
 
 async def test_default_description_is_empty_and_left_to_the_registry(make_node) -> None:
@@ -373,7 +373,7 @@ async def test_hotkey_shows_yellow_registering_at_start(make_node) -> None:
     ("color", "text"),
     [
         ("green", "Ctrl+Alt+B"),
-        ("yellow", "bind it in Hyprland: global, dev.bluenode.BlueNode:ctrl-alt-b"),
+        ("yellow", "bind it in Hyprland: global, dev.wirefly.Wirefly:ctrl-alt-b"),
         ("red", "refused by the portal"),
     ],
 )
@@ -420,8 +420,8 @@ async def test_each_press_sends_its_own_message(make_node) -> None:
         ({"title": "Cfg"}, {"title": "msg-title", "topic": "t"}, "Cfg"),
         ({}, {"title": "msg-title", "topic": "t"}, "msg-title"),
         ({}, {"topic": "t"}, "t"),
-        ({}, {}, "BlueNode"),
-        ({}, {"title": "", "topic": ""}, "BlueNode"),
+        ({}, {}, "Wirefly"),
+        ({}, {"title": "", "topic": ""}, "Wirefly"),
         ({}, {"title": None, "topic": "x"}, "x"),
         ({}, {"title": 42}, "42"),
     ],

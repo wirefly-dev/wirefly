@@ -659,7 +659,7 @@ nodes:
   config:
     group: Widgets
     label: Test custom widget
-    widget: bluenode/clock
+    widget: wirefly/clock
   wires: []
 - id: ready-widgets-custom-widget-keeps-one-value-per-topic-n1
   type: status

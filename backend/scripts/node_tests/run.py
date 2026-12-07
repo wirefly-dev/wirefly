@@ -1,13 +1,13 @@
-"""Opens the test project in BlueNode, ready to look at: everything at once.
+"""Opens the test project in Wirefly, ready to look at: everything at once.
 
     cd backend && uv run python scripts/node_tests/run.py [--build] [--port 1890] [--ui DIR]
 
 - `--build` regenerates the project from cases.py first;
 - an MQTT broker is started on localhost:1883 for the tab MQTT, unless one already listens there;
-- then `bluenode run ../examples/tests`: the editor on http://localhost:<port>, the dashboard pages
+- then `wirefly run ../examples/tests`: the editor on http://localhost:<port>, the dashboard pages
   Tests (one Light per check), Widgets and Light colours. Ctrl+C stops everything.
 
-Other options (--port, --ui, --host, --log-level) go to `bluenode run`.
+Other options (--port, --ui, --host, --log-level) go to `wirefly run`.
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ def port_in_use(port: int) -> bool:
 
 
 def start_broker() -> None:
-    """The small in-memory broker, in a thread of its own, for as long as BlueNode runs."""
+    """The small in-memory broker, in a thread of its own, for as long as Wirefly runs."""
     ready = threading.Event()
 
     def serve() -> None:
@@ -60,11 +60,11 @@ def main() -> None:
         start_broker()
         print(f"MQTT: test broker started on localhost:{MQTT_PORT}", flush=True)  # noqa: T201
 
-    from bluenode.cli import main as bluenode  # noqa: PLC0415
+    from wirefly.cli import main as wirefly  # noqa: PLC0415
 
-    sys.argv = ["bluenode", "run", str(ROOT), *args]
+    sys.argv = ["wirefly", "run", str(ROOT), *args]
     try:
-        bluenode()
+        wirefly()
     except KeyboardInterrupt:
         pass
 

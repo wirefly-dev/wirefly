@@ -5,7 +5,7 @@ description: One Chart node, 24 kinds of charts — what each one reads, how muc
 
 import Shot from '../../../components/Shot.astro';
 
-One node, [Chart](/BlueNode/reference/dashboard/ui-chart/), draws every chart of the dashboard. Pick its
+One node, [Chart](/wirefly/reference/dashboard/ui-chart/), draws every chart of the dashboard. Pick its
 **Type** and send it messages: the Type says what the node reads from them, and the Inspector shows only
 the settings that apply. Charts update live on every open dashboard.
 
@@ -86,18 +86,18 @@ series `msg.topic`; a list `[[x, y], …]` replaces that series.
 
 ## Keep the data after a restart
 
-By default a chart keeps its data in memory: a restart of BlueNode, or a redeploy of the node, starts it
+By default a chart keeps its data in memory: a restart of Wirefly, or a redeploy of the node, starts it
 empty. Turn on **Keep after restart** and the data is written to the project's `charts/` folder (left out
 of git) every few seconds, and comes back.
 
 ## Limits
 
 20 series per chart; 500 labels; 10 000 heatmap cells; 3660 calendar days (the oldest go first); 500
-Sankey links. A message of the wrong form is an error a [Catch](/BlueNode/reference/common/catch/) node
+Sankey links. A message of the wrong form is an error a [Catch](/wirefly/reference/common/catch/) node
 can handle, and the chart keeps what it showed — except over time, where a value that is not a number is
 skipped with a yellow status.
 
 :::tip[See them all]
 The page **Charts** of the test project, `examples/tests`, has one chart of each kind with sample data:
-`uv run bluenode run ../examples/tests` from `backend/`, then **Dashboard › Charts**.
+`uv run wirefly run ../examples/tests` from `backend/`, then **Dashboard › Charts**.
 :::

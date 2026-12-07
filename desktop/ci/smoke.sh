@@ -6,7 +6,7 @@
 # Starts `<command> --no-tray <project>`, waits for the server on 127.0.0.1:1890, checks the Studio sandbox
 # and the 13 desktop node types, asks the app to stop the way a user's system would (SIGTERM; on Windows its
 # main window is closed), and checks that it stopped the flows. <log file> is where the app logs: its
-# stdout/stderr on macOS and Linux, data_dir()/bluenode.log on Windows (a windowed exe has no console).
+# stdout/stderr on macOS and Linux, data_dir()/wirefly.log on Windows (a windowed exe has no console).
 # Needs only bash, curl and grep.
 set -u
 log=$1 project=$2

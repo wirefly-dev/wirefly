@@ -1,4 +1,4 @@
-from bluenode.node import Field, Node
+from wirefly.node import Field, Node
 
 
 class Thermostat(Node):

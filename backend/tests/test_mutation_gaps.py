@@ -13,15 +13,15 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
-from bluenode import server as server_module
-from bluenode.events import MAX_DEPTH, MAX_ITEMS, MAX_STR, sanitize
-from bluenode.node import Node
-from bluenode.nodes.mqtt import BrokerConnection
-from bluenode.project import Project
-from bluenode.registry import default_registry
-from bluenode.runtime import FlowDef, NodeDef, Runtime, expand_env
-from bluenode.server import ApiEdge, ApiFlows, ApiNode, ApiTab, api_to_flows, create_app
-from bluenode.subflows import SubflowDef, SubflowParam, expand, out_port
+from wirefly import server as server_module
+from wirefly.events import MAX_DEPTH, MAX_ITEMS, MAX_STR, sanitize
+from wirefly.node import Node
+from wirefly.nodes.mqtt import BrokerConnection
+from wirefly.project import Project
+from wirefly.registry import default_registry
+from wirefly.runtime import FlowDef, NodeDef, Runtime, expand_env
+from wirefly.server import ApiEdge, ApiFlows, ApiNode, ApiTab, api_to_flows, create_app
+from wirefly.subflows import SubflowDef, SubflowParam, expand, out_port
 
 REG = default_registry()
 

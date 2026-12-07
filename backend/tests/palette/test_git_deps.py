@@ -11,7 +11,7 @@ import pydantic
 import pytest
 from fastapi.testclient import TestClient
 
-from bluenode.palette import deps
+from wirefly.palette import deps
 
 from .conftest import build_wheel
 from .test_git import INSTALL, PACKS, PREVIEW, author, palette, publish, upstream  # noqa: F401 - fixture
@@ -21,7 +21,7 @@ def node_using(type_: str, statement: str, label: str = "Uses something") -> str
     return textwrap.dedent(
         f'''
         {statement}
-        from bluenode.node import Node
+        from wirefly.node import Node
 
         class UsesSomething(Node):
             """A pack node that imports something."""
@@ -40,14 +40,14 @@ def _clean_imports():
     yield
     sys.path[:] = before_path
     for name in set(sys.modules) - before_modules:
-        if name.startswith(("demo_", "bluenode_project")):
+        if name.startswith(("demo_", "wirefly_project")):
             sys.modules.pop(name, None)
 
 
 @pytest.fixture
 def client(tmp_path: Path):
-    from bluenode.registry import default_registry
-    from bluenode.server import create_app
+    from wirefly.registry import default_registry
+    from wirefly.server import create_app
 
     (tmp_path / "project").mkdir()
     with TestClient(create_app(tmp_path / "project", registry=default_registry())) as c:
@@ -92,8 +92,8 @@ def test_refused_requirement_line_is_400(client, tmp_path, upstream) -> None:
     assert r.status_code == 400 and "line 1" in r.text
 
 
-def test_requirement_bluenode_has_keeps_bluenode_copy(client, tmp_path, upstream, wheelhouse) -> None:
-    build_wheel(wheelhouse, "pydantic", pydantic.VERSION, code="FAKE = True\n")  # pinned to BlueNode's version
+def test_requirement_wirefly_has_keeps_wirefly_copy(client, tmp_path, upstream, wheelhouse) -> None:
+    build_wheel(wheelhouse, "pydantic", pydantic.VERSION, code="FAKE = True\n")  # pinned to Wirefly's version
     check = "import pydantic; assert not hasattr(pydantic, 'FAKE'), pydantic.__file__"
     publish(author(tmp_path, upstream), {"requirements.txt": "pydantic\n", "n.py": node_using("n-node", check)})
     install(client, upstream)

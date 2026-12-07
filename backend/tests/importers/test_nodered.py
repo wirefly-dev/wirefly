@@ -1,11 +1,11 @@
-"""Tests for the Node-RED importer (`bluenode.importers.nodered`) and `POST /api/import/node-red`.
+"""Tests for the Node-RED importer (`wirefly.importers.nodered`) and `POST /api/import/node-red`.
 
 Covered:
 - the realistic export `fixtures/home.json`, end to end (tabs, subflow, links, junctions, disabled
   tab and nodes, deployability through `ApiFlows`);
 - ids: sanitizing, uniqueness, the editor's `taken` ids;
 - one group of tests per handler, with minimal inline Node-RED nodes; every converted config must
-  pass the schema of its BlueNode node class, and every generated Python function must compile;
+  pass the schema of its Wirefly node class, and every generated Python function must compile;
 - generated Python run for real: a multi-rule switch and a multi-rule change in a `Runtime`, a JSON
   node by direct execution;
 - subflow conversion: ports, wires through ports, parameters, instance overrides;
@@ -23,10 +23,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from bluenode.importers.nodered import HANDLERS, convert
-from bluenode.registry import default_registry
-from bluenode.runtime import FlowDef, NodeDef, Runtime
-from bluenode.server import ApiFlows, create_app
+from wirefly.importers.nodered import HANDLERS, convert
+from wirefly.registry import default_registry
+from wirefly.runtime import FlowDef, NodeDef, Runtime
+from wirefly.server import ApiFlows, create_app
 
 FIXTURE = Path(__file__).parent / "fixtures" / "home.json"
 REGISTRY = default_registry()
@@ -75,11 +75,11 @@ def targets(tab: dict[str, Any], source: str, output: int = 0) -> list[str]:
 
 
 def valid(node: dict[str, Any]) -> None:
-    """The converted node passes what BlueNode checks at deploy: the schema of its class, Python syntax."""
+    """The converted node passes what Wirefly checks at deploy: the schema of its class, Python syntax."""
     if node["type"].startswith("subflow:"):  # instances are checked through their definition
         return
     cls = REGISTRY.get(node["type"])
-    assert cls is not None, f"unknown BlueNode type {node['type']!r}"
+    assert cls is not None, f"unknown Wirefly type {node['type']!r}"
     cls.Config.model_validate(node["config"])
     if node["type"] == "function":
         compile(node["config"]["code"], "converted", "exec")
@@ -1054,7 +1054,7 @@ def test_file_in_format_becomes_mode(fmt, mode):
 @pytest.mark.parametrize("type_", sorted(HANDLERS))
 def test_every_handler_converts_a_bare_node_without_placeholder(type_):
     r = convert_nodes(N(type_))
-    assert not any("no BlueNode equivalent" in w for w in warnings(r))
+    assert not any("no Wirefly equivalent" in w for w in warnings(r))
     nodes = tab_of(r, "Test")["nodes"]
     for n in nodes:
         valid(n)
@@ -1069,7 +1069,7 @@ def test_unknown_type_becomes_a_placeholder_with_its_outputs_and_a_warning():
     assert '"serial": "port1"' in code  # the original settings are kept as a comment
     assert "to rewrite: serial in" in code and 'node.status("yellow"' in code
     assert call(n, {"payload": 1}) is None  # drops every message
-    assert any("no BlueNode equivalent for “serial in”" in w for w in warnings(r))
+    assert any("no Wirefly equivalent for “serial in”" in w for w in warnings(r))
     valid(n)
 
 
@@ -1328,7 +1328,7 @@ def test_mqtt_out_retain_given_as_a_boolean():
         ),
     ],
 )
-def test_converted_outputs_are_within_the_bluenode_limit(node):
+def test_converted_outputs_are_within_the_wirefly_limit(node):
     assert one(node)["config"]["outputs"] <= 10
 
 
@@ -1533,7 +1533,7 @@ def prologue() -> dict[str, Any]:
     """The helper functions of generated Python code (_get, _set, _delete…), as a namespace."""
     import operator
 
-    from bluenode.importers.nodered import _FN_PROLOGUE
+    from wirefly.importers.nodered import _FN_PROLOGUE
 
     ns: dict[str, Any] = {"operator": operator}
     exec(_FN_PROLOGUE, ns)  # noqa: S102 - the code under test
@@ -1546,7 +1546,7 @@ def prologue() -> dict[str, Any]:
 @pytest.mark.parametrize("path", ["payload[0]", "payload.0"])
 def test_change_on_a_list_item_runs_as_python_and_keeps_the_list(path):
     conv = one(N("change", rules=[{"t": "set", "p": path, "pt": "msg", "to": "9", "tot": "num"}]))
-    assert conv["type"] == "function"  # BlueNode's own Change node cannot address list items
+    assert conv["type"] == "function"  # Wirefly's own Change node cannot address list items
     assert call(conv, {"payload": [1, 2, 3]}) == {"payload": [9, 2, 3]}
 
 
@@ -1675,14 +1675,14 @@ def test_template_mustache_section_compiles():
     [("num", "5", 5), ("bool", "true", True), ("json", '{"cmd": "on"}', {"cmd": "on"}), ("str", "42", "42"), ("str", "timestamp", "timestamp")],
 )
 def test_ui_button_payload_types_like_inject(ptype, payload, expected):
-    from bluenode.nodes.common import parse_value
+    from wirefly.nodes.common import parse_value
 
     cfg = one(N("ui_button", group="g1", label="Go", payload=payload, payloadType=ptype, topic=""), *DASHBOARD)["config"]
     assert parse_value(cfg["payload"]) == expected
 
 
 def test_ui_button_date_payload_sends_the_timestamp():
-    from bluenode.nodes.common import parse_value
+    from wirefly.nodes.common import parse_value
 
     cfg = one(N("ui_button", group="g1", label="Now", payload="", payloadType="date", topic=""), *DASHBOARD)["config"]
     assert isinstance(parse_value(cfg["payload"]), int)
@@ -1810,7 +1810,7 @@ def test_junction_chain_of_3000_still_connects_inject_to_debug():
     assert targets(tab_of(r, "Test"), "src") == ["dbg"]
 
 
-# 11. settings BlueNode cannot keep are reported
+# 11. settings Wirefly cannot keep are reported
 
 
 def test_inject_once_delay_other_than_the_default_is_reported():
@@ -1898,7 +1898,7 @@ def test_json_non_finite_rule_value_compiles_and_runs(value):
     assert call(conv, {"payload": 1})[1] == {"payload": 1}
 
 
-# 14. values BlueNode rejects are fixed with a warning
+# 14. values Wirefly rejects are fixed with a warning
 
 
 @pytest.mark.parametrize("status", ["600", "99", "0", "abc"])
@@ -1931,7 +1931,7 @@ def test_exec_command_longer_than_the_limit_becomes_a_placeholder():
     assert warnings(r)
 
 
-def test_unknown_node_with_more_outputs_than_bluenode_allows_drops_the_extra_wires_with_a_warning():
+def test_unknown_node_with_more_outputs_than_wirefly_allows_drops_the_extra_wires_with_a_warning():
     wires = [[f"x{i}"] for i in range(12)]
     nodes = [TAB, {"id": "n1", "type": "weird-node", "z": "t1", "wires": wires}]
     nodes += [{"id": f"x{i}", "type": "debug", "z": "t1"} for i in range(12)]
@@ -2206,7 +2206,7 @@ LINK_JUNK = [
 @pytest.mark.parametrize("node, type_", LINK_JUNK)
 def test_link_and_complete_junk_values_convert_to_their_own_type(node, type_):
     r = convert_nodes(N("link in", "li", name="alerts"), node)
-    assert not any("no BlueNode equivalent" in w or "could not convert" in w for w in warnings(r))
+    assert not any("no Wirefly equivalent" in w or "could not convert" in w for w in warnings(r))
     assert by_id(r)["n1"]["type"] == type_
     for n in tab_of(r, "Test")["nodes"]:
         valid(n)

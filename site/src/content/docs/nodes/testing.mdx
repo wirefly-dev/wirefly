@@ -6,8 +6,8 @@ description: Unit-test a node with NodeHarness, or keep a Node Studio run as a t
 
 ## From the Node Studio
 
-In the [Node Studio](/BlueNode/nodes/node-studio/), a test bench run that does what you expect can be kept:
-**Save as test case**. BlueNode writes it to `nodes/<name>.tests.yaml` and generates
+In the [Node Studio](/wirefly/nodes/node-studio/), a test bench run that does what you expect can be kept:
+**Save as test case**. Wirefly writes it to `nodes/<name>.tests.yaml` and generates
 `nodes/tests/test_<name>.py` from it:
 
 ```bash
@@ -16,11 +16,11 @@ cd my-project && pytest nodes/tests
 
 ## With NodeHarness
 
-`bluenode.testing.NodeHarness` runs one node on its own, without a runtime: you give it messages, it
+`wirefly.testing.NodeHarness` runs one node on its own, without a runtime: you give it messages, it
 records what the node sends, its status and its errors.
 
 ```python
-from bluenode.testing import NodeHarness
+from wirefly.testing import NodeHarness
 from multiply import Multiply
 
 
@@ -41,7 +41,7 @@ async def test_multiply():
 | `await h.widget(value)` | A user acting on the node's dashboard widget. |
 | `h.node` | The node itself: its `context`, its `ui.value`… |
 
-Tests are `async`: with [pytest-asyncio](https://pytest-asyncio.readthedocs.io) in `auto` mode, as BlueNode's
+Tests are `async`: with [pytest-asyncio](https://pytest-asyncio.readthedocs.io) in `auto` mode, as Wirefly's
 own tests, write them as plain `async def`. `self.data_dir(…)` gives a temporary folder under the harness.
 
-The code examples of these pages are tested that way, in BlueNode's own test suite.
+The code examples of these pages are tested that way, in Wirefly's own test suite.

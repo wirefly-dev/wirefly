@@ -7,7 +7,7 @@ nodes:
   y: -90
   config:
     name: Files & Exec
-    text: File in / File out / Watch in the folder ${BLUENODE_TEST_DIR:-.test-files}, and commands run
+    text: File in / File out / Watch in the folder ${WIREFLY_TEST_DIR:-.test-files}, and commands run
       by Exec.
   wires: []
 - id: system-results
@@ -39,7 +39,7 @@ nodes:
   x: 230
   y: 0
   config:
-    path: ${BLUENODE_TEST_DIR:-.test-files}/write.txt
+    path: ${WIREFLY_TEST_DIR:-.test-files}/write.txt
     mode: overwrite
     newline: false
   wires: [[system-write-then-read-n1]]
@@ -48,7 +48,7 @@ nodes:
   x: 460
   y: 0
   config:
-    path: ${BLUENODE_TEST_DIR:-.test-files}/write.txt
+    path: ${WIREFLY_TEST_DIR:-.test-files}/write.txt
   wires: [[system-write-then-read-check]]
 - id: system-write-then-read-check
   type: function
@@ -83,7 +83,7 @@ nodes:
   x: 230
   y: 90
   config:
-    path: ${BLUENODE_TEST_DIR:-.test-files}/append.txt
+    path: ${WIREFLY_TEST_DIR:-.test-files}/append.txt
     mode: overwrite
   wires: [[system-append-then-read-lines-n1]]
 - id: system-append-then-read-lines-n1
@@ -98,14 +98,14 @@ nodes:
   x: 690
   y: 90
   config:
-    path: ${BLUENODE_TEST_DIR:-.test-files}/append.txt
+    path: ${WIREFLY_TEST_DIR:-.test-files}/append.txt
   wires: [[system-append-then-read-lines-n3]]
 - id: system-append-then-read-lines-n3
   type: file-in
   x: 920
   y: 90
   config:
-    path: ${BLUENODE_TEST_DIR:-.test-files}/append.txt
+    path: ${WIREFLY_TEST_DIR:-.test-files}/append.txt
     mode: lines
   wires: [[system-append-then-read-lines-check]]
 - id: system-append-then-read-lines-check
@@ -141,7 +141,7 @@ nodes:
   x: 230
   y: 180
   config:
-    path: ${BLUENODE_TEST_DIR:-.test-files}/parts.txt
+    path: ${WIREFLY_TEST_DIR:-.test-files}/parts.txt
     mode: overwrite
   wires: [[system-lines-carry-parts-n1]]
 - id: system-lines-carry-parts-n1
@@ -149,7 +149,7 @@ nodes:
   x: 460
   y: 180
   config:
-    path: ${BLUENODE_TEST_DIR:-.test-files}/parts.txt
+    path: ${WIREFLY_TEST_DIR:-.test-files}/parts.txt
     mode: lines
   wires: [[system-lines-carry-parts-check]]
 - id: system-lines-carry-parts-check
@@ -185,7 +185,7 @@ nodes:
   x: 230
   y: 270
   config:
-    path: ${BLUENODE_TEST_DIR:-.test-files}/bytes.txt
+    path: ${WIREFLY_TEST_DIR:-.test-files}/bytes.txt
     mode: overwrite
     newline: false
   wires: [[system-read-bytes-n1]]
@@ -194,7 +194,7 @@ nodes:
   x: 460
   y: 270
   config:
-    path: ${BLUENODE_TEST_DIR:-.test-files}/bytes.txt
+    path: ${WIREFLY_TEST_DIR:-.test-files}/bytes.txt
     mode: bytes
   wires: [[system-read-bytes-check]]
 - id: system-read-bytes-check
@@ -230,7 +230,7 @@ nodes:
   x: 230
   y: 360
   config:
-    path: ${BLUENODE_TEST_DIR:-.test-files}/object.txt
+    path: ${WIREFLY_TEST_DIR:-.test-files}/object.txt
     mode: overwrite
     newline: false
   wires: [[system-an-object-is-written-as-json-n1]]
@@ -239,7 +239,7 @@ nodes:
   x: 460
   y: 360
   config:
-    path: ${BLUENODE_TEST_DIR:-.test-files}/object.txt
+    path: ${WIREFLY_TEST_DIR:-.test-files}/object.txt
   wires: [[system-an-object-is-written-as-json-check]]
 - id: system-an-object-is-written-as-json-check
   type: function
@@ -274,7 +274,7 @@ nodes:
   x: 230
   y: 450
   config:
-    path: ${BLUENODE_TEST_DIR:-.test-files}/by-name.txt
+    path: ${WIREFLY_TEST_DIR:-.test-files}/by-name.txt
     mode: overwrite
     newline: false
   wires: [[system-file-name-from-the-message-n1]]
@@ -284,7 +284,7 @@ nodes:
   y: 450
   config:
     property: msg.filename
-    to: ${BLUENODE_TEST_DIR:-.test-files}/by-name.txt
+    to: ${WIREFLY_TEST_DIR:-.test-files}/by-name.txt
   wires: [[system-file-name-from-the-message-n2]]
 - id: system-file-name-from-the-message-n2
   type: file-in
@@ -326,7 +326,7 @@ nodes:
   x: 230
   y: 540
   config:
-    path: ${BLUENODE_TEST_DIR:-.test-files}/deleted.txt
+    path: ${WIREFLY_TEST_DIR:-.test-files}/deleted.txt
     mode: overwrite
   wires: [[system-deleted-file-cannot-be-read-n1]]
 - id: system-deleted-file-cannot-be-read-n1
@@ -334,7 +334,7 @@ nodes:
   x: 460
   y: 540
   config:
-    path: ${BLUENODE_TEST_DIR:-.test-files}/deleted.txt
+    path: ${WIREFLY_TEST_DIR:-.test-files}/deleted.txt
     mode: delete
   wires: [[system-deleted-file-cannot-be-read-read]]
 - id: system-deleted-file-cannot-be-read-read
@@ -342,7 +342,7 @@ nodes:
   x: 690
   y: 540
   config:
-    path: ${BLUENODE_TEST_DIR:-.test-files}/deleted.txt
+    path: ${WIREFLY_TEST_DIR:-.test-files}/deleted.txt
   wires: [[]]
 - id: system-deleted-file-cannot-be-read-n3
   type: catch
@@ -387,7 +387,7 @@ nodes:
   y: 700
   config:
     name: create the folder
-    path: ${BLUENODE_TEST_DIR:-.test-files}/watched/.keep
+    path: ${WIREFLY_TEST_DIR:-.test-files}/watched/.keep
     mode: overwrite
   wires: [[system-watch-sees-a-new-file-n1]]
 - id: system-watch-sees-a-new-file-n1
@@ -403,7 +403,7 @@ nodes:
   x: 690
   y: 700
   config:
-    path: ${BLUENODE_TEST_DIR:-.test-files}/watched/new.txt
+    path: ${WIREFLY_TEST_DIR:-.test-files}/watched/new.txt
     mode: overwrite
   wires: [[]]
 - id: system-watch-sees-a-new-file-n3
@@ -411,7 +411,7 @@ nodes:
   x: 230
   y: 770
   config:
-    path: ${BLUENODE_TEST_DIR:-.test-files}/watched
+    path: ${WIREFLY_TEST_DIR:-.test-files}/watched
     pattern: new.txt
   wires: [[system-watch-sees-a-new-file-check]]
 - id: system-watch-sees-a-new-file-check

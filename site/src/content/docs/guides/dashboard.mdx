@@ -5,7 +5,7 @@ description: The built-in dashboard — widgets, pages, layout, ready-made and c
 
 import Shot from '../../../components/Shot.astro';
 
-BlueNode has a dashboard built in: nothing to install. Every dashboard node in a flow owns a **widget**;
+Wirefly has a dashboard built in: nothing to install. Every dashboard node in a flow owns a **widget**;
 you put the widgets on **pages** and arrange them, and they update live as messages arrive.
 
 <Shot name="dashboard" alt="A dashboard page with a gauge, a live chart, a switch, a button and a text" />
@@ -21,7 +21,7 @@ you put the widgets on **pages** and arrange them, and they update live as messa
 The layout is saved with the project. On a phone, or with the phone button next to **Edit layout**,
 the page becomes one column, in the order of its layout.
 
-[Your first flow](/BlueNode/getting-started/first-flow/) does this step by step.
+[Your first flow](/wirefly/getting-started/first-flow/) does this step by step.
 
 ## Take input
 
@@ -33,14 +33,14 @@ receive: a switch turned on by an automation shows *on*.
 
 | Widget | What it shows or does |
 | --- | --- |
-| [Button](/BlueNode/reference/dashboard/ui-button/), [Switch](/BlueNode/reference/dashboard/ui-switch/), [Slider](/BlueNode/reference/dashboard/ui-slider/) | Controls: send a message when used. |
-| [Text](/BlueNode/reference/dashboard/ui-text/), [Gauge](/BlueNode/reference/dashboard/ui-gauge/) | A value, as text or on a dial. |
-| [Light](/BlueNode/reference/dashboard/ui-light/) | A status light: `true`, `ok`, `on` or `1` shows the OK colour, `false`, `ko`, `off` or `0` the KO colour, and any CSS colour as is. |
-| [Chart](/BlueNode/reference/dashboard/ui-chart/) | 24 kinds of charts from one node: see [Charts](/BlueNode/guides/charts/). |
-| [Notification](/BlueNode/reference/dashboard/ui-notification/) | A pop-up message on every open dashboard. |
-| [Flow view](/BlueNode/reference/dashboard/ui-flow/) | A flow tab, live: statuses, messages pulsing on the wires. Tapping an Inject node injects, a Button presses it. |
-| [Clock](/BlueNode/reference/dashboard/ui-clock/), [Timer](/BlueNode/reference/dashboard/ui-timer/), [Calendar](/BlueNode/reference/dashboard/ui-calendar/), [Alerts](/BlueNode/reference/dashboard/ui-alerts/) | Ready-made widgets: below. |
-| [Custom widget](/BlueNode/reference/dashboard/ui-html/) | A widget you design in HTML: below. |
+| [Button](/wirefly/reference/dashboard/ui-button/), [Switch](/wirefly/reference/dashboard/ui-switch/), [Slider](/wirefly/reference/dashboard/ui-slider/) | Controls: send a message when used. |
+| [Text](/wirefly/reference/dashboard/ui-text/), [Gauge](/wirefly/reference/dashboard/ui-gauge/) | A value, as text or on a dial. |
+| [Light](/wirefly/reference/dashboard/ui-light/) | A status light: `true`, `ok`, `on` or `1` shows the OK colour, `false`, `ko`, `off` or `0` the KO colour, and any CSS colour as is. |
+| [Chart](/wirefly/reference/dashboard/ui-chart/) | 24 kinds of charts from one node: see [Charts](/wirefly/guides/charts/). |
+| [Notification](/wirefly/reference/dashboard/ui-notification/) | A pop-up message on every open dashboard. |
+| [Flow view](/wirefly/reference/dashboard/ui-flow/) | A flow tab, live: statuses, messages pulsing on the wires. Tapping an Inject node injects, a Button presses it. |
+| [Clock](/wirefly/reference/dashboard/ui-clock/), [Timer](/wirefly/reference/dashboard/ui-timer/), [Calendar](/wirefly/reference/dashboard/ui-calendar/), [Alerts](/wirefly/reference/dashboard/ui-alerts/) | Ready-made widgets: below. |
+| [Custom widget](/wirefly/reference/dashboard/ui-html/) | A widget you design in HTML: below. |
 
 ## Ready-made widgets
 
@@ -58,10 +58,10 @@ The **Widgets** tab of the example project uses all four.
 
 When no widget looks the way you want, make one: a single HTML file (HTML, CSS and JavaScript; an SVG
 pasted in; images as `data:` URLs) in the project's `widgets/` folder. Create it in the
-[Node Studio](/BlueNode/nodes/node-studio/), which has templates and a live preview, or ask an AI to
+[Node Studio](/wirefly/nodes/node-studio/), which has templates and a live preview, or ask an AI to
 write it. Show it with a **Custom widget** node.
 
-How a widget talks to its node, and what it may do, is in [Widgets](/BlueNode/nodes/widgets/).
+How a widget talks to its node, and what it may do, is in [Widgets](/wirefly/nodes/widgets/).
 
 ## Kiosk mode
 

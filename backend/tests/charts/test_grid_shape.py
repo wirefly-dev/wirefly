@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from bluenode.charts import shapes
-from bluenode.charts.shapes import GridShape
+from wirefly.charts import shapes
+from wirefly.charts.shapes import GridShape
 
 
 def test_cells_set_and_labels_in_order(opts) -> None:  # noqa: ANN001

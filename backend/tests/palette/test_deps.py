@@ -8,8 +8,8 @@ import sys
 
 import pytest
 
-from bluenode.palette import deps
-from bluenode.palette.deps import constraints, parse_requirements, platform_tag, requirements_hash
+from wirefly.palette import deps
+from wirefly.palette.deps import constraints, parse_requirements, platform_tag, requirements_hash
 
 from .conftest import make_dist_info
 
@@ -34,7 +34,7 @@ def test_platform_tag_shape() -> None:
     assert platform_tag().startswith(sys.implementation.cache_tag.replace("-", "_"))
 
 
-def test_constraints_pin_bluenode_env_and_other_packs(tmp_path) -> None:
+def test_constraints_pin_wirefly_env_and_other_packs(tmp_path) -> None:
     other = tmp_path / "other"
     make_dist_info(other, "demo-dep", "1.2.0")
     text = constraints([other])
@@ -120,7 +120,7 @@ def frozen(tmp_path, monkeypatch):
     (meipass / "bundled-packages.txt").write_text("pydantic==2.9.0\n")
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     monkeypatch.setattr(sys, "_MEIPASS", str(meipass), raising=False)
-    monkeypatch.setattr("bluenode.desktop.data_dir", lambda: tmp_path / "data")
+    monkeypatch.setattr("wirefly.desktop.data_dir", lambda: tmp_path / "data")
     return meipass
 
 
@@ -169,8 +169,8 @@ def test_frozen_without_uv_is_unavailable(tmp_path, frozen) -> None:
 
 
 def test_frozen_env(tmp_path, frozen, monkeypatch) -> None:
-    home = tmp_path / "Application Support" / "BlueNode"
-    monkeypatch.setattr("bluenode.desktop.data_dir", lambda: home)
+    home = tmp_path / "Application Support" / "Wirefly"
+    monkeypatch.setattr("wirefly.desktop.data_dir", lambda: home)
     env = deps.installer_env({"PATH": "/x", "LD_LIBRARY_PATH": "/app/_internal", "LD_LIBRARY_PATH_ORIG": "/mine"})
     assert env["UV_PYTHON_INSTALL_DIR"] == str(home / "uv" / "python")
     assert env["UV_CACHE_DIR"] == str(home / "uv" / "cache")

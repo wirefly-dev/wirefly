@@ -34,7 +34,7 @@ function defineThemes(m: typeof Monaco) {
 }
 
 // --------------------------------------------------------------------------
-// Completions for the BlueNode Node API (Monaco has no Python language server).
+// Completions for the Wirefly Node API (Monaco has no Python language server).
 
 interface Completion {
   label: string;
@@ -88,12 +88,12 @@ const TOP: Completion[] = [
   { label: 'show_if', insert: 'json_schema_extra=show_if(${1:mode}="${2:value}")', doc: 'Only show this field when another field has a value.', kind: 'function' },
   { label: 'outputs', insert: 'outputs = ${1:2}\noutput_labels = ["${2:yes}", "${3:no}"]', doc: 'Number of outputs (and their labels).', kind: 'property' },
   { label: 'inputs', insert: 'inputs = ${1|0,1|}', doc: '0 for a source node (no input).', kind: 'property' },
-  { label: 'from bluenode', insert: 'from pydantic import Field\n\nfrom bluenode.node import Node${0}', doc: 'Imports for a node file.', kind: 'snippet' },
+  { label: 'from wirefly', insert: 'from pydantic import Field\n\nfrom wirefly.node import Node${0}', doc: 'Imports for a node file.', kind: 'snippet' },
 ];
 
 let registered = false;
 
-function registerBlueNodeCompletions(m: typeof Monaco) {
+function registerWireflyCompletions(m: typeof Monaco) {
   if (registered) return;
   registered = true;
   const K = m.languages.CompletionItemKind;
@@ -117,7 +117,7 @@ function registerBlueNodeCompletions(m: typeof Monaco) {
           insertText: c.insert,
           insertTextRules: m.languages.CompletionItemInsertTextRule.InsertAsSnippet,
           documentation: c.doc,
-          detail: 'BlueNode',
+          detail: 'Wirefly',
           range,
         })),
       };
@@ -142,7 +142,7 @@ export function loadMonaco(): Promise<typeof Monaco> {
     self.MonacoEnvironment = { getWorker: () => new EditorWorker() };
     const monaco = m as unknown as typeof Monaco;
     defineThemes(monaco);
-    registerBlueNodeCompletions(monaco);
+    registerWireflyCompletions(monaco);
     return monaco;
   })();
   return promise;

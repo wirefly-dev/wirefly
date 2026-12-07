@@ -7,8 +7,8 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from bluenode.registry import default_registry
-from bluenode.server import create_app
+from wirefly.registry import default_registry
+from wirefly.server import create_app
 
 W = "/api/html-widgets"
 
@@ -80,7 +80,7 @@ def test_node_types_resolve_html_widget(tmp_path: Path) -> None:
     (pack / "meter.py").write_text(
         textwrap.dedent(
             '''
-            from bluenode.node import Node
+            from wirefly.node import Node
 
             class Meter(Node):
                 """A meter."""
@@ -96,11 +96,11 @@ def test_node_types_resolve_html_widget(tmp_path: Path) -> None:
         assert types["ui-gauge"]["widget"] == "gauge"
 
 
-def test_bluenode_widgets_are_served_read_only(tmp_path: Path) -> None:
+def test_wirefly_widgets_are_served_read_only(tmp_path: Path) -> None:
     with TestClient(app_for(tmp_path)) as client:
         types = {t["type"]: t for t in client.get("/api/node-types").json()}
-        assert types["ui-clock"]["widget"] == "html:bluenode/clock"
-        r = client.get(f"{W}/bluenode/timer")
-        assert r.status_code == 200 and r.json()["pack"] == "bluenode" and "bluenode.onValue" in r.json()["html"]
-        assert client.get(f"{W}/bluenode/nope").status_code == 404
+        assert types["ui-clock"]["widget"] == "html:wirefly/clock"
+        r = client.get(f"{W}/wirefly/timer")
+        assert r.status_code == 200 and r.json()["pack"] == "wirefly" and "wirefly.onValue" in r.json()["html"]
+        assert client.get(f"{W}/wirefly/nope").status_code == 404
         assert [i["name"] for i in client.get(W).json()] == []  # theirs, not the project's: not listed

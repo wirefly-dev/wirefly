@@ -12,16 +12,16 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from bluenode.palette import tokens
-from bluenode.palette.tokens import PreviewStore
-from bluenode.registry import default_registry
-from bluenode.server import create_app
+from wirefly.palette import tokens
+from wirefly.palette.tokens import PreviewStore
+from wirefly.registry import default_registry
+from wirefly.server import create_app
 
 
 def doubler(type_: str = "palette-doubler", label: str = "Palette doubler") -> str:
     return textwrap.dedent(
         f'''
-        from bluenode.node import Node
+        from wirefly.node import Node
 
         class PaletteDoubler(Node):
             """Doubles the payload."""

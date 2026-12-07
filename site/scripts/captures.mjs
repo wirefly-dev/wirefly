@@ -1,12 +1,12 @@
-// Screenshots of the BlueNode app for the site, in light and dark.
+// Screenshots of the Wirefly app for the site, in light and dark.
 //
 // Two throwaway copies of the example projects, an MQTT broker so that MQTT nodes show "connected":
 //   cp -r examples/home /tmp/bn-home && cp site/src/snippets/thermostat.py /tmp/bn-home/nodes/
-//   (and drop `desktop` from /tmp/bn-home/bluenode.yaml: its nodes only run in the desktop app)
+//   (and drop `desktop` from /tmp/bn-home/wirefly.yaml: its nodes only run in the desktop app)
 //   cp -r examples/tests /tmp/bn-tests
 //   any MQTT broker on localhost:1884 (mosquitto -p 1884, or the test suite's MiniBroker)
-//   cd backend && MQTT_BROKER=localhost:1884 uv run bluenode run --port 1891 /tmp/bn-home
-//   cd backend && MQTT_BROKER=localhost:1884 uv run bluenode run --port 1892 /tmp/bn-tests
+//   cd backend && MQTT_BROKER=localhost:1884 uv run wirefly run --port 1891 /tmp/bn-home
+//   cd backend && MQTT_BROKER=localhost:1884 uv run wirefly run --port 1892 /tmp/bn-tests
 // The `mcp` scene expects the "Bedroom heating" tab, created through the MCP server (see the AI guide).
 // Then, from site/:  node scripts/captures.mjs [scene ...]
 //
@@ -17,8 +17,8 @@ import { mkdir, readFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import { chromium } from 'playwright-core';
 
-const APP = process.env.BLUENODE_URL ?? 'http://localhost:1891';
-const TESTS = process.env.BLUENODE_TESTS_URL ?? 'http://localhost:1892';
+const APP = process.env.WIREFLY_URL ?? 'http://localhost:1891';
+const TESTS = process.env.WIREFLY_TESTS_URL ?? 'http://localhost:1892';
 
 /** The chart cards of the tests project's Charts page shown on the site: card title → file name. */
 const CHARTS = {

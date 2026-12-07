@@ -2,4 +2,4 @@
 # Entry point of the AppImage: start the bundled app. $APPIMAGE (set by the runtime) is the AppImage's own
 # path; the app uses it for its launcher entry.
 HERE="$(dirname "$(readlink -f "$0")")"
-exec "$HERE/usr/lib/bluenode/BlueNode" "$@"
+exec "$HERE/usr/lib/wirefly/Wirefly" "$@"

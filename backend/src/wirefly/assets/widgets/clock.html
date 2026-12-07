@@ -1,0 +1,112 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; color: var(--bn-text); font-family: var(--bn-font); }
+  #root { position: relative; height: 100%; min-height: 160px; display: flex; align-items: center; justify-content: center; cursor: pointer; user-select: none; }
+  #analog { width: 100%; height: 100%; max-height: 100%; }
+  #digital { display: none; flex-direction: column; align-items: center; justify-content: center; container-type: inline-size; width: 100%; }
+  .digital #analog { display: none; }
+  .digital #digital { display: flex; }
+  #time { font-size: clamp(28px, 20cqi, 96px); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; line-height: 1; }
+  #time .sec { font-size: 0.45em; color: var(--bn-muted); margin-left: 0.15em; }
+  #time .colon { color: var(--bn-accent); }
+  #date { margin-top: 0.6em; font-size: clamp(12px, 5cqi, 20px); color: var(--bn-muted); text-transform: capitalize; }
+  #toggle { position: absolute; top: 4px; right: 4px; border: 1px solid var(--bn-border); background: var(--bn-surface); color: var(--bn-muted);
+            font: 11px var(--bn-font); border-radius: 6px; padding: 2px 7px; cursor: pointer; opacity: 0; transition: opacity .2s; }
+  #root:hover #toggle { opacity: 1; }
+  .face { fill: var(--bn-surface); stroke: var(--bn-border); stroke-width: 1.5; }
+  .tick { stroke: var(--bn-muted); stroke-linecap: round; }
+  .tick.major { stroke: var(--bn-text); }
+  .num { fill: var(--bn-text); font-size: 11px; text-anchor: middle; dominant-baseline: central; font-family: var(--bn-font); }
+  .hand { stroke: var(--bn-text); stroke-linecap: round; }
+  .hand.sec { stroke: var(--bn-accent); }
+  .hub { fill: var(--bn-accent); }
+</style>
+</head>
+<body>
+<div id="root" title="Click to switch between hands and digits">
+  <svg id="analog" viewBox="0 0 200 200" preserveAspectRatio="xMidYMid meet">
+    <circle class="face" cx="100" cy="100" r="96"/>
+    <g id="ticks"></g>
+    <line id="h" class="hand" x1="100" y1="112" x2="100" y2="52" stroke-width="6"/>
+    <line id="m" class="hand" x1="100" y1="114" x2="100" y2="30" stroke-width="4"/>
+    <line id="s" class="hand sec" x1="100" y1="120" x2="100" y2="22" stroke-width="1.5"/>
+    <circle class="hub" cx="100" cy="100" r="4"/>
+  </svg>
+  <div id="digital">
+    <div id="time"></div>
+    <div id="date"></div>
+  </div>
+  <button id="toggle">Digits</button>
+</div>
+<script>
+  const root = document.getElementById('root');
+  const toggle = document.getElementById('toggle');
+  const ns = 'http://www.w3.org/2000/svg';
+
+  // ticks and numbers of the dial
+  const ticks = document.getElementById('ticks');
+  for (let i = 0; i < 60; i++) {
+    const a = i * Math.PI / 30, major = i % 5 === 0;
+    const r1 = major ? 82 : 87, r2 = 91;
+    const l = document.createElementNS(ns, 'line');
+    l.setAttribute('x1', 100 + r1 * Math.sin(a)); l.setAttribute('y1', 100 - r1 * Math.cos(a));
+    l.setAttribute('x2', 100 + r2 * Math.sin(a)); l.setAttribute('y2', 100 - r2 * Math.cos(a));
+    l.setAttribute('class', major ? 'tick major' : 'tick');
+    l.setAttribute('stroke-width', major ? 2.5 : 1);
+    ticks.appendChild(l);
+    if (major) {
+      const t = document.createElementNS(ns, 'text');
+      t.setAttribute('x', 100 + 71 * Math.sin(a)); t.setAttribute('y', 100 - 71 * Math.cos(a));
+      t.setAttribute('class', 'num');
+      t.textContent = (i / 5) || 12;
+      ticks.appendChild(t);
+    }
+  }
+
+  // display: the node's value {mode}, or a click (kept by the node, on every screen)
+  let mode = 'analog';
+  function setMode(m) {
+    mode = m === 'digital' ? 'digital' : 'analog';
+    root.classList.toggle('digital', mode === 'digital');
+    toggle.textContent = mode === 'digital' ? 'Hands' : 'Digits';
+  }
+  setMode(mode);
+  wirefly.onValue(v => {
+    const m = v && typeof v === 'object' ? v.mode : v;
+    if (m === 'analog' || m === 'digital') setMode(m);
+  });
+  root.addEventListener('click', () => {
+    setMode(mode === 'digital' ? 'analog' : 'digital');
+    wirefly.set('mode', mode); // kept by the node: every screen shows it, it survives a reload
+  });
+
+  // drawing
+  const H = document.getElementById('h'), M = document.getElementById('m'), S = document.getElementById('s');
+  const timeEl = document.getElementById('time'), dateEl = document.getElementById('date');
+  const dateFmt = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const p2 = n => String(n).padStart(2, '0');
+  let lastSec = -1;
+
+  function frame() {
+    const d = new Date();
+    const ms = d.getMilliseconds(), s = d.getSeconds() + ms / 1000;
+    const m = d.getMinutes() + s / 60, h = (d.getHours() % 12) + m / 60;
+    if (mode === 'analog') {
+      H.setAttribute('transform', `rotate(${h * 30} 100 100)`);
+      M.setAttribute('transform', `rotate(${m * 6} 100 100)`);
+      S.setAttribute('transform', `rotate(${s * 6} 100 100)`);
+    }
+    if (d.getSeconds() !== lastSec) {
+      lastSec = d.getSeconds();
+      timeEl.innerHTML = `${p2(d.getHours())}<span class="colon">:</span>${p2(d.getMinutes())}<span class="sec">${p2(lastSec)}</span>`;
+      dateEl.textContent = dateFmt.format(d);
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from bluenode.charts.shapes import ChartOpts
+from wirefly.charts.shapes import ChartOpts
 
 
 class Recorder:

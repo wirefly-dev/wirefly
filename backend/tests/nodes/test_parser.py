@@ -2,8 +2,8 @@
 
 import pytest
 
-from bluenode.nodes.parser import Json, Xml, Yaml, as_text
-from bluenode.testing import NodeHarness
+from wirefly.nodes.parser import Json, Xml, Yaml, as_text
+from wirefly.testing import NodeHarness
 
 
 async def run(cls, config: dict, msg: dict) -> dict:

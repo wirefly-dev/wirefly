@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from bluenode.charts.shapes import NotANumber, TimeShape
+from wirefly.charts.shapes import NotANumber, TimeShape
 
 
 def values(rec, series: str = "") -> list[float]:  # noqa: ANN001

@@ -151,7 +151,7 @@
     const m = monaco;
     m.editor.setModelMarkers(
       model,
-      'bluenode',
+      'wirefly',
       markers.map((mk) => {
         const line = Math.min(Math.max(mk.line, 1), model.getLineCount());
         return {

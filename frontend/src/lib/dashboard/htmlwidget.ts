@@ -1,8 +1,8 @@
-// HTML widgets: a widget file shown in a sandboxed iframe, talking to BlueNode by postMessage.
+// HTML widgets: a widget file shown in a sandboxed iframe, talking to Wirefly by postMessage.
 //
 // The frame is `sandbox="allow-scripts"` without `allow-same-origin`: an opaque origin, no cookies, no
 // storage, no access to this page. Its document (srcdoc) starts with a CSP that allows no network, then
-// the theme variables, then the bootstrap defining `window.bluenode`, then the widget's own HTML, appended
+// the theme variables, then the bootstrap defining `window.wirefly`, then the widget's own HTML, appended
 // as written: nothing of the widget is searched or parsed here, so no comment or string can move our part.
 //
 // Each frame has a nonce the bootstrap keeps to itself (its script element is removed): a message without it
@@ -39,10 +39,10 @@ export function themeVars(el: Element = document.documentElement): ThemeVars {
 const BOOTSTRAP = `(function () {
   var P = window.parent, N = __NONCE__, value, has = false, cfg = {}, theme = 'light', onV = [], onT = [];
   if (document.currentScript) document.currentScript.remove();
-  function post(m) { m.bluenode = 1; m.nonce = N; P.postMessage(m, '*'); }
+  function post(m) { m.wirefly = 1; m.nonce = N; P.postMessage(m, '*'); }
   function call(fns, arg) { fns.forEach(function (f) { try { f(arg); } catch (e) { console.error(e); } }); }
   function vars(v) { var s = document.documentElement.style; for (var k in v) s.setProperty(k, v[k]); }
-  window.bluenode = {
+  window.wirefly = {
     get value() { return value; },
     get config() { return cfg; },
     get theme() { return theme; },
@@ -58,7 +58,7 @@ const BOOTSTRAP = `(function () {
   addEventListener('pagehide', function () { post({ kind: 'gone' }); });
   addEventListener('message', function (e) {
     var d = e.data;
-    if (e.source !== P || !d || d.bluenode !== 1) return;
+    if (e.source !== P || !d || d.wirefly !== 1) return;
     if (d.kind === 'init' || d.kind === 'config') cfg = d.config || {};
     if (d.kind === 'init' || d.kind === 'theme') {
       theme = d.theme.mode; vars(d.theme.vars);
@@ -88,7 +88,7 @@ export function buildSrcdoc(html: string, vars: ThemeVars, _mode: Mode, nonce: s
   );
 }
 
-type Incoming = { bluenode?: unknown; nonce?: unknown; kind?: unknown; value?: unknown; topic?: unknown };
+type Incoming = { wirefly?: unknown; nonce?: unknown; kind?: unknown; value?: unknown; topic?: unknown };
 
 /** The parent's side of one widget frame. */
 export class Bridge {
@@ -117,7 +117,7 @@ export class Bridge {
   handle(e: MessageEvent): void {
     const frame = this.frame();
     const d = e.data as Incoming;
-    if (!d || d.bluenode !== 1 || d.nonce !== this.nonce) return;
+    if (!d || d.wirefly !== 1 || d.nonce !== this.nonce) return;
     // `gone` is sent while the frame's document goes away: once delivered, its source is no longer the
     // frame's window. The nonce, which only our bootstrap holds, is enough for it.
     if (d.kind === 'gone') return this.onGone();
@@ -132,7 +132,7 @@ export class Bridge {
   }
 
   private send(m: Record<string, unknown>) {
-    this.frame()?.postMessage({ bluenode: 1, ...m }, '*');
+    this.frame()?.postMessage({ wirefly: 1, ...m }, '*');
   }
 
   init(value: unknown, config: Record<string, unknown>, vars: ThemeVars, mode: Mode) {
@@ -165,7 +165,7 @@ export function publicConfig(
   return Object.fromEntries(Object.entries(config).filter(([k]) => props[k]?.format !== 'password'));
 }
 
-/** The value after `bluenode.set(topic, value)`, as a node applies it: one key of an object, or all of it. */
+/** The value after `wirefly.set(topic, value)`, as a node applies it: one key of an object, or all of it. */
 export function withSet(current: unknown, topic: string | null, value: unknown): unknown {
   if (topic === null) return value;
   const base = current && typeof current === 'object' && !Array.isArray(current) ? (current as Record<string, unknown>) : {};

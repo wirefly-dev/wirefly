@@ -5,10 +5,10 @@ from pathlib import Path
 import yaml
 from fastapi.testclient import TestClient
 
-from bluenode.project import Project
-from bluenode.registry import default_registry
-from bluenode.runtime import FlowDef, NodeDef
-from bluenode.server import api_to_flows, create_app, flows_to_api
+from wirefly.project import Project
+from wirefly.registry import default_registry
+from wirefly.runtime import FlowDef, NodeDef
+from wirefly.server import api_to_flows, create_app, flows_to_api
 
 REG = default_registry()
 

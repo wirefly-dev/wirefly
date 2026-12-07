@@ -5,7 +5,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from bluenode.jsonutil import MAX_DEPTH, dumps, jsonable
+from wirefly.jsonutil import MAX_DEPTH, dumps, jsonable
 
 
 def test_conversions() -> None:

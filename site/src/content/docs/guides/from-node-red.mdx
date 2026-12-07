@@ -1,18 +1,18 @@
 ---
 title: Coming from Node-RED
-description: Import your Node-RED flows, and what changes when you move to BlueNode.
+description: Import your Node-RED flows, and what changes when you move to Wirefly.
 ---
 
 import Shot from '../../../components/Shot.astro';
 
-BlueNode works the way Node-RED does — nodes, wires, messages with a `payload` and a `topic`, Deploy — with
+Wirefly works the way Node-RED does — nodes, wires, messages with a `payload` and a `topic`, Deploy — with
 Python where Node-RED has JavaScript. Your flows can come with you.
 
 ## Import your flows
 
 1. In Node-RED: **Menu › Export**, choose **all flows** (or a selection), **JSON**, and copy it — or download
    `flows.json`.
-2. In BlueNode: the import button next to the flow tabs, or <kbd>Ctrl</kbd> <kbd>K</kbd> › *Import Node-RED
+2. In Wirefly: the import button next to the flow tabs, or <kbd>Ctrl</kbd> <kbd>K</kbd> › *Import Node-RED
    flows…*. Paste the JSON or pick the file, then **Convert**.
 3. Read the report: what was converted, and what to review. **Add to project**, then Deploy.
 
@@ -22,17 +22,17 @@ Nothing runs until you deploy, so you can look at the result first.
 
 ## What becomes what
 
-| Node-RED | BlueNode |
+| Node-RED | Wirefly |
 | --- | --- |
-| inject, debug, switch, change, range, delay, trigger, filter, template, catch, status | Their BlueNode equivalent. |
-| MQTT in / out and `mqtt-broker` config nodes | MQTT nodes wired to a broker [server node](/BlueNode/guides/server-nodes/). |
-| HTTP in / response / request, WebSocket, file, exec, watch | Their BlueNode equivalent. |
-| Dashboard widgets | BlueNode [dashboard](/BlueNode/guides/dashboard/) widgets; chart data in Node-RED's format is read as is. |
+| inject, debug, switch, change, range, delay, trigger, filter, template, catch, status | Their Wirefly equivalent. |
+| MQTT in / out and `mqtt-broker` config nodes | MQTT nodes wired to a broker [server node](/wirefly/guides/server-nodes/). |
+| HTTP in / response / request, WebSocket, file, exec, watch | Their Wirefly equivalent. |
+| Dashboard widgets | Wirefly [dashboard](/wirefly/guides/dashboard/) widgets; chart data in Node-RED's format is read as is. |
 | Switch / Change nodes with several rules | A Function node with readable Python implementing the same rules. |
 | **Function** nodes | A Function node that **keeps your JavaScript as a comment**, to port to Python. Until you do, it drops messages and shows a yellow status. |
-| link in / link out / link call | BlueNode's Link nodes, joined by a channel name, across tabs. |
+| link in / link out / link call | Wirefly's Link nodes, joined by a channel name, across tabs. |
 | Junctions | Removed: their wires are connected directly. |
-| Subflows | BlueNode [subflows](/BlueNode/guides/subflows/): ports, parameters, instances. |
+| Subflows | Wirefly [subflows](/wirefly/guides/subflows/): ports, parameters, instances. |
 | Anything else | A placeholder Function node keeping the original settings as a comment. |
 
 Every approximation is listed in the report.
@@ -46,7 +46,7 @@ msg.payload = msg.payload * 1.8 + 32;
 return msg;
 ```
 
-In BlueNode:
+In Wirefly:
 
 ```python
 def on_message(msg, send):
@@ -55,14 +55,14 @@ def on_message(msg, send):
 ```
 
 `context`, `flow` and `global_` are there, with `get` and `set`; `node.status(color, text)` shows a status;
-`send(msg, n)` sends on output `n`. The [Function node's reference](/BlueNode/reference/function/function/)
+`send(msg, n)` sends on output `n`. The [Function node's reference](/wirefly/reference/function/function/)
 has the details.
 
 ## What is different
 
-- **Nodes are Python classes**, with their settings declared once: BlueNode generates the form. You can
-  write one in the app, in the [Node Studio](/BlueNode/nodes/node-studio/).
+- **Nodes are Python classes**, with their settings declared once: Wirefly generates the form. You can
+  write one in the app, in the [Node Studio](/wirefly/nodes/node-studio/).
 - **The dashboard is built in**, with one Chart node for 24 kinds of charts.
-- **An AI can build flows** through the built-in [MCP server](/BlueNode/guides/ai-mcp/).
+- **An AI can build flows** through the built-in [MCP server](/wirefly/guides/ai-mcp/).
 - **Server nodes** are on the canvas: the broker an MQTT node uses is a wire you can see.
-- **No login yet**: see [Security and access](/BlueNode/guides/security/).
+- **No login yet**: see [Security and access](/wirefly/guides/security/).

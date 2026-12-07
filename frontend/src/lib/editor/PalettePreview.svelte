@@ -56,7 +56,7 @@
       {#if preview.restart}
         <p class="removed">
           <TriangleAlert size={14} />
-          <span>Its dependencies change while the old ones are in use: restart BlueNode after the update to finish it.</span>
+          <span>Its dependencies change while the old ones are in use: restart Wirefly after the update to finish it.</span>
         </p>
       {/if}
     </div>

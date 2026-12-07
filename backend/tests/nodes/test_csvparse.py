@@ -2,8 +2,8 @@
 
 import pytest
 
-from bluenode.nodes.csvparse import Csv
-from bluenode.testing import NodeHarness
+from wirefly.nodes.csvparse import Csv
+from wirefly.testing import NodeHarness
 
 
 async def run(cls, config: dict, msg: dict) -> dict:

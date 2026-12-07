@@ -20,8 +20,8 @@ const posters = {
 	dark: (await getImage({ src: posterDark, format: 'webp' })).src,
 	light: (await getImage({ src: posterLight, format: 'webp' })).src,
 };
-const DOCKER = 'docker run -p 1890:1890 ghcr.io/xninety9/bluenode';
-const GITHUB = 'https://github.com/XNinety9/BlueNode';
+const DOCKER = 'docker run -p 1890:1890 ghcr.io/wirefly-dev/wirefly';
+const GITHUB = 'https://github.com/wirefly-dev/wirefly';
 
 const charts = [
 	['area', 'Area'],
@@ -43,7 +43,7 @@ const charts = [
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<title>BlueNode — flow-based programming in Python</title>
+		<title>Wirefly — flow-based programming in Python</title>
 		<meta
 			name="description"
 			content="Wire nodes in a modern editor, watch them on a built-in dashboard, write your own nodes in Python, or let an AI build the flow. Open source, Apache-2.0."
@@ -58,7 +58,7 @@ const charts = [
 	</head>
 	<body>
 		<header class="nav">
-			<a class="brand" href={link('')}><span class="logo" set:html={logo} />BlueNode</a>
+			<a class="brand" href={link('')}><span class="logo" set:html={logo} />Wirefly</a>
 			<nav>
 				<a href={link('getting-started/install/')}>Docs</a>
 				<a href={link('reference/')}>Nodes</a>
@@ -91,11 +91,11 @@ const charts = [
 				<p class="after-run">Then open <code>http://localhost:1890</code>.</p>
 
 				<div class="window hero-window">
-					<video class="only-dark" muted loop playsinline preload="metadata" poster={posters.dark} aria-label="BlueNode tour: running flows, the dashboard, Node Studio">
+					<video class="only-dark" muted loop playsinline preload="metadata" poster={posters.dark} aria-label="Wirefly tour: running flows, the dashboard, Node Studio">
 						<source src={heroDarkWebm} type="video/webm" />
 						<source src={heroDarkMp4} type="video/mp4" />
 					</video>
-					<video class="only-light" muted loop playsinline preload="metadata" poster={posters.light} aria-label="BlueNode tour: running flows, the dashboard, Node Studio">
+					<video class="only-light" muted loop playsinline preload="metadata" poster={posters.light} aria-label="Wirefly tour: running flows, the dashboard, Node Studio">
 						<source src={heroLightWebm} type="video/webm" />
 						<source src={heroLightMp4} type="video/mp4" />
 					</video>
@@ -113,7 +113,7 @@ const charts = [
 					</p>
 					<a class="more" href={link('getting-started/first-flow/')}>Build your first flow →</a>
 				</div>
-				<div class="window"><Shot name="editor" alt="The BlueNode flow editor with a running flow and its console" /></div>
+				<div class="window"><Shot name="editor" alt="The Wirefly flow editor with a running flow and its console" /></div>
 			</section>
 
 			<section class="feature reverse">
@@ -122,7 +122,7 @@ const charts = [
 					<h2>A node is a Python class. That's it.</h2>
 					<p>
 						The runtime is Python, and so are your nodes: no JavaScript, no HTML to write. Declare the settings with
-						Pydantic and BlueNode builds the node's form from them — titles, defaults, limits and checks included.
+						Pydantic and Wirefly builds the node's form from them — titles, defaults, limits and checks included.
 					</p>
 					<a class="more" href={link('nodes/by-hand/')}>Write a node →</a>
 				</div>
@@ -132,7 +132,7 @@ const charts = [
 						<Code code={thermostat} lang="python" themes={{ light: 'github-light', dark: 'github-dark' }} defaultColor={false} />
 					</div>
 					<div class="window form">
-						<Shot name="form" alt="The form BlueNode generates from the node's Config" width={680} />
+						<Shot name="form" alt="The form Wirefly generates from the node's Config" width={680} />
 					</div>
 				</div>
 			</section>
@@ -140,9 +140,9 @@ const charts = [
 			<section class="feature">
 				<div class="text">
 					<p class="kicker">Node Studio, built in</p>
-					<h2>Write, preview and test a node without leaving BlueNode.</h2>
+					<h2>Write, preview and test a node without leaving Wirefly.</h2>
 					<p>
-						A code editor with BlueNode completions, the node as it will look in the palette, its form, and a test
+						A code editor with Wirefly completions, the node as it will look in the palette, its form, and a test
 						bench that runs it on your messages — in a separate process, so a broken node can't touch your flows. Save
 						a good run as a test case, export the node as a package.
 					</p>
@@ -161,7 +161,7 @@ const charts = [
 						it messages; it does the rest, live.
 					</p>
 				</div>
-				<div class="window wide"><Shot name="dashboard" alt="A BlueNode dashboard with a gauge, a live chart and controls" /></div>
+				<div class="window wide"><Shot name="dashboard" alt="A Wirefly dashboard with a gauge, a live chart and controls" /></div>
 				<div class="bento">
 					{
 						charts.map(([name, label]) => (
@@ -179,7 +179,7 @@ const charts = [
 					<p class="kicker">MCP server, built in</p>
 					<h2>Describe the flow. Let an AI build it.</h2>
 					<p>
-						BlueNode serves an MCP server: connect Claude or any MCP client and ask in your own words. The AI reads the
+						Wirefly serves an MCP server: connect Claude or any MCP client and ask in your own words. The AI reads the
 						nodes' help, builds the flow, deploys it, sends it a test message and reads the console to fix what doesn't
 						work. It works in its own tabs, marked <span class="ai">AI</span>, and every change can be undone.
 					</p>
@@ -190,7 +190,7 @@ const charts = [
 						<span class="who">You</span>
 						<p>Turn the bedroom heating on below 19 °C and off above, over MQTT, and put the bedroom temperature on the dashboard.</p>
 					</div>
-					<div class="window"><Shot name="mcp" alt="The flow an AI built through BlueNode's MCP server, in a tab marked AI" /></div>
+					<div class="window"><Shot name="mcp" alt="The flow an AI built through Wirefly's MCP server, in a tab marked AI" /></div>
 				</div>
 			</section>
 
@@ -199,7 +199,7 @@ const charts = [
 					<p class="kicker">Coming from Node-RED?</p>
 					<h2>Bring your flows with you.</h2>
 					<ul>
-						<li>Paste a Node-RED export: BlueNode converts it and tells you what to review.</li>
+						<li>Paste a Node-RED export: Wirefly converts it and tells you what to review.</li>
 						<li>The same conventions: <code>msg.payload</code>, <code>msg.topic</code>, wires, deploy.</li>
 						<li>MQTT broker settings become a shared server node, as in Node-RED.</li>
 						<li>JavaScript functions are kept as comments, ready to port to Python.</li>
@@ -213,7 +213,7 @@ const charts = [
 				<a class="card" href={link('getting-started/install/')}>
 					<span class="step">Use it</span>
 					<h3>Get started</h3>
-					<p>Run BlueNode with Docker in one command, then build your first flow and dashboard in ten minutes.</p>
+					<p>Run Wirefly with Docker in one command, then build your first flow and dashboard in ten minutes.</p>
 				</a>
 				<a class="card" href={link('nodes/node-studio/')}>
 					<span class="step">Extend it</span>
@@ -223,13 +223,13 @@ const charts = [
 				<a class="card" href={link('contributing/architecture/')}>
 					<span class="step">Build it</span>
 					<h3>Contribute</h3>
-					<p>How BlueNode is put together, how to run its tests, and how a change gets released.</p>
+					<p>How Wirefly is put together, how to run its tests, and how a change gets released.</p>
 				</a>
 			</section>
 		</main>
 
 		<footer>
-			<span class="brand small"><span class="logo" set:html={logo} />BlueNode</span>
+			<span class="brand small"><span class="logo" set:html={logo} />Wirefly</span>
 			<span>Apache-2.0 · © 2026 X99 and contributors</span>
 			<nav>
 				<a href={link('getting-started/install/')}>Docs</a>

@@ -6,8 +6,8 @@
 <div class="offline">
   <div class="card">
     <Unplug size={30} strokeWidth={1.5} />
-    <h1>Cannot reach the BlueNode runtime</h1>
-    <p>Start it with <code>uv run bluenode run &lt;project&gt;</code> (port 1890), then reload this page.</p>
+    <h1>Cannot reach the Wirefly runtime</h1>
+    <p>Start it with <code>uv run wirefly run &lt;project&gt;</code> (port 1890), then reload this page.</p>
     <pre>{error}</pre>
     <button class="btn btn-primary" onclick={() => location.reload()}>Retry</button>
   </div>

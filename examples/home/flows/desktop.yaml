@@ -17,7 +17,7 @@ nodes:
   y: 0
   config:
     name: Quick note
-    title: BlueNode
+    title: Wirefly
     message: What is on your mind?
     buttons: Save, Cancel
     text_input: true
@@ -204,7 +204,7 @@ nodes:
   y: 360
   config:
     name: Hello
-    title: BlueNode
+    title: Wirefly
     urgency: low
     timeout: 5
   wires: [[]]
@@ -402,7 +402,7 @@ nodes:
   y: 1160
   config:
     name: Text
-    template: 'Copied by BlueNode at {{ payload }}'
+    template: 'Copied by Wirefly at {{ payload }}'
   wires: [[dk-copy-clip]]
 - id: dk-copy-clip
   type: desktop-clipboard
