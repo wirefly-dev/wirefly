@@ -1,16 +1,16 @@
-# BlueNode + a Mosquitto broker.
+# Wirefly + a Mosquitto broker.
 #   docker compose up --build   → http://localhost:1890
 services:
-  bluenode:
+  wirefly:
     build: .
-    image: bluenode:latest
+    image: wirefly:latest
     ports:
       - "1890:1890"
     environment:
       MQTT_BROKER: mosquitto:1883   # used by the example's MQTT nodes: ${MQTT_BROKER:-localhost:1883}
-      BLUENODE_EXAMPLE: "1"         # seed an empty project volume with the example
+      WIREFLY_EXAMPLE: "1"         # seed an empty project volume with the example
     volumes:
-      - bluenode-data:/data
+      - wirefly-data:/data
     depends_on:
       - mosquitto
     restart: unless-stopped
@@ -25,5 +25,5 @@ services:
     restart: unless-stopped
 
 volumes:
-  bluenode-data:
+  wirefly-data:
   mosquitto-data:

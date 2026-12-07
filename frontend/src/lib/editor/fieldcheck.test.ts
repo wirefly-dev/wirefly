@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { JsonSchemaProp } from '../catalog.svelte';
-import backendFields from '../../../../backend/src/bluenode/fields.py?raw';
+import backendFields from '../../../../backend/src/wirefly/fields.py?raw';
 import vectorJson from '../../../../backend/tests/fixtures/field_checks.json';
 import { checkField, fieldHint } from './fieldcheck';
 import { fieldtexts } from './fieldtexts';

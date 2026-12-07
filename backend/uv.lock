@@ -74,7 +74,7 @@ wheels = [
 ]
 
 [[package]]
-name = "bluenode"
+name = "wirefly"
 version = "0.5.0"
 source = { editable = "." }
 dependencies = [

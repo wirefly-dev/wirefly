@@ -21,19 +21,19 @@ jobs:
           - name: macOS Intel
             os: macos-15-intel
             kind: macos
-            artifact: BlueNode-macos-x86_64.zip
+            artifact: Wirefly-macos-x86_64.zip
           - name: macOS Apple Silicon
             os: macos-15
             kind: macos
-            artifact: BlueNode-macos-arm64.zip
+            artifact: Wirefly-macos-arm64.zip
           - name: Linux
             os: ubuntu-22.04 # glibc 2.35: the oldest the AppImage runs on
             kind: linux
-            artifact: BlueNode-x86_64.AppImage
+            artifact: Wirefly-x86_64.AppImage
           - name: Windows
             os: windows-2022
             kind: windows
-            artifact: BlueNode-Setup-x64.exe
+            artifact: Wirefly-Setup-x64.exe
     defaults:
       run:
         shell: bash
@@ -69,54 +69,54 @@ jobs:
         run: >
           uv run --project backend --frozen --no-dev --extra desktop
           --with pyinstaller --with pillow --with uv
-          pyinstaller desktop/bluenode.spec --noconfirm
+          pyinstaller desktop/wirefly.spec --noconfirm
 
       - name: Linux — at most glibc 2.35
         if: matrix.kind == 'linux'
-        run: uv run --project backend --frozen --no-dev python desktop/check_glibc.py dist/BlueNode 2.35
+        run: uv run --project backend --frozen --no-dev python desktop/check_glibc.py dist/Wirefly 2.35
 
       # ---- package, then find the program the way a user starts it ----
 
       - name: Package (macOS)
         if: matrix.kind == 'macos'
         run: |
-          ditto -c -k --sequesterRsrc --keepParent dist/BlueNode.app "${{ matrix.artifact }}"
-          echo "BIN=$PWD/dist/BlueNode.app/Contents/MacOS/BlueNode" >> "$GITHUB_ENV"
-          echo "DATA=$HOME/Library/Application Support/BlueNode" >> "$GITHUB_ENV"
-          echo "DATA_NATIVE=$HOME/Library/Application Support/BlueNode" >> "$GITHUB_ENV"
+          ditto -c -k --sequesterRsrc --keepParent dist/Wirefly.app "${{ matrix.artifact }}"
+          echo "BIN=$PWD/dist/Wirefly.app/Contents/MacOS/Wirefly" >> "$GITHUB_ENV"
+          echo "DATA=$HOME/Library/Application Support/Wirefly" >> "$GITHUB_ENV"
+          echo "DATA_NATIVE=$HOME/Library/Application Support/Wirefly" >> "$GITHUB_ENV"
 
       - name: Package (Linux AppImage)
         if: matrix.kind == 'linux'
         run: |
-          bash desktop/linux/make-appimage.sh dist/BlueNode "${{ matrix.artifact }}"
+          bash desktop/linux/make-appimage.sh dist/Wirefly "${{ matrix.artifact }}"
           mkdir -p "$RUNNER_TEMP/appimage" && cd "$RUNNER_TEMP/appimage"
           "$GITHUB_WORKSPACE/${{ matrix.artifact }}" --appimage-extract >/dev/null
           echo "BIN=$RUNNER_TEMP/appimage/squashfs-root/AppRun" >> "$GITHUB_ENV"
-          echo "DATA=$HOME/.local/share/bluenode" >> "$GITHUB_ENV"
-          echo "DATA_NATIVE=$HOME/.local/share/bluenode" >> "$GITHUB_ENV"
+          echo "DATA=$HOME/.local/share/wirefly" >> "$GITHUB_ENV"
+          echo "DATA_NATIVE=$HOME/.local/share/wirefly" >> "$GITHUB_ENV"
 
       - name: Package (Windows installer), install it
         if: matrix.kind == 'windows'
         run: |
-          VERSION=$(uv run --project backend --frozen --no-dev python -c "import bluenode; print(bluenode.__version__)")
-          uv run --with pillow --no-project python desktop/windows/make-ico.py backend/src/bluenode/assets/icon.png desktop/windows/bluenode.ico
+          VERSION=$(uv run --project backend --frozen --no-dev python -c "import wirefly; print(wirefly.__version__)")
+          uv run --with pillow --no-project python desktop/windows/make-ico.py backend/src/wirefly/assets/icon.png desktop/windows/wirefly.ico
           command -v iscc || choco install innosetup -y --no-progress
           ISCC="$(command -v iscc || echo '/c/Program Files (x86)/Inno Setup 6/ISCC.exe')"
-          "$ISCC" //Q "//DMyAppVersion=$VERSION" desktop/windows/bluenode.iss
-          mv dist/BlueNode-Setup-x64.exe "${{ matrix.artifact }}"
-          INSTALL="$(cygpath -w "$RUNNER_TEMP/BlueNode")"
+          "$ISCC" //Q "//DMyAppVersion=$VERSION" desktop/windows/wirefly.iss
+          mv dist/Wirefly-Setup-x64.exe "${{ matrix.artifact }}"
+          INSTALL="$(cygpath -w "$RUNNER_TEMP/Wirefly")"
           ./"${{ matrix.artifact }}" //VERYSILENT //SUPPRESSMSGBOXES //CURRENTUSER "//DIR=$INSTALL" //LOG="$(cygpath -w "$RUNNER_TEMP/install.log")"
-          test -f "$RUNNER_TEMP/BlueNode/BlueNode.exe" || { cat "$RUNNER_TEMP/install.log"; exit 1; }
-          echo "BIN=$RUNNER_TEMP/BlueNode/BlueNode.exe" >> "$GITHUB_ENV"
-          echo "DATA=$(cygpath -u "$APPDATA")/BlueNode" >> "$GITHUB_ENV"
-          echo "DATA_NATIVE=$APPDATA\\BlueNode" >> "$GITHUB_ENV"
+          test -f "$RUNNER_TEMP/Wirefly/Wirefly.exe" || { cat "$RUNNER_TEMP/install.log"; exit 1; }
+          echo "BIN=$RUNNER_TEMP/Wirefly/Wirefly.exe" >> "$GITHUB_ENV"
+          echo "DATA=$(cygpath -u "$APPDATA")/Wirefly" >> "$GITHUB_ENV"
+          echo "DATA_NATIVE=$APPDATA\\Wirefly" >> "$GITHUB_ENV"
 
       # ---- smoke tests of the installed / packaged program ----
 
       - name: Smoke test (server, Studio sandbox, desktop nodes, clean shutdown)
         run: |
           cp -r examples/home "$RUNNER_TEMP/project"
-          bash desktop/ci/smoke.sh "$DATA/bluenode.log" "$RUNNER_TEMP/project" "$BIN"
+          bash desktop/ci/smoke.sh "$DATA/wirefly.log" "$RUNNER_TEMP/project" "$BIN"
 
       - name: Windows — a second instance refuses the locked project; closing the window keeps the tray app running
         if: matrix.kind == 'windows'
@@ -130,14 +130,14 @@ jobs:
           # the window (WebView2) appears after the server: wait for it, then close it as its close button does
           python desktop/ci/close_window.py tray 60
           hidden=""
-          for _ in $(seq 1 20); do grep -q "keeps running in the tray" "$DATA/bluenode.log" && { hidden=1; break; }; sleep 1; done
-          [ -n "$hidden" ] || { echo "closing the window did not hide it to the tray"; python desktop/ci/close_window.py tray 1 || true; cat "$DATA/bluenode.log"; exit 1; }
-          kill -0 "$PID" || { echo "closing the window quit the app: no tray"; cat "$DATA/bluenode.log"; exit 1; }
+          for _ in $(seq 1 20); do grep -q "keeps running in the tray" "$DATA/wirefly.log" && { hidden=1; break; }; sleep 1; done
+          [ -n "$hidden" ] || { echo "closing the window did not hide it to the tray"; python desktop/ci/close_window.py tray 1 || true; cat "$DATA/wirefly.log"; exit 1; }
+          kill -0 "$PID" || { echo "closing the window quit the app: no tray"; cat "$DATA/wirefly.log"; exit 1; }
           curl -sf http://127.0.0.1:1890/api/info >/dev/null || { echo "server gone after the window closed"; exit 1; }
-          # installing over a running BlueNode must not half-replace it: Setup closes it, or refuses
+          # installing over a running Wirefly must not half-replace it: Setup closes it, or refuses
           BEFORE=$(sha256sum "$BIN" | cut -d' ' -f1)
           ./"${{ matrix.artifact }}" //VERYSILENT //SUPPRESSMSGBOXES //CURRENTUSER //CLOSEAPPLICATIONS \
-            "//DIR=$(cygpath -w "$RUNNER_TEMP/BlueNode")" && SETUP=0 || SETUP=$?
+            "//DIR=$(cygpath -w "$RUNNER_TEMP/Wirefly")" && SETUP=0 || SETUP=$?
           if [ "$SETUP" = 0 ]; then
             for _ in $(seq 1 20); do kill -0 "$PID" 2>/dev/null || break; sleep 1; done
             kill -0 "$PID" 2>/dev/null && { echo "Setup succeeded while the app still runs"; exit 1; }
@@ -146,7 +146,7 @@ jobs:
             [ "$(sha256sum "$BIN" | cut -d' ' -f1)" = "$BEFORE" ] || { echo "Setup failed after replacing files"; exit 1; }
           fi
           echo "Setup over a running app: exit $SETUP"
-          taskkill //F //IM BlueNode.exe 2>/dev/null || true  # by name: Git Bash's PIDs are not the app's
+          taskkill //F //IM Wirefly.exe 2>/dev/null || true  # by name: Git Bash's PIDs are not the app's
           for _ in $(seq 1 20); do curl -sf http://127.0.0.1:1890/api/info >/dev/null || break; sleep 1; done
 
       - uses: actions/cache@v4
@@ -164,21 +164,21 @@ jobs:
           PY=$(command -v python3 || command -v python)
           "$PY" - "$WHEELS" <<'EOF'
           import sys, zipfile
-          info = "bluenode_smoke_dep-1.0.dist-info"
+          info = "wirefly_smoke_dep-1.0.dist-info"
           files = {
-              "bluenode_smoke_dep/__init__.py": 'VERSION = "1.0"\n',
-              f"{info}/METADATA": "Metadata-Version: 2.1\nName: bluenode-smoke-dep\nVersion: 1.0\n",
-              f"{info}/WHEEL": "Wheel-Version: 1.0\nGenerator: bluenode-ci\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
+              "wirefly_smoke_dep/__init__.py": 'VERSION = "1.0"\n',
+              f"{info}/METADATA": "Metadata-Version: 2.1\nName: wirefly-smoke-dep\nVersion: 1.0\n",
+              f"{info}/WHEEL": "Wheel-Version: 1.0\nGenerator: wirefly-ci\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
           }
           files[f"{info}/RECORD"] = "".join(f"{p},,\n" for p in files) + f"{info}/RECORD,,\n"
-          with zipfile.ZipFile(f"{sys.argv[1]}/bluenode_smoke_dep-1.0-py3-none-any.whl", "w") as z:
+          with zipfile.ZipFile(f"{sys.argv[1]}/wirefly_smoke_dep-1.0-py3-none-any.whl", "w") as z:
               for path, text in files.items():
                   z.writestr(path, text)
           EOF
-          echo "bluenode-smoke-dep==1.0" > "$PROJECT/nodes/packs/smoke/requirements.txt"
+          echo "wirefly-smoke-dep==1.0" > "$PROJECT/nodes/packs/smoke/requirements.txt"
           cat > "$PROJECT/nodes/packs/smoke/smoke.py" <<'EOF'
-          import bluenode_smoke_dep
-          from bluenode.node import Node
+          import wirefly_smoke_dep
+          from wirefly.node import Node
 
 
           class SmokeNode(Node):
@@ -197,7 +197,7 @@ jobs:
             *) NOPY_PATH="/usr/bin:/bin" ;;
           esac
           FIND_LINKS="$WHEELS"; [ "${{ matrix.kind }}" = windows ] && FIND_LINKS="$(cygpath -w "$WHEELS")"
-          env PATH="$NOPY_PATH" BLUENODE_DEPS_FIND_LINKS="$FIND_LINKS" "$BIN" --no-tray "$PROJECT" > "$RUNNER_TEMP/smoke.log" 2>&1 &
+          env PATH="$NOPY_PATH" WIREFLY_DEPS_FIND_LINKS="$FIND_LINKS" "$BIN" --no-tray "$PROJECT" > "$RUNNER_TEMP/smoke.log" 2>&1 &
           PID=$!
           ok=""
           for _ in $(seq 1 300); do
@@ -206,9 +206,9 @@ jobs:
           done
           curl -s http://127.0.0.1:1890/api/palette/packs; echo
           ls "$DATA/uv/python" || true
-          if [ "${{ matrix.kind }}" = windows ]; then taskkill //F //IM BlueNode.exe || true; else kill -TERM "$PID"; fi
+          if [ "${{ matrix.kind }}" = windows ]; then taskkill //F //IM Wirefly.exe || true; else kill -TERM "$PID"; fi
           for _ in $(seq 1 30); do kill -0 "$PID" 2>/dev/null || break; sleep 0.5; done
-          if [ -z "$ok" ]; then cat "$RUNNER_TEMP/smoke.log" "$DATA/bluenode.log" 2>/dev/null; exit 1; fi
+          if [ -z "$ok" ]; then cat "$RUNNER_TEMP/smoke.log" "$DATA/wirefly.log" 2>/dev/null; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         with:
@@ -231,8 +231,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: BlueNode-x86_64.AppImage
-      # what a desktop install has (X libraries, fonts, GL), plus a virtual display; nothing BlueNode-specific
+          name: Wirefly-x86_64.AppImage
+      # what a desktop install has (X libraries, fonts, GL), plus a virtual display; nothing Wirefly-specific
       - name: A desktop's libraries
         run: |
           case "${{ matrix.image }}" in
@@ -257,13 +257,13 @@ jobs:
         run: |
           Xvfb :99 >/dev/null 2>&1 &
           export DISPLAY=:99
-          chmod +x BlueNode-x86_64.AppImage
+          chmod +x Wirefly-x86_64.AppImage
           mkdir -p /tmp/app /tmp/project && cd /tmp/app
-          "$GITHUB_WORKSPACE/BlueNode-x86_64.AppImage" --appimage-extract >/dev/null
+          "$GITHUB_WORKSPACE/Wirefly-x86_64.AppImage" --appimage-extract >/dev/null
           cd "$GITHUB_WORKSPACE"
           if ! bash desktop/ci/smoke.sh /dev/null /tmp/project /tmp/app/squashfs-root/AppRun; then
             echo "---- libraries the Qt platform plugin cannot find"
-            ldd /tmp/app/squashfs-root/usr/lib/bluenode/_internal/PyQt6/Qt6/plugins/platforms/libqxcb.so | grep "not found" || true
+            ldd /tmp/app/squashfs-root/usr/lib/wirefly/_internal/PyQt6/Qt6/plugins/platforms/libqxcb.so | grep "not found" || true
             exit 1
           fi
 
@@ -280,7 +280,7 @@ jobs:
           merge-multiple: true
       - name: Checksums
         run: |
-          FILES="BlueNode-x86_64.AppImage BlueNode-Setup-x64.exe BlueNode-macos-arm64.zip BlueNode-macos-x86_64.zip"
+          FILES="Wirefly-x86_64.AppImage Wirefly-Setup-x64.exe Wirefly-macos-arm64.zip Wirefly-macos-x86_64.zip"
           sha256sum $FILES > SHA256SUMS && cat SHA256SUMS
       # creates the release when the tag has none yet; re-running replaces the assets (--clobber)
       - name: Create or update the release
@@ -291,11 +291,11 @@ jobs:
         run: |
           VERSION="${TAG#v}"
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --verify-tag --title "BlueNode $VERSION" --generate-notes
+            gh release create "$TAG" --verify-tag --title "Wirefly $VERSION" --generate-notes
             NOTES="$(gh release view "$TAG" --json body -q .body)"
-            printf 'Docker image: `ghcr.io/%s/bluenode:%s` · Desktop app: Linux (AppImage), Windows (installer), macOS (Apple Silicon, Intel) · checksums in `SHA256SUMS`\n\n%s\n' \
+            printf 'Docker image: `ghcr.io/%s/wirefly:%s` · Desktop app: Linux (AppImage), Windows (installer), macOS (Apple Silicon, Intel) · checksums in `SHA256SUMS`\n\n%s\n' \
               "${GITHUB_REPOSITORY_OWNER,,}" "$VERSION" "$NOTES" > notes.md
             gh release edit "$TAG" --notes-file notes.md
           fi
-          gh release upload "$TAG" BlueNode-x86_64.AppImage BlueNode-Setup-x64.exe BlueNode-macos-arm64.zip \
-            BlueNode-macos-x86_64.zip SHA256SUMS --clobber
+          gh release upload "$TAG" Wirefly-x86_64.AppImage Wirefly-Setup-x64.exe Wirefly-macos-arm64.zip \
+            Wirefly-macos-x86_64.zip SHA256SUMS --clobber

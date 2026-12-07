@@ -69,8 +69,8 @@
   const refConfig = (s: { id: string; name: string }) => ({ server: s.id, name: s.name });
 
   function ondragshortcut(e: DragEvent, s: { id: string; name: string }) {
-    e.dataTransfer?.setData('application/bluenode', 'server-ref');
-    e.dataTransfer?.setData('application/bluenode-config', JSON.stringify(refConfig(s)));
+    e.dataTransfer?.setData('application/wirefly', 'server-ref');
+    e.dataTransfer?.setData('application/wirefly-config', JSON.stringify(refConfig(s)));
     if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
   }
 
@@ -90,7 +90,7 @@
   }
 
   function ondragstart(e: DragEvent, t: NodeType) {
-    e.dataTransfer?.setData('application/bluenode', t.type);
+    e.dataTransfer?.setData('application/wirefly', t.type);
     if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
   }
 </script>

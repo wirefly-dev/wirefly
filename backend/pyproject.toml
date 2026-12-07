@@ -1,5 +1,5 @@
 [project]
-name = "bluenode"
+name = "wirefly"
 version = "0.5.0"
 description = "Modern flow-based programming for IoT, in Python"
 readme = "README.md"
@@ -25,11 +25,11 @@ dependencies = [
 ]
 
 [project.scripts]
-bluenode = "bluenode.cli:main"
-bluenode-desktop = "bluenode.desktop:main"
+wirefly = "wirefly.cli:main"
+wirefly-desktop = "wirefly.desktop:main"
 
-[project.entry-points."bluenode.nodes"]
-core = "bluenode.nodes"
+[project.entry-points."wirefly.nodes"]
+core = "wirefly.nodes"
 
 [project.optional-dependencies]
 desktop = [

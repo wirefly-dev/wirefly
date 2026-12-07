@@ -1,4 +1,4 @@
-"""Tests for the dashboard widget nodes (bluenode.nodes.dashboard).
+"""Tests for the dashboard widget nodes (wirefly.nodes.dashboard).
 
 Sections follow the checklist in tests/README.md:
 1 metadata & schema, 2 config validation, 3 happy path per widget,
@@ -17,8 +17,8 @@ import pytest
 from jinja2 import TemplateSyntaxError
 from pydantic import ValidationError
 
-from bluenode.fields import validate_config
-from bluenode.nodes.dashboard import (
+from wirefly.fields import validate_config
+from wirefly.nodes.dashboard import (
     NODES,
     UiButton,
     UiChart,
@@ -31,9 +31,9 @@ from bluenode.nodes.dashboard import (
     UiSwitch,
     UiText,
 )
-from bluenode.registry import default_registry
-from bluenode.runtime import FlowDef, NodeDef, Runtime
-from bluenode.testing import NodeHarness
+from wirefly.registry import default_registry
+from wirefly.runtime import FlowDef, NodeDef, Runtime
+from wirefly.testing import NodeHarness
 
 REG = default_registry()
 ALL_WIDGETS = [UiButton, UiSwitch, UiSlider, UiText, UiLight, UiGauge, UiChart, UiNotification, UiFlow, UiHtml]

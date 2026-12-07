@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from bluenode.charts.shapes import XYShape
+from wirefly.charts.shapes import XYShape
 
 
 def test_points_append_per_series(opts) -> None:  # noqa: ANN001

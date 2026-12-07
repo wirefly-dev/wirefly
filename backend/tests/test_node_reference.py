@@ -3,8 +3,8 @@
 import sys
 from pathlib import Path
 
-from bluenode.node import Node
-from bluenode.registry import Registry, default_registry
+from wirefly.node import Node
+from wirefly.registry import Registry, default_registry
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from node_reference import node_page, reference_entries, settings_rows, write_reference  # noqa: E402
@@ -92,8 +92,8 @@ def test_empty_registry_writes_only_the_index(tmp_path):
 
 def test_index_links_are_absolute_under_the_site_base(tmp_path):
     write_reference(default_registry(), tmp_path)
-    assert "](/BlueNode/reference/common/inject/)" in (tmp_path / "Common/index.md").read_text()
-    assert "](/BlueNode/reference/parsers/)" in (tmp_path / "index.md").read_text()
+    assert "](/wirefly/reference/common/inject/)" in (tmp_path / "Common/index.md").read_text()
+    assert "](/wirefly/reference/parsers/)" in (tmp_path / "index.md").read_text()
 
 
 def test_sidebar_labels(tmp_path):

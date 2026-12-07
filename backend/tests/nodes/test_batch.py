@@ -3,11 +3,11 @@
 import pytest
 from pydantic import ValidationError
 
-from bluenode.fields import validate_config
-from bluenode.nodes._seq import new_parts
-from bluenode.nodes.batch import Batch
-from bluenode.nodes.sequence import MAX_WAITING, Join
-from bluenode.testing import NodeHarness
+from wirefly.fields import validate_config
+from wirefly.nodes._seq import new_parts
+from wirefly.nodes.batch import Batch
+from wirefly.nodes.sequence import MAX_WAITING, Join
+from wirefly.testing import NodeHarness
 
 
 async def collect(cls, config: dict, msgs: list[dict]) -> list[dict]:

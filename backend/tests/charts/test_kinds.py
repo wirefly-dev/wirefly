@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from bluenode.charts.kinds import KINDS
-from bluenode.charts.shapes import SHAPES
+from wirefly.charts.kinds import KINDS
+from wirefly.charts.shapes import SHAPES
 
 
 def test_every_kind_has_a_shape_and_a_label() -> None:

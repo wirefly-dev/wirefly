@@ -14,7 +14,7 @@ export function depsLabel(p: Pick<Pack, 'deps' | 'deps_error' | 'requirements'>)
     case 'failed':
       return { text: `Dependencies failed: ${p.deps_error ?? 'unknown error'}`, tone: 'error' };
     case 'restart':
-      return { text: 'Restart BlueNode to finish the update', tone: 'warn' };
+      return { text: 'Restart Wirefly to finish the update', tone: 'warn' };
     default:
       return null;
   }

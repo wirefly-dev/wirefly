@@ -15,11 +15,11 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-import bluenode.nodes.watch as watch_mod
-from bluenode.nodes.watch import NODES, Watch
-from bluenode.registry import default_registry
-from bluenode.runtime import FlowDef, NodeDef, Runtime
-from bluenode.testing import NodeHarness
+import wirefly.nodes.watch as watch_mod
+from wirefly.nodes.watch import NODES, Watch
+from wirefly.registry import default_registry
+from wirefly.runtime import FlowDef, NodeDef, Runtime
+from wirefly.testing import NodeHarness
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="the file-watch behaviour is checked on POSIX only")
 

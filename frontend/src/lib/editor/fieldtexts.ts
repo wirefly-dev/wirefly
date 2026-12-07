@@ -2,7 +2,7 @@
  * The user-facing strings of the field rules, as the editor shows them.
  *
  * The `check.*`, `hint.joiner`, `regex.default` and `error.*` entries are the backend's `TEXTS`
- * in backend/src/bluenode/fields.py, word for word: a test compares them with that file. The
+ * in backend/src/wirefly/fields.py, word for word: a test compares them with that file. The
  * `hint.*` entries (other than `hint.joiner`) exist only here, for the help line under a field.
  */
 export const fieldtexts = {

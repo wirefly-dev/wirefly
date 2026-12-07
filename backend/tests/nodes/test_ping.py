@@ -15,10 +15,10 @@ import socket
 import pytest
 from pydantic import ValidationError
 
-from bluenode.nodes.ping import NODES, Ping
-from bluenode.registry import default_registry
-from bluenode.runtime import FlowDef, NodeDef, Runtime
-from bluenode.testing import NodeHarness
+from wirefly.nodes.ping import NODES, Ping
+from wirefly.registry import default_registry
+from wirefly.runtime import FlowDef, NodeDef, Runtime
+from wirefly.testing import NodeHarness
 
 
 def can_ping() -> bool:

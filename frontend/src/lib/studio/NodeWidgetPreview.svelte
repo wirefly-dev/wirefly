@@ -16,7 +16,7 @@
     }
     return undefined;
   });
-  // what the widget set on itself (bluenode.set), on top of the last run's value until the next run
+  // what the widget set on itself (wirefly.set), on top of the last run's value until the next run
   let value = $state<unknown>(undefined);
   $effect(() => {
     value = ran;

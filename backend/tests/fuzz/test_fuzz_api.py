@@ -13,8 +13,8 @@ from fastapi.testclient import TestClient
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from bluenode.registry import default_registry
-from bluenode.server import create_app
+from wirefly.registry import default_registry
+from wirefly.server import create_app
 
 EXAMPLES = int(os.environ.get("FUZZ_EXAMPLES", "20")) * 3
 # node types that are safe to start with random configs (no files, no user code, no network)

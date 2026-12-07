@@ -20,10 +20,10 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from bluenode.nodes.execute import NODES, Exec
-from bluenode.registry import default_registry
-from bluenode.runtime import FlowDef, NodeDef, Runtime
-from bluenode.testing import NodeHarness
+from wirefly.nodes.execute import NODES, Exec
+from wirefly.registry import default_registry
+from wirefly.runtime import FlowDef, NodeDef, Runtime
+from wirefly.testing import NodeHarness
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="POSIX commands, process groups and signals")
 
@@ -436,14 +436,14 @@ async def test_kill_with_nothing_running_sends_nothing_and_reports_no_error(harn
 
 
 async def test_missing_program_is_reported_with_the_message_and_nothing_is_sent(harness):
-    h = harness({"command": "no-such-program-bluenode-test", "append_payload": False})
+    h = harness({"command": "no-such-program-wirefly-test", "append_payload": False})
     msg = {"topic": "x"}
     await h.input(msg)
     await until(lambda: h.rt.errors)
     node_id, exc, reported = h.rt.errors[0]
     assert node_id == "n1"
     assert isinstance(exc, FileNotFoundError)
-    assert str(exc) == "program not found: no-such-program-bluenode-test"
+    assert str(exc) == "program not found: no-such-program-wirefly-test"
     assert reported is msg
     assert h.sent == [] and h.status is None
 
@@ -576,7 +576,7 @@ async def test_failing_command_is_caught_by_a_catch_node():
     await rt.deploy(
         flow(
             nd("inj", "inject", [["ex"]], payload="1"),
-            nd("ex", "exec", [[]], command="no-such-program-bluenode-test"),
+            nd("ex", "exec", [[]], command="no-such-program-wirefly-test"),
             nd("catch", "catch", [["dbg"]]),
             nd("dbg", "debug"),
         )
@@ -584,7 +584,7 @@ async def test_failing_command_is_caught_by_a_catch_node():
     rt.inject("inj")
     await until(lambda: len(debug_entries(rt)) == 1)
     error = debug_entries(rt)[0]["value"]["error"]
-    assert "program not found: no-such-program-bluenode-test" in error["message"]
+    assert "program not found: no-such-program-wirefly-test" in error["message"]
     assert error["source"]["id"] == "ex"
     await rt.stop()
 

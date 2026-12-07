@@ -1,10 +1,10 @@
-"""Tests for the second batch of desktop nodes (bluenode.desktop.nodes): Ask, Session, Open, KeepAwake,
+"""Tests for the second batch of desktop nodes (wirefly.desktop.nodes): Ask, Session, Open, KeepAwake,
 ActiveApp, Idle, Power, MediaControl, NowPlaying. The first batch (Hotkey, Notify, Clipboard,
 ClipboardWatch) is tested in test_nodes.py.
 
 Nothing touches the real OS. A node reaches the OS only through `system_of(runtime)`, which returns
 `runtime.services["desktop"]`: every test puts a `FakeSystem` there before the node starts (see the
-`make_node` fixture). The event sources are real `bluenode.desktop.sources.Feed` objects whose source
+`make_node` fixture). The event sources are real `wirefly.desktop.sources.Feed` objects whose source
 never ends: a test drives them as the real sources do, with `set_current` (the state at start),
 `emit` (a change) and `_failed` (an OS error).
 
@@ -23,8 +23,8 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from bluenode.desktop.dialogs import Answer
-from bluenode.desktop.nodes import (
+from wirefly.desktop.dialogs import Answer
+from wirefly.desktop.nodes import (
     NODES,
     ActiveApp,
     Ask,
@@ -36,11 +36,11 @@ from bluenode.desktop.nodes import (
     Power,
     Session,
 )
-from bluenode.desktop.sources import MEDIA_COMMANDS, Feed
-from bluenode.desktop.system import DesktopError
-from bluenode.registry import default_registry
-from bluenode.runtime import FlowDef, NodeDef, Runtime
-from bluenode.testing import NodeHarness
+from wirefly.desktop.sources import MEDIA_COMMANDS, Feed
+from wirefly.desktop.system import DesktopError
+from wirefly.registry import default_registry
+from wirefly.runtime import FlowDef, NodeDef, Runtime
+from wirefly.testing import NodeHarness
 
 REG = default_registry()
 REG.register_all(NODES)
@@ -170,7 +170,7 @@ class FakeSystem:
         self._dialogs: FakeDialogs | None = FakeDialogs()
 
     def no_dialog_window(self) -> None:
-        """No BlueNode desktop window (the server, or the error path of Ask)."""
+        """No Wirefly desktop window (the server, or the error path of Ask)."""
         self._dialogs = None
 
     def _check(self, name: str) -> None:
@@ -180,7 +180,7 @@ class FakeSystem:
     @property
     def dialogs(self) -> FakeDialogs:
         if self._dialogs is None:
-            raise DesktopError("dialogs need the BlueNode desktop window")
+            raise DesktopError("dialogs need the Wirefly desktop window")
         return self._dialogs
 
     def session(self) -> Feed:
@@ -695,7 +695,7 @@ async def test_keep_awake_starts_the_inhibitor_with_the_default_reason(make_node
     h = make_node(KeepAwake, {}, fake)
     await h.start()
     await h.input({"payload": True})
-    assert fake.inhibitors[0].calls == [("start", "sleep", "BlueNode flow")]
+    assert fake.inhibitors[0].calls == [("start", "sleep", "Wirefly flow")]
     assert h.status == {"color": "green", "text": "keeping awake"}
 
 
@@ -713,7 +713,7 @@ async def test_keep_awake_releases_on_a_falsy_payload(make_node) -> None:
     await h.start()
     await h.input({"payload": 1})
     await h.input({"payload": "off"})
-    assert fake.inhibitors[0].calls == [("start", "sleep", "BlueNode flow"), ("stop",)]
+    assert fake.inhibitors[0].calls == [("start", "sleep", "Wirefly flow"), ("stop",)]
     assert h.status == {"color": "grey", "text": "off"}
 
 
@@ -901,7 +901,7 @@ async def test_truthy_payloads_keep_the_computer_awake(make_node, payload: Any) 
     h = make_node(KeepAwake, {}, fake)
     await h.start()
     await h.input({"payload": payload})
-    assert fake.inhibitors[0].calls == [("start", "sleep", "BlueNode flow")]
+    assert fake.inhibitors[0].calls == [("start", "sleep", "Wirefly flow")]
 
 
 @pytest.mark.parametrize("payload", FALSY, ids=[repr(v) for v in FALSY])
@@ -1597,7 +1597,7 @@ async def test_keep_awake_inhibitor_is_created_once_and_reused(make_node) -> Non
     await h.input({"payload": False})
     await h.input({"payload": True})
     assert len(fake.inhibitors) == 1
-    assert fake.inhibitors[0].calls == [("start", "sleep", "BlueNode flow"), ("stop",), ("start", "sleep", "BlueNode flow")]
+    assert fake.inhibitors[0].calls == [("start", "sleep", "Wirefly flow"), ("stop",), ("start", "sleep", "Wirefly flow")]
 
 
 async def test_keep_awake_start_stop_start_takes_a_new_inhibitor(make_node) -> None:

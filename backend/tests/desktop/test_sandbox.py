@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from bluenode.desktop.sandbox import apply_sandbox_policy, userns_blocked
+from wirefly.desktop.sandbox import apply_sandbox_policy, userns_blocked
 
 APPARMOR = "sys/kernel/apparmor_restrict_unprivileged_userns"
 CLONE = "sys/kernel/unprivileged_userns_clone"

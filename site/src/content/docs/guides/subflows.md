@@ -18,8 +18,8 @@ edit it.
 
 ## Ports
 
-Inside a subflow, an [input](/BlueNode/reference/subflows/subflow-in/) node is where messages sent
-to the instance arrive (one at most), and each [output](/BlueNode/reference/subflows/subflow-out/)
+Inside a subflow, an [input](/wirefly/reference/subflows/subflow-in/) node is where messages sent
+to the instance arrive (one at most), and each [output](/wirefly/reference/subflows/subflow-out/)
 node feeds one output of the instance.
 
 ## Parameters
@@ -38,5 +38,5 @@ The subflow's **Description** (Markdown) is the instance's help in the editor.
   inside goes to the Catch nodes of the flow around the instance.
 - At deploy, instances are expanded into their inner nodes: a subflow costs nothing while it runs.
 
-Subflows are saved as `subflows/<id>.yaml` in the project. Node-RED subflows are imported as BlueNode
-subflows — see [Coming from Node-RED](/BlueNode/guides/from-node-red/).
+Subflows are saved as `subflows/<id>.yaml` in the project. Node-RED subflows are imported as Wirefly
+subflows — see [Coming from Node-RED](/wirefly/guides/from-node-red/).

@@ -5,8 +5,8 @@ import os
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from bluenode.importers.nodered import HANDLERS, convert
-from bluenode.server import ApiFlows
+from wirefly.importers.nodered import HANDLERS, convert
+from wirefly.server import ApiFlows
 
 EXAMPLES = int(os.environ.get("FUZZ_EXAMPLES", "20")) * 5
 

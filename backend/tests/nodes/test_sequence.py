@@ -2,9 +2,9 @@
 
 import pytest
 
-from bluenode.nodes._seq import new_parts
-from bluenode.nodes.sequence import MAX_WAITING, Join, Split
-from bluenode.testing import NodeHarness
+from wirefly.nodes._seq import new_parts
+from wirefly.nodes.sequence import MAX_WAITING, Join, Split
+from wirefly.testing import NodeHarness
 
 
 async def collect(cls, config: dict, msgs: list[dict]) -> list[dict]:

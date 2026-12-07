@@ -6,16 +6,16 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from bluenode.registry import default_registry
-from bluenode.server import create_app
-from bluenode.studio.templates import WIDGET_TEMPLATES, render_widget
+from wirefly.registry import default_registry
+from wirefly.server import create_app
+from wirefly.studio.templates import WIDGET_TEMPLATES, render_widget
 
 
 def test_widget_templates_listed_and_rendered() -> None:
     assert [t["id"] for t in WIDGET_TEMPLATES] == ["clickable-plan", "blank"]
     html = render_widget("clickable-plan")
-    assert "bluenode.onValue" in html and "bluenode.send" in html and "<svg" in html
-    assert "bluenode.onValue" in render_widget("blank")
+    assert "wirefly.onValue" in html and "wirefly.send" in html and "<svg" in html
+    assert "wirefly.onValue" in render_widget("blank")
 
 
 def test_create_widget_from_template(tmp_path: Path) -> None:

@@ -1,4 +1,4 @@
-/** A node's size on the canvas before it is measured (BlueNode.svelte: min-width 170px, 48px tall). */
+/** A node's size on the canvas before it is measured (Wirefly.svelte: min-width 170px, 48px tall). */
 export const NODE_SIZE = { width: 170, height: 48 };
 
 /**

@@ -8,9 +8,9 @@ from pathlib import Path
 
 import yaml
 
-from bluenode.project import Project
-from bluenode.registry import default_registry
-from bluenode.runtime import FlowDef, NodeDef
+from wirefly.project import Project
+from wirefly.registry import default_registry
+from wirefly.runtime import FlowDef, NodeDef
 
 REG = default_registry()
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from bluenode.charts.shapes import CategoryShape
+from wirefly.charts.shapes import CategoryShape
 
 
 def test_one_series(opts) -> None:  # noqa: ANN001

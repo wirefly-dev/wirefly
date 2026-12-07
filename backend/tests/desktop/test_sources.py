@@ -15,8 +15,8 @@ from typing import Any
 
 import pytest
 
-from bluenode.desktop import dialogs, sources, system, wayland
-from bluenode.desktop.sources import (
+from wirefly.desktop import dialogs, sources, system, wayland
+from wirefly.desktop.sources import (
     Feed,
     IdleMonitor,
     Inhibitor,
@@ -28,7 +28,7 @@ from bluenode.desktop.sources import (
     player_label,
     power_state,
 )
-from bluenode.desktop.system import DesktopError, DesktopSystem
+from wirefly.desktop.system import DesktopError, DesktopSystem
 
 
 async def until(cond: Any, timeout: float = 3) -> None:
@@ -731,7 +731,7 @@ async def test_inhibitor_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(DesktopError, match="not allowed"):
         await inh.start("sleep")
     assert not inh.active
-    monkeypatch.setattr(Inhibitor, "command", staticmethod(lambda what, reason: ["bluenode-no-such-tool"]))
+    monkeypatch.setattr(Inhibitor, "command", staticmethod(lambda what, reason: ["wirefly-no-such-tool"]))
     with pytest.raises(DesktopError, match="not installed"):
         await inh.start("sleep")
 
@@ -750,7 +750,7 @@ async def test_open_target(monkeypatch: pytest.MonkeyPatch) -> None:
         await sources.open_target("x")
     monkeypatch.setattr(sources, "open_command", lambda t: ["sleep", "5"])
     await sources.open_target("x", wait=0.1)  # still launching: fine
-    monkeypatch.setattr(sources, "open_command", lambda t: ["bluenode-no-such-tool"])
+    monkeypatch.setattr(sources, "open_command", lambda t: ["wirefly-no-such-tool"])
     with pytest.raises(DesktopError, match="not installed"):
         await sources.open_target("x")
 
@@ -881,7 +881,7 @@ async def test_session_asks_hyprland_when_it_runs(monkeypatch: pytest.MonkeyPatc
 
 async def test_question_windows_get_a_profile_of_their_own(monkeypatch: pytest.MonkeyPatch) -> None:
     """On Qt, a window with the persistent profile shares it with the main window; closing it broke the
-    main window and kept BlueNode from quitting. Question windows are created in private mode."""
+    main window and kept Wirefly from quitting. Question windows are created in private mode."""
     seen: dict[str, Any] = {}
 
     class Events:

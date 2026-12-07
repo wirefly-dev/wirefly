@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from bluenode.charts import shapes
-from bluenode.charts.shapes import CalendarShape
+from wirefly.charts import shapes
+from wirefly.charts.shapes import CalendarShape
 
 
 def test_days_merge_and_one_day_by_topic(opts) -> None:  # noqa: ANN001

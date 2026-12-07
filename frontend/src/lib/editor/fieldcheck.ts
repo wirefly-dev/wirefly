@@ -1,7 +1,7 @@
 /**
  * The field rules of a node config, checked in the browser from the JSON schema alone.
  *
- * The schema is what the backend emits for `Field(check=, regex=, hint=)` (bluenode/fields.py).
+ * The schema is what the backend emits for `Field(check=, regex=, hint=)` (wirefly/fields.py).
  * The rules and their order mirror the backend's: a string's length first, then its patterns in
  * schema order (the shortcuts, then the regex); a number's bounds as le, lt, ge, gt. The shared
  * vectors (backend/tests/fixtures/field_checks.json) and the parity cases in fieldcheck.test.ts

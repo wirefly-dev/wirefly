@@ -1,4 +1,4 @@
-"""Tests for the dot-path helpers in bluenode.nodes._props: get_prop, set_prop, del_prop.
+"""Tests for the dot-path helpers in wirefly.nodes._props: get_prop, set_prop, del_prop.
 
 This is a helper module, not a node, so the node-only checklist items (metadata, status,
 timing, runtime integration) do not apply; each skipped item is noted in a comment.
@@ -6,7 +6,7 @@ timing, runtime integration) do not apply; each skipped item is noted in a comme
 
 import pytest
 
-from bluenode.nodes._props import del_prop, get_prop, set_prop
+from wirefly.nodes._props import del_prop, get_prop, set_prop
 
 # ---------------------------------------------------------- path syntax
 

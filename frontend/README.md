@@ -1,4 +1,4 @@
-# BlueNode — frontend
+# Wirefly — frontend
 
 Editor + dashboard (Svelte 5 + Svelte Flow), talking to the Python runtime.
 

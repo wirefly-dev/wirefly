@@ -9,17 +9,17 @@ from typing import Any, Literal
 import pytest
 from pydantic import ValidationError, create_model, field_validator
 
-from bluenode import fields
-from bluenode.events import EventBus
-from bluenode.fields import Field, FieldError, FieldRuleError, portability_problem, validate_config
-from bluenode.node import Field as NodeField
-from bluenode.node import Node
-from bluenode.project import Project
-from bluenode.registry import default_registry
-from bluenode.runtime import expand_env
-from bluenode.servers import migrate_defs
-from bluenode.studio.service import Studio
-from bluenode.subflows import expand, sync_types
+from wirefly import fields
+from wirefly.events import EventBus
+from wirefly.fields import Field, FieldError, FieldRuleError, portability_problem, validate_config
+from wirefly.node import Field as NodeField
+from wirefly.node import Node
+from wirefly.project import Project
+from wirefly.registry import default_registry
+from wirefly.runtime import expand_env
+from wirefly.servers import migrate_defs
+from wirefly.studio.service import Studio
+from wirefly.subflows import expand, sync_types
 
 VECTORS: list[dict[str, Any]] = json.loads(
     (Path(__file__).parent / "fixtures" / "field_checks.json").read_text(encoding="utf-8")
@@ -258,7 +258,7 @@ def test_placeholders_skipped_only_when_asked() -> None:
 
 def test_model_level_error_waits_for_the_placeholder() -> None:
     # the websocket client URL is only known once ${WS_URL} is expanded: no error while editing
-    from bluenode.nodes.websocket import WebSocketNode
+    from wirefly.nodes.websocket import WebSocketNode
 
     config = {"mode": "client", "url": "${WS_URL}"}
     assert validate_config(WebSocketNode, config, skip_placeholders=True) == []
@@ -268,7 +268,7 @@ def test_model_level_error_waits_for_the_placeholder() -> None:
 
 
 def test_model_level_error_kept_without_a_placeholder() -> None:
-    from bluenode.nodes.websocket import WebSocketNode
+    from wirefly.nodes.websocket import WebSocketNode
 
     config = {"mode": "client", "url": "http://plain"}
     assert validate_config(WebSocketNode, config, skip_placeholders=True) == [
@@ -298,7 +298,7 @@ def _config_errors(root: Path) -> dict[str, list[FieldError]]:
 
     The desktop nodes are registered as the desktop app does: the example has a Desktop tab.
     """
-    from bluenode.desktop.nodes import NODES as DESKTOP_NODES
+    from wirefly.desktop.nodes import NODES as DESKTOP_NODES
 
     registry = default_registry()
     for cls in DESKTOP_NODES:
@@ -344,6 +344,6 @@ def test_a_broken_example_config_is_reported(tmp_path: Path, monkeypatch: pytest
 
 
 def test_show_if_any_is_a_list_of_conditions() -> None:
-    from bluenode.node import show_if_any
+    from wirefly.node import show_if_any
 
     assert show_if_any({"kind": ["a"], "mode": "x"}, {"kind": "b"}) == {"x-show-if": [{"kind": ["a"], "mode": "x"}, {"kind": "b"}]}

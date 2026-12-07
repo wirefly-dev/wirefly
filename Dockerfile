@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# BlueNode — one image: Python runtime + built UI. Multi-arch (amd64, arm64 / Raspberry Pi).
+# Wirefly — one image: Python runtime + built UI. Multi-arch (amd64, arm64 / Raspberry Pi).
 
 # ---- 1. build the UI -------------------------------------------------------
 # Built once, on the build machine's own platform: the UI is the same for every image, and npm under
@@ -21,8 +21,8 @@ ENV UV_COMPILE_BYTECODE=1 \
     UV_PROJECT_ENVIRONMENT=/app/venv \
     PATH="/app/venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
-    BLUENODE_UI_DIR=/app/ui \
-    BLUENODE_PORT=1890
+    WIREFLY_UI_DIR=/app/ui
+# WIREFLY_PORT (default 1890) is left unset here, so that a BLUENODE_PORT of a BlueNode setup still counts
 
 WORKDIR /app/backend
 # dependencies first (cached layer), then the project itself
@@ -33,21 +33,21 @@ RUN uv sync --frozen --no-dev
 
 COPY --from=ui /src/dist /app/ui
 COPY examples /app/examples
-COPY docker/entrypoint.sh /usr/local/bin/bluenode-entrypoint
+COPY docker/entrypoint.sh /usr/local/bin/wirefly-entrypoint
 
 # git: the Manage palette installs and updates packs from git repositories
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git \
     && rm -rf /var/lib/apt/lists/*
 
-RUN useradd --create-home --uid 1000 bluenode \
-    && mkdir -p /data && chown bluenode:bluenode /data \
-    && chmod +x /usr/local/bin/bluenode-entrypoint
-USER bluenode
+RUN useradd --create-home --uid 1000 wirefly \
+    && mkdir -p /data && chown wirefly:wirefly /data \
+    && chmod +x /usr/local/bin/wirefly-entrypoint
+USER wirefly
 VOLUME /data
 EXPOSE 1890
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
-    CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ[\"BLUENODE_PORT\"]}/api/info', timeout=4)"
+    CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"WIREFLY_PORT\") or os.environ.get(\"BLUENODE_PORT\") or 1890}/api/info', timeout=4)"
 
-ENTRYPOINT ["bluenode-entrypoint"]
+ENTRYPOINT ["wirefly-entrypoint"]

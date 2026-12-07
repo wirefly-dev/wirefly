@@ -1,19 +1,19 @@
 ---
 title: Node Studio
-description: Write, preview and test a node inside BlueNode, then share it.
+description: Write, preview and test a node inside Wirefly, then share it.
 ---
 
 import Shot from '../../../components/Shot.astro';
 
 When a Function node grows, or you want a node you can reuse and share, write your own. The **Node
-Studio** — **Studio** in the top bar — is where you do it, without leaving BlueNode.
+Studio** — **Studio** in the top bar — is where you do it, without leaving Wirefly.
 
 <Shot name="studio" alt="Node Studio: the code of a Thermostat node, its preview and a test bench run" />
 
 ## Create a node
 
 Click **+** next to *Project nodes* and pick a template. The Studio opens the new file in a code editor
-(Monaco, the editor of VS Code) that knows BlueNode: it completes the `Node` API as you type.
+(Monaco, the editor of VS Code) that knows Wirefly: it completes the `Node` API as you type.
 
 A node is one Python file, saved in the project's `nodes/` folder. As soon as it is valid, it appears in
 the palette — no restart.
@@ -38,13 +38,13 @@ and errors with their line number.
 The node runs in a **separate process**, with a time limit: an infinite loop or a crash cannot touch your
 running flows.
 
-A good run can be kept: **Save as test case** writes `nodes/<name>.tests.yaml`, and BlueNode generates
+A good run can be kept: **Save as test case** writes `nodes/<name>.tests.yaml`, and Wirefly generates
 `nodes/tests/test_<name>.py`, which you can run with `pytest nodes/tests`. See
-[Testing nodes](/BlueNode/nodes/testing/).
+[Testing nodes](/wirefly/nodes/testing/).
 
 ## Widgets
 
-The **Widgets** panel, under the node files, makes [custom dashboard widgets](/BlueNode/nodes/widgets/):
+The **Widgets** panel, under the node files, makes [custom dashboard widgets](/wirefly/nodes/widgets/):
 start from a template (*Clickable plan*, *Blank*), edit the HTML with a live preview in the current theme,
 drive it with a sample value and see what it sends. Drop an image on the editor to put it in the file.
 
@@ -52,7 +52,7 @@ drive it with a sample value and see what it sends. Drop an image on the editor 
 
 - **Export as plugin** downloads a package you can `pip install`, or publish.
 - Or put your node files in a git repository: anyone can install them as a **pack** from
-  **Manage palette**. See [Packs and Manage palette](/BlueNode/nodes/packs/).
+  **Manage palette**. See [Packs and Manage palette](/wirefly/nodes/packs/).
 
 **Start from a built-in node**: right-click any node of the palette › **Duplicate**: it becomes a project
 node with a new name, opened in the Studio, and the original stays as it is.

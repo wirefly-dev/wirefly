@@ -1,6 +1,6 @@
 # The AppImage project's excludelist: libraries every Linux desktop provides, left out of the bundle.
 # Source: https://github.com/AppImageCommunity/pkg2appimage/blob/master/excludelist (copied 2026-12-01).
-# One soname per line; '#' starts a comment. Used by desktop/bluenode.spec on Linux.
+# One soname per line; '#' starts a comment. Used by desktop/wirefly.spec on Linux.
 # This file lists libraries that we will assume to be present on the host system and hence
 # should NOT be bundled inside AppImages. This is a working document; expect it to change
 # over time. File format: one filename per line. Each entry should have a justification comment.

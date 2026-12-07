@@ -3,11 +3,11 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from bluenode.project import Project
-from bluenode.registry import default_registry
-from bluenode.runtime import FlowDef, NodeDef, Runtime, expand_env
-from bluenode.server import create_app
-from bluenode.subflows import SubflowDef, sync_types
+from wirefly.project import Project
+from wirefly.registry import default_registry
+from wirefly.runtime import FlowDef, NodeDef, Runtime, expand_env
+from wirefly.server import create_app
+from wirefly.subflows import SubflowDef, sync_types
 
 REG = default_registry()
 
@@ -254,8 +254,8 @@ async def test_env_is_expanded_at_start_but_not_in_saved_config(monkeypatch) -> 
 
 async def test_env_placeholders_do_not_restart_unchanged_nodes() -> None:
     """Regression: a field only valid once ${VAR} is resolved made every deploy restart the node."""
-    from bluenode.registry import default_registry
-    from bluenode.runtime import FlowDef, NodeDef, Runtime
+    from wirefly.registry import default_registry
+    from wirefly.runtime import FlowDef, NodeDef, Runtime
 
     reg = default_registry()
     rt = Runtime(reg)

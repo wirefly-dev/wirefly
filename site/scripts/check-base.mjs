@@ -1,9 +1,9 @@
 // After `astro build`: every root-relative href/src in dist/ must start with the site's base,
-// or the link 404s on GitHub Pages (served under /BlueNode/).
+// or the link 404s on GitHub Pages (served under /wirefly/).
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-const BASE = '/BlueNode/';
+const BASE = '/wirefly/';
 const DIST = new URL('../dist/', import.meta.url).pathname;
 const ATTR = /\s(?:href|src|srcset|poster|action)=["']([^"']+)["']/g;
 

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from bluenode.widgets import MAX_BYTES
+from wirefly.widgets import MAX_BYTES
 
 from .test_git import PREVIEW, author, client, git, node, publish, upstream  # noqa: F401 (fixtures)
 
@@ -52,8 +52,8 @@ def test_symlinked_widget_is_a_problem(client: TestClient, tmp_path: Path, upstr
 
 
 def test_duplicate_copies_widget_when_free(tmp_path: Path) -> None:
-    from bluenode.registry import default_registry
-    from bluenode.server import create_app
+    from wirefly.registry import default_registry
+    from wirefly.server import create_app
 
     pack = tmp_path / "nodes" / "packs" / "meters"
     (pack / "widgets").mkdir(parents=True)
@@ -67,8 +67,8 @@ def test_duplicate_copies_widget_when_free(tmp_path: Path) -> None:
 
 
 def test_duplicate_keeps_project_widget_when_taken(tmp_path: Path) -> None:
-    from bluenode.registry import default_registry
-    from bluenode.server import create_app
+    from wirefly.registry import default_registry
+    from wirefly.server import create_app
 
     pack = tmp_path / "nodes" / "packs" / "meters"
     (pack / "widgets").mkdir(parents=True)
@@ -84,8 +84,8 @@ def test_duplicate_keeps_project_widget_when_taken(tmp_path: Path) -> None:
 
 
 def test_export_includes_widget(tmp_path: Path) -> None:
-    from bluenode.registry import default_registry
-    from bluenode.server import create_app
+    from wirefly.registry import default_registry
+    from wirefly.server import create_app
 
     (tmp_path / "nodes").mkdir()
     (tmp_path / "nodes" / "meter.py").write_text(METER)
@@ -95,5 +95,5 @@ def test_export_includes_widget(tmp_path: Path) -> None:
         blob = c.get("/api/studio/nodes/meter/export").content
     z = zipfile.ZipFile(io.BytesIO(blob))
     names = z.namelist()
-    assert "bluenode-meter/widgets/meter.html" in names
-    assert "widgets/meter.html" in z.read("bluenode-meter/README.md").decode()
+    assert "wirefly-meter/widgets/meter.html" in names
+    assert "widgets/meter.html" in z.read("wirefly-meter/README.md").decode()

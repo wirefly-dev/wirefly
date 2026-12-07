@@ -1,4 +1,4 @@
-"""Regressions from the code review: one broken node, value or request must not take BlueNode down."""
+"""Regressions from the code review: one broken node, value or request must not take Wirefly down."""
 
 from __future__ import annotations
 
@@ -13,16 +13,16 @@ from fastapi.testclient import TestClient
 from pydantic import field_validator
 from starlette.websockets import WebSocketDisconnect
 
-from bluenode import project as project_module
-from bluenode import runtime as runtime_module
-from bluenode.events import MAX_INT, sanitize
-from bluenode.node import Node, Server
-from bluenode.project import Project, write_file
-from bluenode.registry import default_registry
-from bluenode.runtime import FlowDef, NodeDef, Runtime
-from bluenode.server import create_app, event_json, same_origin
-from bluenode.studio import service as studio_service
-from bluenode.studio.service import Studio, call_worker
+from wirefly import project as project_module
+from wirefly import runtime as runtime_module
+from wirefly.events import MAX_INT, sanitize
+from wirefly.node import Node, Server
+from wirefly.project import Project, write_file
+from wirefly.registry import default_registry
+from wirefly.runtime import FlowDef, NodeDef, Runtime
+from wirefly.server import create_app, event_json, same_origin
+from wirefly.studio import service as studio_service
+from wirefly.studio.service import Studio, call_worker
 
 # ------------------------------------------------------------------ helper nodes
 
@@ -242,19 +242,19 @@ def test_event_json_never_fails() -> None:
         ({"origin": "http://localhost.evil.example", "host": "localhost:1890"}, False),
         ({"origin": "http://evil.example:1890", "host": "pi.local:1890"}, False),
         ({"origin": "null", "host": "localhost:1890"}, False),  # sandboxed page, file://
-        ({"origin": "http://localhost:1890", "host": "pi.local:1890"}, False),  # a local page → a remote BlueNode
+        ({"origin": "http://localhost:1890", "host": "pi.local:1890"}, False),  # a local page → a remote Wirefly
     ],
 )
 def test_same_origin(headers: dict[str, str], allowed: bool, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("BLUENODE_ALLOWED_ORIGINS", raising=False)
+    monkeypatch.delenv("WIREFLY_ALLOWED_ORIGINS", raising=False)
     assert same_origin(headers) is allowed
 
 
 def test_allowed_origins_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("BLUENODE_ALLOWED_ORIGINS", "https://home.example.org, https://other.example/")
-    assert same_origin({"origin": "https://home.example.org", "host": "bluenode:1890"})
-    assert same_origin({"origin": "https://other.example", "host": "bluenode:1890"})
-    assert not same_origin({"origin": "https://evil.example", "host": "bluenode:1890"})
+    monkeypatch.setenv("WIREFLY_ALLOWED_ORIGINS", "https://home.example.org, https://other.example/")
+    assert same_origin({"origin": "https://home.example.org", "host": "wirefly:1890"})
+    assert same_origin({"origin": "https://other.example", "host": "wirefly:1890"})
+    assert not same_origin({"origin": "https://evil.example", "host": "wirefly:1890"})
 
 
 def test_cross_site_requests_to_the_api_are_refused(tmp_path: Path) -> None:
@@ -358,7 +358,7 @@ def test_a_code_reference_cannot_read_outside_the_project(tmp_path: Path) -> Non
 
 # ------------------------------------------------------------------ Node Studio worker
 
-LOOP = "from bluenode.node import Node\n\n\nclass Loop(Node):\n    \"\"\"Loops.\"\"\"\n\n    type = 'loop'\n\n    async def on_start(self):\n        while True:\n            pass\n"
+LOOP = "from wirefly.node import Node\n\n\nclass Loop(Node):\n    \"\"\"Loops.\"\"\"\n\n    type = 'loop'\n\n    async def on_start(self):\n        while True:\n            pass\n"
 
 
 async def test_a_cancelled_studio_run_does_not_leave_a_worker_behind(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -390,7 +390,7 @@ async def test_studio_run_times_out_cleanly(tmp_path: Path) -> None:
 
 async def test_studio_report_is_strict_json_even_with_nan_points(tmp_path: Path) -> None:
     code = (
-        "from bluenode.node import Node\n\n\nclass Odd(Node):\n    \"\"\"Odd values.\"\"\"\n\n    type = 'odd'\n\n"
+        "from wirefly.node import Node\n\n\nclass Odd(Node):\n    \"\"\"Odd values.\"\"\"\n\n    type = 'odd'\n\n"
         "    async def on_message(self, msg, send):\n"
         "        self.ui.append(float('nan'))\n"
         "        self.status('green', b'bytes')\n"
@@ -406,7 +406,7 @@ async def test_studio_report_is_strict_json_even_with_nan_points(tmp_path: Path)
 
 
 def test_environment_is_clean() -> None:
-    assert "BLUENODE_ALLOWED_ORIGINS" not in os.environ
+    assert "WIREFLY_ALLOWED_ORIGINS" not in os.environ
 
 
 # ------------------------------------------------------------------ two editors
@@ -433,7 +433,7 @@ def test_a_deploy_based_on_old_flows_is_refused(tmp_path: Path) -> None:
 def test_the_import_runs_off_the_event_loop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     import threading
 
-    from bluenode import server
+    from wirefly import server
 
     seen: list[str] = []
     real = server.convert_node_red

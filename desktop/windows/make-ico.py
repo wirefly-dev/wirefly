@@ -1,6 +1,6 @@
 """Windows icon for the installer and the exe, from the app's PNG.
 
-    python desktop/windows/make-ico.py backend/src/bluenode/assets/icon.png desktop/windows/bluenode.ico
+    python desktop/windows/make-ico.py backend/src/wirefly/assets/icon.png desktop/windows/wirefly.ico
 """
 
 import sys

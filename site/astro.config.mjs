@@ -11,16 +11,16 @@ const section = (label, prefix, slugs) => ({
 
 // https://astro.build/config
 export default defineConfig({
-	site: 'https://xninety9.github.io',
-	base: '/BlueNode',
+	site: 'https://wirefly-dev.github.io',
+	base: '/wirefly',
 	integrations: [
 		starlight({
-			title: 'BlueNode',
+			title: 'Wirefly',
 			description: 'Flow-based programming in Python, with a modern editor, a built-in dashboard and an MCP server.',
 			logo: { src: './src/assets/logo.svg' },
 			favicon: '/favicon.svg',
-			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/XNinety9/BlueNode' }],
-			editLink: { baseUrl: 'https://github.com/XNinety9/BlueNode/edit/develop/site/' },
+			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/wirefly-dev/wirefly' }],
+			editLink: { baseUrl: 'https://github.com/wirefly-dev/wirefly/edit/develop/site/' },
 			customCss: [
 				'@fontsource-variable/inter',
 				'@fontsource-variable/jetbrains-mono',

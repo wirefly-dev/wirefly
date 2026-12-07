@@ -2,10 +2,10 @@
 
 import pytest
 
-from bluenode.nodes._seq import new_parts
-from bluenode.nodes.sequence import MAX_WAITING, Join, Split
-from bluenode.nodes.sort import Sort
-from bluenode.testing import NodeHarness
+from wirefly.nodes._seq import new_parts
+from wirefly.nodes.sequence import MAX_WAITING, Join, Split
+from wirefly.nodes.sort import Sort
+from wirefly.testing import NodeHarness
 
 SEQUENCE = {"target": "a sequence of messages"}
 

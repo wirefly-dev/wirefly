@@ -10,9 +10,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from bluenode.palette import deps
-from bluenode.registry import default_registry
-from bluenode.server import create_app
+from wirefly.palette import deps
+from wirefly.registry import default_registry
+from wirefly.server import create_app
 
 from .test_git_deps import node_using
 
@@ -25,7 +25,7 @@ def _clean_imports():
     yield
     sys.path[:] = before_path
     for name in set(sys.modules) - before_modules:
-        if name.startswith(("demo_", "bluenode_project")):
+        if name.startswith(("demo_", "wirefly_project")):
             sys.modules.pop(name, None)
 
 

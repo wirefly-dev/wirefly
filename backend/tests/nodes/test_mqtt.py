@@ -1,4 +1,4 @@
-"""Tests for the MQTT nodes (bluenode.nodes.mqtt): the MqttBroker server node, MqttIn and MqttOut.
+"""Tests for the MQTT nodes (wirefly.nodes.mqtt): the MqttBroker server node, MqttIn and MqttOut.
 
 No broker is ever contacted: `aiomqtt.Client` is replaced by `FakeBroker`, an in-memory stand-in that
 records subscribe/unsubscribe/publish calls and feeds incoming messages from an asyncio queue.
@@ -25,9 +25,9 @@ import aiomqtt
 import pytest
 from pydantic import ValidationError
 
-from bluenode.fields import validate_config
-from bluenode.nodes import mqtt as mqtt_mod
-from bluenode.nodes.mqtt import (
+from wirefly.fields import validate_config
+from wirefly.nodes import mqtt as mqtt_mod
+from wirefly.nodes.mqtt import (
     BACKLOG,
     BROKERS,
     MqttBroker,
@@ -35,9 +35,9 @@ from bluenode.nodes.mqtt import (
     MqttOut,
     check_broker,
 )
-from bluenode.registry import default_registry
-from bluenode.runtime import FlowDef, NodeDef, Runtime
-from bluenode.testing import NodeHarness
+from wirefly.registry import default_registry
+from wirefly.runtime import FlowDef, NodeDef, Runtime
+from wirefly.testing import NodeHarness
 
 REG = default_registry()
 NO_BROKER_TEXT = "connect an MQTT broker"
@@ -1259,7 +1259,7 @@ async def test_broker_address_placeholder_is_expanded_before_the_node_starts(
     ],
 )
 def test_broker_addresses_including_ipv6(address, host, port):
-    from bluenode.nodes.mqtt import BrokerConnection, check_broker
+    from wirefly.nodes.mqtt import BrokerConnection, check_broker
 
     check_broker(address)
     conn = BrokerConnection(address)
@@ -1268,7 +1268,7 @@ def test_broker_addresses_including_ipv6(address, host, port):
 
 @pytest.mark.parametrize("address", ["::1", "fe80::1", "[::1", "[]:1883", "[::1]1883", "[::1]:0", "[::1]:x"])
 def test_bare_or_malformed_ipv6_is_rejected_with_a_hint(address):
-    from bluenode.nodes.mqtt import check_broker
+    from wirefly.nodes.mqtt import check_broker
 
     with pytest.raises(ValueError):
         check_broker(address)

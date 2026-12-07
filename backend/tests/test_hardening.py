@@ -1,13 +1,13 @@
-"""A broken node must never take BlueNode down: each scenario here is a real failure mode."""
+"""A broken node must never take Wirefly down: each scenario here is a real failure mode."""
 
 import asyncio
 
 import aiomqtt
 import pytest
 
-from bluenode.registry import default_registry
-from bluenode.runtime import FlowDef, NodeDef, Runtime
-from bluenode.watchdog import LoopWatchdog
+from wirefly.registry import default_registry
+from wirefly.runtime import FlowDef, NodeDef, Runtime
+from wirefly.watchdog import LoopWatchdog
 
 REG = default_registry()
 
@@ -143,7 +143,7 @@ def iter_events(q):
 
 
 async def test_a_failing_mqtt_listener_does_not_drop_the_connection(monkeypatch) -> None:
-    from bluenode.nodes import mqtt as mqtt_mod
+    from wirefly.nodes import mqtt as mqtt_mod
 
     class FakeClient:
         def __init__(self, *a, **k) -> None:

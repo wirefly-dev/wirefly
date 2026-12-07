@@ -1,4 +1,4 @@
-"""Tests for the HTTP nodes (bluenode.nodes.http): HttpIn, HttpResponse, HttpRequest.
+"""Tests for the HTTP nodes (wirefly.nodes.http): HttpIn, HttpResponse, HttpRequest.
 
 HttpRequest is unit-tested with `httpx.MockTransport`. HttpIn and HttpResponse are tested
 through `create_app` + FastAPI `TestClient` (ASGI in-process, no socket) and through
@@ -23,12 +23,12 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from bluenode.nodes import http as http_mod
-from bluenode.nodes.http import HttpIn, HttpReply, HttpRequest, HttpResponse
-from bluenode.registry import default_registry
-from bluenode.runtime import FlowDef, NodeDef, Runtime
-from bluenode.server import create_app
-from bluenode.testing import NodeHarness
+from wirefly.nodes import http as http_mod
+from wirefly.nodes.http import HttpIn, HttpReply, HttpRequest, HttpResponse
+from wirefly.registry import default_registry
+from wirefly.runtime import FlowDef, NodeDef, Runtime
+from wirefly.server import create_app
+from wirefly.testing import NodeHarness
 
 REG = default_registry()
 

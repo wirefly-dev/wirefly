@@ -4,7 +4,7 @@
 # All run privileged: they run Docker inside (swarm), each with its own /var/lib/docker volume.
 x-rpi: &rpi
   build: .
-  image: bluenode-sim-rpi:latest
+  image: wirefly-sim-rpi:latest
   platform: ${SIM_PLATFORM:-linux/arm64}
   privileged: true
   restart: unless-stopped
@@ -51,7 +51,7 @@ services:
   # The x86 server (simulates mainserv), swarm manager.
   nuc:
     build: { context: ., dockerfile: Dockerfile.nuc }
-    image: bluenode-sim-nuc:latest
+    image: wirefly-sim-nuc:latest
     platform: linux/amd64
     container_name: nuc
     hostname: nuc
@@ -67,15 +67,15 @@ services:
 
 networks:
   sim:
-    name: bluenode-sim
+    name: wirefly-sim
     ipam:
       config:
         - subnet: 172.24.0.0/24
 
 volumes:
-  nuc-docker: { name: bluenode-sim-nuc-docker }
-  rpi1-docker: { name: bluenode-sim-rpi1-docker }
-  rpi2-docker: { name: bluenode-sim-rpi2-docker }
-  rpi3-docker: { name: bluenode-sim-rpi3-docker }
-  rpi4-docker: { name: bluenode-sim-rpi4-docker }
-  rpi5-docker: { name: bluenode-sim-rpi5-docker }
+  nuc-docker: { name: wirefly-sim-nuc-docker }
+  rpi1-docker: { name: wirefly-sim-rpi1-docker }
+  rpi2-docker: { name: wirefly-sim-rpi2-docker }
+  rpi3-docker: { name: wirefly-sim-rpi3-docker }
+  rpi4-docker: { name: wirefly-sim-rpi4-docker }
+  rpi5-docker: { name: wirefly-sim-rpi5-docker }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Pack the PyInstaller folder into one AppImage.
-#   bash desktop/linux/make-appimage.sh dist/BlueNode BlueNode-x86_64.AppImage
-# Downloads pinned appimagetool and runtime releases (checksums below) into ~/.cache/bluenode-appimage.
+#   bash desktop/linux/make-appimage.sh dist/Wirefly Wirefly-x86_64.AppImage
+# Downloads pinned appimagetool and runtime releases (checksums below) into ~/.cache/wirefly-appimage.
 set -euo pipefail
 
 APPIMAGETOOL_URL=https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
@@ -13,7 +13,7 @@ src=$(readlink -f "$1")
 out=$2
 here=$(dirname "$(readlink -f "$0")")
 root=$(dirname "$(dirname "$here")")
-cache=${XDG_CACHE_HOME:-$HOME/.cache}/bluenode-appimage
+cache=${XDG_CACHE_HOME:-$HOME/.cache}/wirefly-appimage
 mkdir -p "$cache"
 
 fetch() { # url sha256 file
@@ -27,13 +27,13 @@ fetch "$APPIMAGETOOL_URL" "$APPIMAGETOOL_SHA256" "$cache/appimagetool"
 fetch "$RUNTIME_URL" "$RUNTIME_SHA256" "$cache/runtime"
 chmod +x "$cache/appimagetool"
 
-appdir=$(mktemp -d)/BlueNode.AppDir
+appdir=$(mktemp -d)/Wirefly.AppDir
 mkdir -p "$appdir/usr/lib"
-cp -a "$src" "$appdir/usr/lib/bluenode"
+cp -a "$src" "$appdir/usr/lib/wirefly"
 install -m 755 "$here/AppRun" "$appdir/AppRun"
-cp "$here/dev.bluenode.BlueNode.desktop" "$appdir/"
-cp "$root/backend/src/bluenode/assets/icon.png" "$appdir/dev.bluenode.BlueNode.png"
-ln -s dev.bluenode.BlueNode.png "$appdir/.DirIcon"
+cp "$here/dev.wirefly.Wirefly.desktop" "$appdir/"
+cp "$root/backend/src/wirefly/assets/icon.png" "$appdir/dev.wirefly.Wirefly.png"
+ln -s dev.wirefly.Wirefly.png "$appdir/.DirIcon"
 
 # no FUSE in containers and on some CI runners: run appimagetool extracted
 ARCH=x86_64 "$cache/appimagetool" --appimage-extract-and-run --no-appstream \
