@@ -1,5 +1,5 @@
 // Plays the "Your first flow" tutorial in a real Wirefly and captures each step, dark and light.
-// Start Wirefly on an EMPTY folder:  cd backend && uv run wirefly run --port 1893 /tmp/bn-tuto
+// Start Wirefly on an EMPTY folder:  cd backend && uv run wirefly run --port 1893 /tmp/my-first-flow (its name shows in the captures)
 // then, from site/:  node scripts/tutorial.mjs
 // Writes src/assets/captures/first-flow-<n>-{dark,light}.webp. Fails loudly if a step does not do what the
 // tutorial says, so a UI change that breaks the tutorial shows up here.
