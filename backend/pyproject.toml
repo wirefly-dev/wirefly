@@ -1,6 +1,6 @@
 [project]
 name = "wirefly"
-version = "0.6.2"
+version = "0.7.0"
 description = "Modern flow-based programming for IoT, in Python"
 readme = "README.md"
 license = "Apache-2.0"
