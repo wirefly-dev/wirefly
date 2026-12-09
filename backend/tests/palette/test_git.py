@@ -16,10 +16,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from wirefly.palette import tokens
-from wirefly.palette.git import pack_name
 from wirefly.registry import default_registry
 from wirefly.server import create_app
-from wirefly.studio.service import PACK_NAME_RE
 
 PREVIEW = "/api/palette/install/git/preview"
 INSTALL = "/api/palette/install/git"
@@ -40,6 +38,36 @@ def node(type_: str, label: str = "Pack node") -> str:
                 await send(msg)
         '''
     ).lstrip("\n")
+
+
+def manifest(
+    name: str = "demo-pack",
+    files: list[str] | None = None,
+    requires: list[str] | None = None,
+    package: str | None = None,
+    extra: str = "",
+    **pack: object,
+) -> str:
+    """A wirefly-pack.toml: a demo pack's required keys, then `pack` keys, [python], [nodes] and `extra`."""
+    import json
+
+    keys = {"name": name, "version": "1.0.0", "description": "A test pack", "license": "MIT", "wirefly": ">=0.1", **pack}
+    lines = ["[pack]"] + [f"{k} = {json.dumps(v)}" for k, v in keys.items() if v is not None]
+    if requires is not None or package is not None:
+        lines.append("[python]")
+        if package is not None:
+            lines.append(f"package = {json.dumps(package)}")
+        if requires is not None:
+            lines.append(f"requires = {json.dumps(requires)}")
+    lines += ["[nodes]", f"files = {json.dumps(files or [])}"]
+    return "\n".join(lines) + "\n" + extra
+
+
+def with_manifest(written: dict[str, str | None], **kw: object) -> dict[str, str | None]:
+    """`written` with a manifest listing its root node files (the `*.py` written), unless `files=` says which."""
+    if "files" not in kw:
+        kw["files"] = sorted(f for f, code in written.items() if code is not None and f.endswith(".py") and "/" not in f)
+    return {**written, "wirefly-pack.toml": manifest(**kw)}  # type: ignore[arg-type]
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -96,7 +124,7 @@ def palette(client: TestClient) -> dict[str, dict]:
 def install_demo(client: TestClient, tmp_path: Path, upstream: Path, files: dict[str, str]) -> dict:
     """Preview then install the pack at `upstream` from its default branch; returns the install's answer."""
     work = author(tmp_path, upstream)
-    publish(work, files)
+    publish(work, with_manifest(files))
     p = client.post(PREVIEW, json={"url": str(upstream)}).json()
     r = client.post(INSTALL, json={"token": p["token"]})
     assert r.status_code == 200, r.text
@@ -108,7 +136,7 @@ def install_demo(client: TestClient, tmp_path: Path, upstream: Path, files: dict
 
 def test_git_preview_and_install(client: TestClient, tmp_path: Path, upstream: Path) -> None:
     work = author(tmp_path, upstream)
-    commit = publish(work, {"demo_node.py": node("demo-pack-node", "Demo pack node"), "README.md": "docs\n"})
+    commit = publish(work, with_manifest({"demo_node.py": node("demo-pack-node", "Demo pack node"), "README.md": "docs\n"}, title="Demo pack"))
 
     r = client.post(PREVIEW, json={"url": str(upstream)})
     assert r.status_code == 200, r.text
@@ -120,6 +148,15 @@ def test_git_preview_and_install(client: TestClient, tmp_path: Path, upstream: P
     assert p["ok"] is True
     assert p["token"]
     assert p["warning"]
+    assert p["manifest"]["pack"] | {} == {
+        "name": "demo-pack", "title": "Demo pack", "version": "1.0.0", "description": "A test pack", "license": "MIT",
+        "authors": [], "homepage": None, "wirefly": ">=0.1", "platforms": ["linux", "macos", "windows"],
+    }
+    assert [(c["id"], c["state"]) for c in p["checks"]] == [
+        ("manifest", "ok"), ("name", "ok"), ("wirefly", "ok"), ("platform", "ok"), ("links", "ok"), ("nodes", "ok"),
+    ]
+    assert p["checks"][5]["label"] == "Node files (1 file, 1 node)"
+    assert p["summary"] == "6 checks passed"
     assert "ref" not in p
     assert [f["file"] for f in p["files"]] == ["demo_node.py"]
     assert [n["type"] for n in p["files"][0]["nodes"]] == ["demo-pack-node"]
@@ -144,6 +181,7 @@ def test_git_preview_and_install(client: TestClient, tmp_path: Path, upstream: P
     assert pack["files"] == ["demo_node.py"]
     assert pack["types"] == ["demo-pack-node"]
     assert pack["problems"] == {}
+    assert pack["manifest"]["pack"]["version"] == "1.0.0" and pack["blocked"] is None
 
     assert client.post(INSTALL, json={"token": p["token"]}).status_code == 409  # single use
 
@@ -152,7 +190,7 @@ def test_git_preview_reports_problems_and_installs_nothing(client: TestClient, t
     work = author(tmp_path, upstream)
     publish(
         work,
-        {"good_node.py": node("good-node"), "broken.py": "def oops(:\n", "shadow.py": node("debug", "Shadow")},
+        with_manifest({"good_node.py": node("good-node"), "broken.py": "def oops(:\n", "shadow.py": node("debug", "Shadow")}),
     )
 
     p = client.post(PREVIEW, json={"url": str(upstream)}).json()
@@ -163,6 +201,9 @@ def test_git_preview_reports_problems_and_installs_nothing(client: TestClient, t
     assert by_file["broken.py"]["problems"][0]["line"] == 1
     assert by_file["shadow.py"]["ok"] is False
     assert any("already used by a builtin" in pr["message"] for pr in by_file["shadow.py"]["problems"])
+    (nodes,) = [c for c in p["checks"] if c["id"] == "nodes"]
+    assert nodes["state"] == "error" and "broken.py: line 1" in nodes["detail"] and "shadow.py" in nodes["detail"]
+    assert p["summary"] == "Not installable: 1 check failed"
 
     assert client.post(INSTALL, json={"token": p["token"]}).status_code == 422
     assert not (tmp_path / "nodes" / "packs" / "demo-pack").exists()
@@ -173,9 +214,9 @@ def test_git_preview_reports_problems_and_installs_nothing(client: TestClient, t
 
 def test_git_ref_branch(client: TestClient, tmp_path: Path, upstream: Path) -> None:
     work = author(tmp_path, upstream)
-    publish(work, {"main_node.py": node("main-node")})
+    publish(work, with_manifest({"main_node.py": node("main-node")}))
     git(work, "checkout", "-q", "-b", "beta")
-    beta = publish(work, {"beta_node.py": node("beta-node"), "main_node.py": None}, branch="beta")
+    beta = publish(work, with_manifest({"beta_node.py": node("beta-node"), "main_node.py": None}), branch="beta")
 
     p = client.post(PREVIEW, json={"url": str(upstream), "ref": "beta"}).json()
     assert p["ref"] == "beta"
@@ -194,10 +235,10 @@ def test_git_ref_branch(client: TestClient, tmp_path: Path, upstream: Path) -> N
 
 def test_update_preview_and_install(client: TestClient, tmp_path: Path, upstream: Path) -> None:
     work = author(tmp_path, upstream)
-    publish(work, {"demo_node.py": node("demo-pack-node", "Version one")})
+    publish(work, with_manifest({"demo_node.py": node("demo-pack-node", "Version one")}))
     p = client.post(PREVIEW, json={"url": str(upstream)}).json()
     assert client.post(INSTALL, json={"token": p["token"]}).status_code == 200
-    new = publish(work, {"demo_node.py": node("demo-pack-node", "Version two")})
+    new = publish(work, with_manifest({"demo_node.py": node("demo-pack-node", "Version two")}, version="1.1.0", license="Apache-2.0"))
 
     u = client.post(f"{PACKS}/demo-pack/update/preview")
     assert u.status_code == 200, u.text
@@ -208,6 +249,9 @@ def test_update_preview_and_install(client: TestClient, tmp_path: Path, upstream
     assert up["ok"] is True
     assert up["changed"] == ["demo_node.py"]
     assert up["removed_types"] == []
+    assert up["previous"] == {"version": "1.0.0", "license": "MIT"}
+    assert up["manifest"]["pack"]["version"] == "1.1.0" and up["manifest"]["pack"]["license"] == "Apache-2.0"
+    assert ("name", "ok") in [(c["id"], c["state"]) for c in up["checks"]]
     assert "Version two" in up["files"][0]["code"]
     assert palette(client)["demo-pack-node"]["label"] == "Version one"  # nothing changes before the install
 
@@ -222,10 +266,10 @@ def test_update_preview_and_install(client: TestClient, tmp_path: Path, upstream
 
 def test_update_preview_lists_removed_types(client: TestClient, tmp_path: Path, upstream: Path) -> None:
     work = author(tmp_path, upstream)
-    publish(work, {"keep_node.py": node("keep-node"), "gone_node.py": node("gone-node")})
+    publish(work, with_manifest({"keep_node.py": node("keep-node"), "gone_node.py": node("gone-node")}))
     p = client.post(PREVIEW, json={"url": str(upstream)}).json()
     assert client.post(INSTALL, json={"token": p["token"]}).status_code == 200
-    publish(work, {"gone_node.py": None})
+    publish(work, with_manifest({"gone_node.py": None}, files=["keep_node.py"]))
 
     up = client.post(f"{PACKS}/demo-pack/update/preview").json()
     assert up["removed_types"] == ["gone-node"]
@@ -279,25 +323,6 @@ def test_git_missing(client: TestClient, upstream: Path, tmp_path: Path, monkeyp
     assert "git" in r.json()["detail"]
 
 
-@pytest.mark.parametrize(
-    ("url", "taken", "name"),
-    [
-        ("https://example.com/team/Demo.git", set(), "demo"),
-        ("git@host:user/My_Pack.git", set(), "my_pack"),
-        ("https://example.com/a.b.c.git/", set(), "a-b-c"),
-        ("https://example.com/1-tools", set(), "tools"),
-        ("https://example.com/---", set(), "pack"),
-        ("https://example.com/" + "a" * 100 + ".git", set(), "a" * 64),
-        ("https://example.com/demo.git", {"demo"}, "demo-2"),
-        ("https://example.com/demo.git", {"demo", "demo-2"}, "demo-3"),
-    ],
-)
-def test_pack_name_rules(url: str, taken: set[str], name: str) -> None:
-    got = pack_name(url, taken)
-    assert got == name
-    assert PACK_NAME_RE.match(got)
-
-
 def test_expired_git_preview_folder_is_deleted(tmp_path: Path, upstream: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     scratch = tmp_path / "tmp"
     scratch.mkdir()
@@ -305,7 +330,7 @@ def test_expired_git_preview_folder_is_deleted(tmp_path: Path, upstream: Path, m
     clock = {"now": 1000.0}
     monkeypatch.setattr(tokens, "time", types.SimpleNamespace(monotonic=lambda: clock["now"]))
     work = author(tmp_path, upstream)
-    publish(work, {"demo_node.py": node("demo-pack-node")})
+    publish(work, with_manifest({"demo_node.py": node("demo-pack-node")}))
 
     project = tmp_path / "project"
     project.mkdir()
@@ -329,13 +354,11 @@ def test_ext_transport_never_runs_a_command(client: TestClient, tmp_path: Path) 
     assert not (tmp_path / "pwned").exists()
 
 
-@pytest.mark.parametrize("repo", ["wirefly", "bluenode"])
-def test_a_repository_named_wirefly_gets_another_pack_name(client: TestClient, tmp_path: Path, repo: str) -> None:
+@pytest.mark.parametrize("name", ["wirefly", "bluenode"])
+def test_a_pack_named_wirefly_is_refused(client: TestClient, tmp_path: Path, upstream: Path, name: str) -> None:
     """wirefly/<name> (bluenode/<name> before the rename) are Wirefly's own widgets: no pack takes either name."""
-    bare = tmp_path / "remote" / f"{repo}.git"
-    bare.parent.mkdir()
-    git(tmp_path, "init", "-q", "--bare", "-b", "main", str(bare))
-    work = author(tmp_path, bare)
-    publish(work, {"demo_node.py": node("demo-pack-node")})
-    p = client.post(PREVIEW, json={"url": str(bare)}).json()
-    assert p["name"] == f"{repo}-2"
+    publish(author(tmp_path, upstream), with_manifest({"demo_node.py": node("demo-pack-node")}, name=name))
+    p = client.post(PREVIEW, json={"url": str(upstream)}).json()
+    (check,) = [c for c in p["checks"] if c["id"] == "name"]
+    assert p["ok"] is False and check["state"] == "error" and "reserved" in check["detail"]
+    assert client.post(INSTALL, json={"token": p["token"]}).status_code == 422

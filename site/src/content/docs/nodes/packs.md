@@ -10,12 +10,20 @@ description: Install nodes from a file or a git repository, update them, and sha
 - **A node from a `.py` file** — a Node Studio file someone shared. It goes to the project's `nodes/`
   folder, like the nodes you write.
 - **A pack from a git repository** — an `https://` or `ssh://` address, optionally a branch or a tag. The
-  node files at the root of the repository go to `nodes/packs/<pack>/`. **Update** fetches the new commit
-  and shows what changes, including the node types it removes; **Remove** takes the pack away. The server
-  needs `git` (the Docker image has it).
+  pack goes to `nodes/packs/<name>/`. **Update** fetches the new commit and shows what changes: its
+  version, a licence change, the node types it removes; **Remove** takes the pack away. The server needs
+  `git` (the Docker image has it).
 
-Before any install or update, you see the code and the nodes it holds. **That code runs on the Wirefly
-server with the server's rights**: install only what you trust.
+Before any install or update, you see the pack's title, version, licence and description, then **every
+check Wirefly made**, passed (✓), with a warning (⚠, installable but read it) or failed (✗, not
+installable): its manifest, its name, the Wirefly and the system it runs on, symbolic links, its node files,
+its Python package and dependencies, its widgets, what it needs on this computer (PortAudio, espeak-ng…,
+found or missing, with the command that installs them), its example and test flows. One line by the
+**Install** button sums them up. Then the code of each node file. **That code runs on the Wirefly server
+with the server's rights**: install only what you trust.
+
+A pack that cannot run here is not loaded, and the **Packs** tab says why: a pack installed before
+manifests (update it), or one that needs a newer Wirefly.
 
 Installed nodes live in the project: copy the project, and they follow.
 
@@ -33,18 +41,59 @@ speech to text, text to speech, voice activity).
 
 ## Make a pack
 
-A pack is a git repository with node files at its root — the same files as in a project's `nodes/` folder.
-It can also have:
+A pack is a git repository with a manifest, **`wirefly-pack.toml`**, at its root, and node files — the same
+files as in a project's `nodes/` folder:
 
-- a **`requirements.txt`** — the Python packages it needs, named with versions only (`HAP-python>=4.9,<5`;
-  no `-r`, `-e`, options, URLs or paths). They are shown in the install preview and installed into the
-  project (`nodes/packs/.deps/`, left out of git) as ready-made binaries only — nothing of a package runs
-  while it installs — never into Wirefly's own environment, whose packages always win. A package that
-  would clash with Wirefly's or another pack's is refused in the preview. The server needs `uv` or `pip`
-  (the Docker image has `uv`).
-- **one Python package** — a folder with an `__init__.py`, which its node files import. Its name must not
-  be one an installed module already uses.
+```toml
+[pack]
+name = "voice"                 # its identity: nodes/packs/voice/, widgets voice/<name>
+title = "Voice"                # optional, shown in the palette
+version = "0.2.0"              # PEP 440
+description = "Microphone, speech to text, text to speech, voice activity"
+license = "MIT"                # an SPDX expression
+authors = ["Ann"]              # optional
+homepage = "https://github.com/you/voice"   # optional
+wirefly = ">=0.7"              # the Wirefly versions it runs on
+platforms = ["linux", "macos", "windows"]   # optional, all three by default
+
+[python]                       # optional
+package = "wirefly_voice"      # a folder with an __init__.py that its node files import
+requires = ["numpy>=2", "sounddevice>=0.5"]
+
+[nodes]
+files = ["voice_nodes.py"]     # the node files, at the root; another *.py is not loaded
+
+[[system]]                     # optional: what the user installs by hand (shown, never run)
+name = "espeak-ng"
+why = "local text to speech"
+platforms = ["linux"]
+binary = "espeak-ng"           # looked for on the server: found or missing
+install = { arch = "espeak-ng", debian = "espeak-ng", fedora = "espeak-ng" }   # also brew, winget
+
+[[downloads]]                  # optional: what its nodes download later
+what = "Whisper model"
+size = "75 MB to 3 GB"
+when = "the first time a Speech to text node runs"
+
+[examples]                     # optional
+flows = ["examples/voice.yaml"]
+
+[tests]                        # optional: a Wirefly project of test flows
+flows = "examples/tests"
+```
+
+An unknown key is refused, so a typo shows in the preview. More about each part:
+
+- **`requires`** — the Python packages it needs, named with versions only (`HAP-python>=4.9,<5`; no `-r`,
+  `-e`, options, URLs or paths). They are installed into the project (`nodes/packs/.deps/`, left out of
+  git) as ready-made binaries only — nothing of a package runs while it installs — never into Wirefly's own
+  environment, whose packages always win. A package that would clash with Wirefly's or another pack's is
+  refused in the preview. The server needs `uv` or `pip` (the Docker image has `uv`).
+- **`package`** — the one Python package it ships; its name must not be one an installed module already
+  uses, and no other root folder may be a package.
 - a **`widgets/`** folder — [custom widgets](/nodes/widgets/) for its nodes.
+- **`[tests]`** — test flows: small flows that check the nodes for real (an inject, the nodes, a Function
+  comparing the result, a light on a Tests page). Every pack should ship some.
 
 ### Dependencies on another machine
 

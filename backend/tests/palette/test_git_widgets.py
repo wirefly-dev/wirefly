@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from wirefly.widgets import MAX_BYTES
 
-from .test_git import PREVIEW, author, client, git, node, publish, upstream  # noqa: F401 (fixtures)
+from .test_git import PREVIEW, author, client, git, node, publish, upstream, manifest, with_manifest  # noqa: F401 (fixtures)
 
 METER = node("pack-meter", "Meter").replace("label = 'Meter'", "label = 'Meter'\n    widget = 'html:meter'")
 assert "widget = 'html:meter'" in METER
@@ -19,7 +19,7 @@ assert "widget = 'html:meter'" in METER
 
 def preview(client: TestClient, tmp_path: Path, bare: Path, files: dict[str, str]) -> dict:
     work = author(tmp_path, bare)
-    publish(work, files)
+    publish(work, with_manifest(files))
     return client.post(PREVIEW, json={"url": str(bare)}).json()
 
 
@@ -27,28 +27,32 @@ def test_preview_lists_widgets(client: TestClient, tmp_path: Path, upstream: Pat
     p = preview(client, tmp_path, upstream, {"meter.py": METER, "widgets/meter.html": "<m>"})
     assert p["widgets"] == [{"name": "meter", "size": 3}]
     assert p["ok"] is True
+    assert {"id": "widgets", "label": "Widgets (1)", "state": "ok", "detail": ""} in p["checks"]
 
 
 def test_oversize_widget_is_a_problem(client: TestClient, tmp_path: Path, upstream: Path) -> None:
     p = preview(client, tmp_path, upstream, {"meter.py": METER, "widgets/meter.html": "x" * (MAX_BYTES + 1)})
     assert p["ok"] is False
-    assert any(f["file"] == "widgets/meter.html" and not f["ok"] for f in p["files"])
+    (w,) = [c for c in p["checks"] if c["id"] == "widgets"]
+    assert w["state"] == "error" and w["detail"].startswith("widgets/meter.html: ")
 
 
 def test_badly_named_widget_is_a_problem(client: TestClient, tmp_path: Path, upstream: Path) -> None:
     p = preview(client, tmp_path, upstream, {"meter.py": METER, "widgets/Bad Name.html": "<m>"})
     assert p["ok"] is False
-    assert any(f["file"] == "widgets/Bad Name.html" for f in p["files"])
+    (w,) = [c for c in p["checks"] if c["id"] == "widgets"]
+    assert w["state"] == "error" and w["detail"].startswith("widgets/Bad Name.html: ")
 
 
 def test_symlinked_widget_is_a_problem(client: TestClient, tmp_path: Path, upstream: Path) -> None:
     work = author(tmp_path, upstream)
     (work / "widgets").mkdir()
     os.symlink("/etc/passwd", work / "widgets" / "meter.html")
-    publish(work, {"meter.py": METER})
+    publish(work, with_manifest({"meter.py": METER}))
     p = client.post(PREVIEW, json={"url": str(upstream)}).json()
     assert p["ok"] is False
-    assert any(f["file"] == "widgets/meter.html" for f in p["files"])
+    (links,) = [c for c in p["checks"] if c["id"] == "links"]
+    assert links["state"] == "error" and links["detail"] == "widgets/meter.html is a symbolic link"
 
 
 def test_duplicate_copies_widget_when_free(tmp_path: Path) -> None:
@@ -59,6 +63,7 @@ def test_duplicate_copies_widget_when_free(tmp_path: Path) -> None:
     (pack / "widgets").mkdir(parents=True)
     (pack / "widgets" / "meter.html").write_text("<m>")
     (pack / "meter.py").write_text(METER)
+    (pack / "wirefly-pack.toml").write_text(manifest("meters", ["meter.py"]))
     with TestClient(create_app(tmp_path, registry=default_registry())) as c:
         r = c.post("/api/palette/duplicate", json={"type": "pack-meter", "label": "My meter"})
         assert r.status_code == 200, r.text
@@ -74,6 +79,7 @@ def test_duplicate_keeps_project_widget_when_taken(tmp_path: Path) -> None:
     (pack / "widgets").mkdir(parents=True)
     (pack / "widgets" / "meter.html").write_text("<m>")
     (pack / "meter.py").write_text(METER)
+    (pack / "wirefly-pack.toml").write_text(manifest("meters", ["meter.py"]))
     (tmp_path / "widgets").mkdir()
     (tmp_path / "widgets" / "meter.html").write_text("<mine>")
     with TestClient(create_app(tmp_path, registry=default_registry())) as c:

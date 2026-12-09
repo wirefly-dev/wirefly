@@ -9,20 +9,27 @@ import sys
 import pytest
 
 from wirefly.palette import deps
-from wirefly.palette.deps import constraints, parse_requirements, platform_tag, requirements_hash
+from wirefly.palette.deps import constraints, parse_requirement, platform_tag, requirements_hash
 
 from .conftest import make_dist_info
 
 
-def test_parse_accepts_names_specifiers_extras_markers() -> None:
-    text = "# deps\nHAP-python>=4.9,<5\n\nzeroconf[async] ; python_version >= '3.12'\n"
-    assert parse_requirements(text) == ["HAP-python<5,>=4.9", 'zeroconf[async]; python_version >= "3.12"']
+@pytest.mark.parametrize(
+    ("entry", "normalised"),
+    [
+        ("HAP-python>=4.9,<5", "HAP-python<5,>=4.9"),
+        ("zeroconf[async] ; python_version >= '3.12'", 'zeroconf[async]; python_version >= "3.12"'),
+        ("  numpy  ", "numpy"),
+    ],
+)
+def test_parse_accepts_names_specifiers_extras_markers(entry: str, normalised: str) -> None:
+    assert parse_requirement(entry) == normalised
 
 
-@pytest.mark.parametrize("line", ["-r other.txt", "-e .", "--index-url https://x", "pkg @ https://x/p.whl", "./local", "not a req!"])
-def test_parse_refuses(line: str) -> None:
-    with pytest.raises(ValueError, match="line 2"):
-        parse_requirements(f"ok-pkg\n{line}\n")
+@pytest.mark.parametrize("entry", ["-r other.txt", "-e .", "--index-url https://x", "pkg @ https://x/p.whl", "./local", "not a req!", "", "pkg # note"])
+def test_parse_refuses(entry: str) -> None:
+    with pytest.raises(ValueError, match="only package names with versions"):
+        parse_requirement(entry)
 
 
 def test_hash_ignores_order() -> None:

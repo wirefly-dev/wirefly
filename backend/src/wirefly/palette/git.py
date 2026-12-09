@@ -1,15 +1,16 @@
 """Packs: nodes installed from a git repository, kept as a working copy in nodes/packs/<pack>/.
 
 Git runs through `asyncio.create_subprocess_exec` with an argument list (never a shell), `--` before the
-URL, `GIT_TERMINAL_PROMPT=0` (it never waits for a password) and a 60 s timeout. The node files are the
-`*.py` at the root of the repository whose names follow the Studio's rule; they are read from git objects
-(`git cat-file`), so what the user sees in a preview is what is installed, and a symbolic link is refused.
+URL, `GIT_TERMINAL_PROMPT=0` (it never waits for a password) and a 60 s timeout. A pack says what it is in
+its manifest, `wirefly-pack.toml` (see manifest.py): its name, version, licence, the Wirefly it needs, its
+node files, its Python package and dependencies. The node files are read from git objects (`git cat-file`),
+so what the user sees in a preview is what is installed, and a symbolic link is refused.
+
+A preview runs every check (checks.py) and shows them all, passed or failed. The dependencies are installed
+into a folder of the preview first (so the files are validated with them), then moved to
+nodes/packs/.deps/<pack>/<tag>/.
 
 Records of the installed packs (URL, ref, commit, installed time) are in nodes/packs/packs.yaml.
-
-A pack may also ship one Python package (a root folder with `__init__.py`) and a `requirements.txt`
-(see deps.py): both are shown in the preview, the requirements installed into a folder of the preview
-first (so the files are validated with them), then moved to nodes/packs/.deps/<pack>/<tag>/.
 """
 
 from __future__ import annotations
@@ -17,7 +18,6 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import os
-import re
 import shutil
 import sys
 import tempfile
@@ -29,8 +29,11 @@ import yaml
 from fastapi import HTTPException
 
 from ..project import ignore_in_git, write_file
-from ..studio.service import NAME_RE, Studio, pack_package
+from .. import __version__
+from ..studio.service import NAME_RE, Studio, check_package
 from . import deps
+from .checks import Checks, summary
+from .manifest import MANIFEST_FILE, PLATFORM_NAMES, Manifest, ManifestError, describe, read_manifest, this_platform
 from .files import WARNING, first_error, problems_of
 from ..widgets import BUILTIN, LEGACY_BUILTIN, check_folder as check_widgets
 
@@ -99,18 +102,6 @@ def check_url(url: str, ref: str | None) -> None:
         raise ValueError("the branch or tag must not start with '-' or contain spaces")
 
 
-def pack_name(url: str, taken: set[str]) -> str:
-    """The pack's name: the repository's last URL segment, without `.git`, lower case, then unique."""
-    last = re.split(r"[/:]", url.strip().rstrip("/"))[-1].lower().removesuffix(".git")
-    base = re.sub(r"^[^a-z]+", "", re.sub(r"[^a-z0-9_-]", "-", last))[:64].rstrip("-_") or "pack"
-    name, n = base, 2
-    while name in taken:
-        suffix = f"-{n}"
-        name = base[: 64 - len(suffix)].rstrip("-_") + suffix
-        n += 1
-    return name
-
-
 def _taken(studio: Studio) -> set[str]:
     names = {p.name for p in studio.packs_dir.iterdir()} if studio.packs_dir.is_dir() else set()
     return names | set(_records(studio)) | {BUILTIN, LEGACY_BUILTIN}  # wirefly/<name> (once bluenode/<name>) are Wirefly's own widgets
@@ -148,15 +139,25 @@ def _save_records(studio: Studio, records: dict[str, dict[str, Any]]) -> None:
 # ------------------------------------------------------------- the files
 
 
-async def node_entries(cwd: Path, rev: str) -> list[tuple[str, str]]:
-    """(file name, git file mode) of the node files at the root of a commit."""
-    found = []
+async def root_files(cwd: Path, rev: str) -> dict[str, str]:
+    """file name -> git file mode, for the files at the root of a commit."""
+    found = {}
     for line in (await git("ls-tree", rev, cwd=cwd)).splitlines():
         meta, _, name = line.partition("\t")
         parts = meta.split()
-        if len(parts) == 3 and parts[1] == "blob" and name.endswith(".py") and "/" not in name and NAME_RE.match(name[:-3]):
-            found.append((name, parts[0]))
-    return sorted(found)
+        if len(parts) == 3 and parts[1] == "blob":
+            found[name] = parts[0]
+    return found
+
+
+async def node_entries(cwd: Path, rev: str, listed: list[str] | None = None) -> list[tuple[str, str]]:
+    """(file name, git file mode) of the node files of a commit: the `listed` ones that exist, or (None)
+    every `*.py` at its root named like a node file (what a commit without a manifest held, for the
+    changed files of an update)."""
+    root = await root_files(cwd, rev)
+    if listed is not None:
+        return [(name, root[name]) for name in listed if name in root]
+    return sorted((name, mode) for name, mode in root.items() if name.endswith(".py") and NAME_RE.match(name[:-3]))
 
 
 async def check_files(
@@ -190,19 +191,13 @@ async def check_files(
 # ------------------------------------------------------------ package & requirements
 
 
-def _problem_file(name: str, message: str) -> dict[str, Any]:
-    """A Preview entry for what is not a node file but blocks the install (a link, the requirements…)."""
-    return {"file": name, "code": "", "ok": False, "nodes": [], "problems": [{"message": message, "line": None, "kind": "error"}]}
-
-
-async def links(cwd: Path, rev: str) -> list[str]:
+async def links(cwd: Path, rev: str, node_files: set[str]) -> list[str]:
     """The symbolic links anywhere in a commit: they could point at the server's files (a package, the
-    requirements…). Root node files are left out: `check_files` reports them already."""
+    manifest…). Listed node files are left out: the nodes check reports them."""
     found = []
     for line in (await git("ls-tree", "-r", rev, cwd=cwd)).splitlines():
         meta, _, name = line.partition("\t")
-        node_file = "/" not in name and name.endswith(".py") and NAME_RE.match(name[:-3])
-        if meta.split()[0] == "120000" and not node_file:
+        if meta.split()[0] == "120000" and name not in node_files:
             found.append(name)
     return found
 
@@ -227,106 +222,196 @@ def _imported_from(folder: Path) -> bool:
     return False
 
 
-async def check_pack(
+def _plural(n: int, word: str) -> str:
+    return f"{n} {word}{'s' if n != 1 else ''}"
+
+
+def _problem_lines(problems: list[dict[str, Any]]) -> list[str]:
+    return [f"line {p['line']}: {p['message']}" if p.get("line") else p["message"] for p in problems]
+
+
+async def inspect(
     studio: Studio,
-    pack: str,
     repo: Path,
     tree: Path,
     rev: str,
     folder: Path,
     previous: list[str] | None,
     own: tuple[Path, ...] = (),
+    installed: str | None = None,
 ) -> dict[str, Any]:
-    """Links, package and requirements of the commit `rev` of `repo`, checked out in `tree`.
+    """Every check of the commit `rev` of `repo`, checked out in `tree` (`installed`: the pack's name, for
+    an update).
 
     Requirements that differ from `previous` (None: nothing installed) are installed into `folder / "deps"`.
-    Returns `requirements`, `package`, `requirements_changed`, `paths` (for the worker) and `problems`
-    (Preview entries).
+    Returns `manifest` (None when refused), `name`, `checks`, `summary`, `ok`, `files` (the node files, with
+    their code and problems), `requirements`, `package`, `requirements_changed`, `paths` (for the worker)
+    and `widgets`.
     """
-    problems = [_problem_file(name, "a symbolic link is refused in a pack") for name in await links(repo, rev)]
-    widgets, widget_problems = check_widgets(tree)
-    problems += [_problem_file(name, message) for name, message in widget_problems]
-    paths: list[str] = []
-    package = None
+    checks = Checks()
+    manifest: Manifest | None = None
     try:
-        package = pack_package(tree, own)
-    except ValueError as exc:
-        problems.append(_problem_file("package", str(exc)))
+        manifest = read_manifest(tree)
+        checks.add("manifest", f"Manifest {MANIFEST_FILE}", "ok", f"{manifest.pack.name} {manifest.pack.version} · {manifest.pack.license}")
+    except ManifestError as exc:
+        checks.add("manifest", f"Manifest {MANIFEST_FILE}", "error", _problem_lines(exc.problems))
+
+    name = manifest.pack.name if manifest else installed
+    if manifest is None:
+        for id_, label in (("name", "Name"), ("wirefly", "Runs on this Wirefly"), ("platform", "Runs on this computer"), ("nodes", "Node files")):
+            checks.skip(id_, label)
+    else:
+        n = manifest.pack.name
+        if installed is not None:
+            if n != installed:
+                checks.add("name", f'Name "{n}"', "error", f"the pack is now named {n!r}, it was {installed!r}: remove it and install it again")
+            else:
+                checks.add("name", f'Name "{n}"', "ok", "the installed pack's name")
+        elif n in (BUILTIN, LEGACY_BUILTIN):
+            checks.add("name", f'Name "{n}" is free', "error", f"{n!r} is reserved for Wirefly's own widgets")
+        elif n in _taken(studio):
+            checks.add("name", f'Name "{n}" is free', "error", f"a pack named {n!r} is already installed")
+        else:
+            checks.add("name", f'Name "{n}" is free', "ok")
+        wf = "ok" if manifest.runs_on_this_wirefly() else "error"
+        checks.add("wirefly", "Runs on this Wirefly", wf, f"needs {manifest.pack.wirefly}, this is {__version__}")
+        here = PLATFORM_NAMES[this_platform()]
+        if manifest.runs_here():
+            checks.add("platform", f"Runs on {here}", "ok", ", ".join(PLATFORM_NAMES[p] for p in manifest.pack.platforms))
+        else:
+            checks.add("platform", f"Runs on {here}", "error", f"made for {', '.join(PLATFORM_NAMES[p] for p in manifest.pack.platforms)} only")
+
+    listed = list(manifest.nodes.files) if manifest else []
+    found_links = await links(repo, rev, set(listed))
+    checks.add("links", "No symbolic links", "error" if found_links else "ok", [f"{f} is a symbolic link" for f in found_links])
+
+    # ---- package and dependencies first: the node files are validated with them
+    paths: list[str] = []
+    package = manifest.python.package if manifest else None
     if package:
-        paths.append(str(tree))
-    req_file = tree / deps.REQUIREMENTS_FILE
-    # a link is reported above and never read: it could be any file of the server
-    reqs = deps.parse_requirements(req_file.read_text(encoding="utf-8")) if req_file.is_file() and not req_file.is_symlink() else []  # ValueError → 400
+        try:
+            check_package(tree, package, own)
+            checks.add("package", f"Python package {package}", "ok")
+            paths.append(str(tree))
+        except ValueError as exc:
+            checks.add("package", f"Python package {package}", "error", str(exc))
+
+    reqs = list(manifest.python.requires) if manifest else []
     changed = previous is None or deps.requirements_hash(reqs) != deps.requirements_hash(previous)
     if not reqs:
         changed = bool(previous)
-    elif changed:
-        try:
-            await deps.install(reqs, folder / "deps", _other_deps(studio, pack))
-            paths.append(str(folder / "deps"))
-        except deps.DepsError as exc:
-            problems.append(_problem_file(deps.REQUIREMENTS_FILE, f"dependencies: {exc}"))
-    elif deps.installed_hash(deps.deps_path(studio.packs_dir, pack)) is not None:
-        paths.append(str(deps.deps_path(studio.packs_dir, pack)))
+    legacy = (tree / "requirements.txt").exists()
+    if manifest is not None and (reqs or legacy):
+        label = f"Python dependencies ({len(reqs)})"
+        notes = ["requirements.txt is ignored: list the packages in [python].requires"] if legacy else []
+        if not reqs:
+            checks.add("requires", label, "warning", notes)
+        elif changed:
+            try:
+                await deps.install(reqs, folder / "deps", _other_deps(studio, name or ""))
+                paths.append(str(folder / "deps"))
+                checks.add("requires", label, "warning" if notes else "ok", ["installed in the preview", *notes])
+            except deps.DepsError as exc:
+                checks.add("requires", label, "error", [f"not installed: {exc}", *notes])
+        else:
+            if name and deps.installed_hash(deps.deps_path(studio.packs_dir, name)) is not None:
+                paths.append(str(deps.deps_path(studio.packs_dir, name)))
+            checks.add("requires", label, "warning" if notes else "ok", ["unchanged, already installed", *notes])
+
+    # ---- node files
+    files: list[dict[str, Any]] = []
+    if manifest is not None:
+        entries = await node_entries(repo, rev, listed)
+        missing = [f for f in listed if f not in dict(entries)]
+        files, files_ok = await check_files(studio, name or "", repo, rev, entries, paths + studio.extra_paths(skip=name))
+        root = await root_files(repo, rev)
+        unlisted = sorted(f for f in root if f.endswith(".py") and NAME_RE.match(f[:-3]) and f not in listed)
+        nodes = sum(len(f["nodes"]) for f in files)
+        lines = [f"{f} is listed but missing" for f in missing]
+        lines += [f"{f['file']}: {_problem_lines(f['problems'])[0] if f['problems'] else 'refused'}" for f in files if not f["ok"]]
+        warn = [f"{f} is not in [nodes].files: not loaded" for f in unlisted]
+        state = "error" if missing or not files_ok else ("warning" if warn else "ok")
+        checks.add("nodes", f"Node files ({_plural(len(entries), 'file')}, {_plural(nodes, 'node')})", state, lines + warn)
+
+    widgets, widget_problems = check_widgets(tree)
+    if widgets or widget_problems:
+        checks.add("widgets", f"Widgets ({len(widgets)})", "error" if widget_problems else "ok", [f"{p}: {m}" for p, m in widget_problems])
+
+    described = describe(manifest) if manifest else None
+    if described and described["system"]:
+        lines = []
+        for need in described["system"]:
+            where = "found" if need["found"] else ("missing" if need["found"] is False else "install it yourself")
+            how = f" — {need['command']}" if need["found"] is not True and need["command"] else ""
+            lines.append(f"{need['name']} ({need['why']}): {where}{how}")
+        missing_any = any(need["found"] is False for need in described["system"])
+        checks.add("system", "Needs on this computer", "warning" if missing_any else "ok", lines)
+
+    if manifest is not None and manifest.examples and manifest.examples.flows:
+        bad = [f for f in manifest.examples.flows if (tree / f).is_symlink() or not (tree / f).is_file()]
+        checks.add("examples", f"Example flows ({len(manifest.examples.flows)})", "error" if bad else "ok", [f"{f} is missing" for f in bad])
+    if manifest is not None and manifest.tests:
+        t = tree / manifest.tests.flows
+        ok = t.is_dir() and not t.is_symlink() and (t / "wirefly.yaml").is_file()
+        checks.add("tests", "Test flows", "ok" if ok else "error", manifest.tests.flows if ok else f"{manifest.tests.flows}/wirefly.yaml is missing")
+
+    items = checks.items()
     return {
+        "manifest": described,
+        "name": name,
+        "checks": items,
+        "summary": summary(items),
+        "ok": checks.ok,
+        "files": files,
         "requirements": reqs,
         "package": package,
         "requirements_changed": changed,
-        "paths": paths + studio.extra_paths(skip=pack),
-        "problems": problems,
+        "paths": paths + studio.extra_paths(skip=name),
         "widgets": widgets,
     }
 
 
 def _load(studio: Studio, pack: str) -> None:
-    if studio.deps_ready(pack):
-        studio.load_pack(pack)
-    else:
-        studio._changed()
+    studio.try_load_pack(pack)
 
 
 # ------------------------------------------------------------ install
 
 
 async def preview_git(studio: Studio, store_dir: Path, url: str, ref: str | None) -> dict[str, Any]:
-    """Clone the repository (depth 1) into a temporary folder and validate its node files.
+    """Clone the repository (depth 1) into a temporary folder and run every check.
 
     The Preview, plus `dir`: the folder holding the clone, which the install moves into nodes/packs/.
     """
     ref = (ref or "").strip() or None
     check_url(url, ref)
-    pack = pack_name(url, _taken(studio))
     store_dir.mkdir(parents=True, exist_ok=True)
     folder = Path(tempfile.mkdtemp(prefix="pack-", dir=store_dir))
     try:
         clone = folder / "pack"
         await git("clone", "--depth", "1", *(["--branch", ref] if ref else []), "--", url, str(clone))
         commit = (await git("rev-parse", "HEAD", cwd=clone)).strip()
-        entries = await node_entries(clone, commit)
-        if not entries:
-            raise HTTPException(422, "no node file: the repository needs a *.py file at its root that defines a node")
-        extra = await check_pack(studio, pack, clone, clone, commit, folder, None)
-        files, ok = await check_files(studio, pack, clone, commit, entries, extra["paths"])
-        files += extra["problems"]
-        ok = ok and not extra["problems"]
+        found = await inspect(studio, clone, clone, commit, folder, None)
     except BaseException:
         shutil.rmtree(folder, ignore_errors=True)
         raise
     return {
-        "requirements": extra["requirements"],
-        "widgets": extra["widgets"],
-        "package": extra["package"],
-        "paths": extra["paths"],
+        **_shown(found),
+        "paths": found["paths"],
         "kind": "git",
-        "name": pack,
+        "name": found["name"],
         "url": url,
         **({"ref": ref} if ref else {}),
         "commit": commit,
-        "files": files,
-        "ok": ok,
-        "warning": WARNING_DEPS if extra["requirements"] else WARNING,
+        "warning": WARNING_DEPS if found["requirements"] else WARNING,
         "dir": str(folder),
     }
+
+
+def _shown(found: dict[str, Any]) -> dict[str, Any]:
+    """What a preview shows of `inspect`'s answer."""
+    keys = ("manifest", "checks", "summary", "ok", "files", "requirements", "package", "widgets")
+    return {k: found[k] for k in keys}
 
 
 async def install_git(studio: Studio, data: dict[str, Any]) -> dict[str, Any]:
@@ -335,10 +420,10 @@ async def install_git(studio: Studio, data: dict[str, Any]) -> dict[str, Any]:
     clone = folder / "pack"
     try:
         if not data["ok"]:
-            raise HTTPException(422, f"not installed: {first_error(problems_of_files(data['files']))}")
+            raise HTTPException(422, f"not installed: {_first_failed(data)}")
         if studio.pack_path(pack).exists():
             raise HTTPException(409, f"a pack named {pack!r} is already installed")
-        entries = await node_entries(clone, data["commit"])
+        entries = await node_entries(clone, data["commit"], data["manifest"]["nodes"]["files"])
         paths = [p for p in data["paths"] if Path(p).exists()]
         files, ok = await check_files(studio, pack, clone, data["commit"], entries, paths)  # again: the project may have changed
         if not ok:
@@ -353,6 +438,13 @@ async def install_git(studio: Studio, data: dict[str, Any]) -> dict[str, Any]:
         return {"pack": pack, "types": _types(studio, pack)}
     finally:
         shutil.rmtree(folder, ignore_errors=True)
+
+
+def _first_failed(data: dict[str, Any]) -> str:
+    for c in data.get("checks", []):
+        if c["state"] == "error":
+            return f"{c['label']}: {c['detail'].splitlines()[0] if c['detail'] else 'failed'}"
+    return "a check failed"
 
 
 def _place_deps(studio: Studio, pack: str, source: Path, pending: bool) -> None:
@@ -376,7 +468,7 @@ def problems_of_files(files: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 async def preview_update(studio: Studio, store_dir: Path, pack: str) -> dict[str, Any]:
-    """Fetch the pack's branch (depth 1) into its folder and validate the new files. Nothing is changed yet.
+    """Fetch the pack's branch (depth 1) into its folder and run every check. Nothing is changed yet.
 
     The new commit is checked out in a temporary folder (a local clone of the pack), where its package and
     new requirements are; the Preview's `dir` holds it until the update or the token's expiry.
@@ -387,9 +479,10 @@ async def preview_update(studio: Studio, store_dir: Path, pack: str) -> dict[str
     await git("fetch", "--depth", "1", "origin", ref or "HEAD", cwd=path)
     commit = (await git("rev-parse", "FETCH_HEAD", cwd=path)).strip()
     previous = (await git("rev-parse", "HEAD", cwd=path)).strip()
-    entries = await node_entries(path, commit)
-    if not entries:
-        raise HTTPException(422, "no node file: the new version has no *.py file at its root that defines a node")
+    try:
+        before: Manifest | None = studio.pack_manifest(pack)
+    except ManifestError:
+        before = None  # installed before manifests, or broken: the update brings one
     store_dir.mkdir(parents=True, exist_ok=True)
     folder = Path(tempfile.mkdtemp(prefix="update-", dir=store_dir))
     try:
@@ -405,43 +498,37 @@ async def preview_update(studio: Studio, store_dir: Path, pack: str) -> dict[str
             installed = None
         if installed and deps.installed_hash(deps.deps_path(studio.packs_dir, pack)) != deps.requirements_hash(installed):
             installed = None  # not installed for this machine: install the new ones
-        extra = await check_pack(studio, pack, path, tree, commit, folder, installed, own=(path,))
-        files, ok = await check_files(studio, pack, path, commit, entries, extra["paths"])
-        files += extra["problems"]
-        ok = ok and not extra["problems"]
+        found = await inspect(studio, path, tree, commit, folder, installed, own=(path,), installed=pack)
     except BaseException:
         shutil.rmtree(folder, ignore_errors=True)
         raise
-    restart = extra["requirements_changed"] and _imported_from(deps.deps_path(studio.packs_dir, pack))
+    restart = found["requirements_changed"] and _imported_from(deps.deps_path(studio.packs_dir, pack))
 
-    old_entries = await node_entries(path, previous)
+    old_entries = await node_entries(path, previous, list(before.nodes.files) if before else None)
     old_names = {name for name, _ in old_entries}
-    new_by_name = {f["file"]: f for f in files}
+    new_by_name = {f["file"]: f for f in found["files"]}
     changed = []
     for name in sorted(old_names | set(new_by_name)):
         if name not in old_names or name not in new_by_name:
             changed.append(name)  # added or removed
         elif (await git("cat-file", "blob", f"{previous}:{name}", cwd=path)) != new_by_name[name]["code"]:
             changed.append(name)
-    new_types = {n["type"] for f in files for n in f["nodes"]}
+    new_types = {n["type"] for f in found["files"] for n in f["nodes"]}
     removed_types = sorted(set(_types(studio, pack)) - new_types)
     return {
+        **_shown(found),
         "kind": "update",
         "name": pack,
         "url": record.get("url"),
         **({"ref": ref} if ref else {}),
         "commit": commit,
+        "previous": {"version": before.pack.version, "license": before.pack.license} if before else None,
         "changed": changed,
         "removed_types": removed_types,
-        "requirements": extra["requirements"],
-        "widgets": extra["widgets"],
-        "package": extra["package"],
-        "requirements_changed": extra["requirements_changed"],
+        "requirements_changed": found["requirements_changed"],
         "restart": restart,
-        "paths": extra["paths"],
-        "files": files,
-        "ok": ok,
-        "warning": WARNING_DEPS if extra["requirements"] else WARNING,
+        "paths": found["paths"],
+        "warning": WARNING_DEPS if found["requirements"] else WARNING,
         "dir": str(folder),
     }
 
@@ -452,8 +539,8 @@ async def install_update(studio: Studio, data: dict[str, Any]) -> dict[str, Any]
     try:
         path = _existing_pack(studio, pack)
         if not data["ok"]:
-            raise HTTPException(422, f"not installed: {first_error(problems_of_files(data['files']))}")
-        entries = await node_entries(path, commit)
+            raise HTTPException(422, f"not installed: {_first_failed(data)}")
+        entries = await node_entries(path, commit, data["manifest"]["nodes"]["files"])
         paths = [p for p in data["paths"] if Path(p).exists()]
         files, ok = await check_files(studio, pack, path, commit, entries, paths)  # again: the project may have changed
         if not ok:
@@ -493,6 +580,7 @@ def remove_pack(studio: Studio, pack: str) -> bool:
     shutil.rmtree(path)
     shutil.rmtree(deps.deps_root(studio.packs_dir) / pack, ignore_errors=True)
     studio.deps_state.pop(pack, None)
+    studio.blocked.pop(pack, None)
     records = _records(studio)
     records.pop(pack, None)
     _save_records(studio, records)
@@ -510,9 +598,15 @@ def list_packs(studio: Studio) -> list[dict[str, Any]]:
             for key, found in studio.problems.items()
             if key.startswith(prefix) and found
         }
+        try:
+            manifest: dict[str, Any] | None = describe(studio.pack_manifest(pack))
+        except ManifestError:
+            manifest = None
         out.append(
             {
                 "pack": pack,
+                "manifest": manifest,
+                "blocked": studio.blocked.get(pack),
                 "url": record.get("url"),
                 "ref": record.get("ref"),
                 "commit": record.get("commit"),

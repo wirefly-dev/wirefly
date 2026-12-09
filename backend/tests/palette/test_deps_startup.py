@@ -14,6 +14,7 @@ from wirefly.palette import deps
 from wirefly.registry import default_registry
 from wirefly.server import create_app
 
+from .test_git import manifest
 from .test_git_deps import node_using
 
 RETRY = "/api/palette/packs/demo/deps/retry"
@@ -34,7 +35,8 @@ def make_project(tmp_path: Path, requirements: str) -> Path:
     root = tmp_path / "project"
     pack = root / "nodes" / "packs" / "demo"
     pack.mkdir(parents=True)
-    (pack / "requirements.txt").write_text(requirements)
+    reqs = [r for r in requirements.splitlines() if r]
+    (pack / "wirefly-pack.toml").write_text(manifest("demo", ["n.py"], requires=reqs))
     (pack / "n.py").write_text(node_using("n-node", "import demo_dep"))
     (root / "flows").mkdir()
     (root / "flows" / "main.yaml").write_text("id: main\nlabel: Main\nnodes:\n- id: node-1\n  type: n-node\n  config: {}\n  wires: [[]]\n")
