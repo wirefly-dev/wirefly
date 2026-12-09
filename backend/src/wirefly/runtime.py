@@ -610,8 +610,11 @@ class Runtime:
         self.widget_series[node_id] = {k: list(v) for k, v in series.items()}
         self.bus.emit({"t": "series", "node": node_id, "series": self.widget_series[node_id]})
 
-    def toast(self, text: str, level: str = "info", duration: float | None = None) -> None:
+    def toast(self, text: str, level: str = "info", duration: float | None = None, *, admins: bool = False) -> None:
+        """A notice on every screen; `admins`: on the editors' only (not on dashboard accounts')."""
         event: dict[str, Any] = {"t": "toast", "text": _short(text, 1000), "level": str(level)}
+        if admins:
+            event["admins"] = True
         if duration is not None:
             event["duration"] = duration
         self.bus.emit(event)

@@ -20,7 +20,19 @@ Open it (with Docker: `docker logs <container>` shows it) and choose a name and 
 who can read Wirefly's console can create that first account. The code changes at each start.
 
 **More accounts.** In **Settings → Users**, add an account with a first password; its owner chooses their
-own at first sign-in. Every account has full access.
+own at first sign-in. Each account has a role:
+
+| Role | What it can do |
+| --- | --- |
+| **Admin** | Everything: flows, dashboard, Studio, packs, settings, accounts, access tokens. |
+| **Dashboard** | The dashboard only, and its buttons, switches and sliders work: a tablet in the kitchen. |
+| **Read only** | The dashboard only, to look at: a wall screen, a guest. |
+
+A dashboard account sees every page of the dashboard, not the flows, and cannot change the layout. The
+server holds it to that: it gets the widgets' values and charts, not the flows' code, the debug messages or
+the messages on the wires. The **Flow** widget, which shows a whole flow, stays empty for it. It manages its
+own password, two-factor authentication, passkeys and sessions, but gets no access tokens. There is always at
+least one admin.
 
 **Your account**, in **Settings → Account** (or from your avatar, top right):
 
@@ -44,7 +56,8 @@ idle at most). Repeated wrong passwords slow down further attempts, for that acc
 wirefly user list [PROJECT]
 wirefly user password NAME [PROJECT]    # set a new password
 wirefly user reset-2fa NAME [PROJECT]   # turn off two-factor, remove passkeys
-wirefly user add NAME [PROJECT]
+wirefly user add NAME [PROJECT] [--role admin|dashboard|view]
+wirefly user role NAME admin|dashboard|view [PROJECT]
 wirefly user remove NAME [PROJECT]
 ```
 

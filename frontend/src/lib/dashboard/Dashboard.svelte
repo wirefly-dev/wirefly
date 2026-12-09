@@ -2,6 +2,7 @@
   import { fade, fly } from 'svelte/transition';
   import { Pencil, Check, Plus, Smartphone, Monitor, LayoutGrid, Maximize } from '@lucide/svelte';
   import { ui } from '../stores/ui.svelte';
+  import { auth } from '../stores/auth.svelte';
   import { dashboard, COLS, type Placement } from '../stores/dashboard.svelte';
   import { typeOf } from '../catalog.svelte';
   import WidgetCard from './WidgetCard.svelte';
@@ -134,11 +135,15 @@
       {/if}
     </nav>
     <div class="tools">
+      {#if auth.admin}
       <div class="preview">
         <button class:on={preview === 'auto'} onclick={() => (preview = 'auto')} title="Desktop"><Monitor size={15} /></button>
         <button class:on={preview === 'mobile'} onclick={() => (preview = 'mobile')} title="Mobile preview"><Smartphone size={15} /></button>
       </div>
-      {#if dashboard.editing}
+      {/if}
+      {#if !auth.admin}
+        <!-- the layout is the admins' -->
+      {:else if dashboard.editing}
         <button class="btn btn-primary" onclick={() => (dashboard.editing = false)}><Check size={15} /> Done</button>
       {:else}
         <button class="btn" onclick={() => ((dashboard.editing = true), (preview = 'auto'))} disabled={compact}>
@@ -179,10 +184,14 @@
             <div class="empty">
               <LayoutGrid size={30} strokeWidth={1.4} />
               <p class="t">This page is empty</p>
-              <p>
-                Add a dashboard node (Button, Gauge, Chart…) in the flow editor and set its page to
-                <b>{dashboard.page}</b>, then place it here in edit mode.
-              </p>
+              {#if auth.admin}
+                <p>
+                  Add a dashboard node (Button, Gauge, Chart…) in the flow editor and set its page to
+                  <b>{dashboard.page}</b>, then place it here in edit mode.
+                </p>
+              {:else}
+                <p>Nothing has been placed on it yet.</p>
+              {/if}
             </div>
           {:else if compact}
             <div class="stack">

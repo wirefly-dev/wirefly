@@ -63,6 +63,8 @@ function readView(): View {
 class UI {
   theme = $state<Theme>(readTheme());
   view = $state<View>(readView());
+  /** a dashboard account: the dashboard is the only view */
+  dashboardOnly = $state(false);
   /** full-screen dashboard (a wall or rack screen): no app bar, no toolbar, rows fit the height */
   kiosk = $state(readQuery().has('kiosk'));
   /** dashboard page asked for in the URL */
@@ -122,7 +124,7 @@ class UI {
 
   constructor() {
     window.addEventListener('hashchange', () => {
-      this.view = readView();
+      this.view = this.dashboardOnly ? 'dashboard' : readView();
       const q = readQuery();
       this.kiosk = q.has('kiosk');
       this.routePage = q.get('page');
@@ -130,7 +132,15 @@ class UI {
   }
 
   setView(v: View) {
+    if (this.dashboardOnly && v !== 'dashboard') return;
     location.hash = `#/${v}`;
+  }
+
+  /** for a dashboard account: the dashboard, whatever the address says */
+  keepToDashboard() {
+    this.dashboardOnly = true;
+    this.view = 'dashboard';
+    if (!location.hash.startsWith('#/dashboard')) history.replaceState(null, '', '#/dashboard');
   }
 
   /** the dashboard full screen on one page (Escape leaves it) */

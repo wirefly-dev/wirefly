@@ -28,7 +28,7 @@
   preloadMonaco();
 
   // updates found while no editor was open: announced once, then followed on the live connection
-  packUpdates.load().then((fresh) => live.announceUpdates(fresh)).catch(() => {});
+  if (auth.admin) packUpdates.load().then((fresh) => live.announceUpdates(fresh)).catch(() => {});
 
   let accountOpen = $state(false);
 
@@ -75,6 +75,7 @@
       ui.setView('dashboard'); // leave the full screen
       return;
     }
+    if (!auth.admin) return; // a dashboard account: no command palette, no deploy
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       ui.paletteOpen = !ui.paletteOpen;
@@ -97,6 +98,7 @@
       {#if project}<span class="project">{project}</span>{/if}
     </div>
 
+    {#if auth.admin}
     <nav class="seg" aria-label="View">
       <button class:active={ui.view === 'editor'} onclick={() => ui.setView('editor')}>
         <Workflow size={15} /> Flows
@@ -109,22 +111,31 @@
       </button>
       <span class="seg-thumb" style="--i: {['editor', 'dashboard', 'studio'].indexOf(ui.view)}"></span>
     </nav>
+    {:else if !auth.canAct}
+      <span class="readonly" title="This account looks at the dashboard; its controls do nothing">Read only</span>
+    {:else}
+      <span></span>
+    {/if}
 
     <div class="actions">
-      <button class="search" onclick={() => (ui.paletteOpen = true)}>
-        <Search size={14} />
-        <span>Search or run a command…</span>
-        <span class="kbd">Ctrl K</span>
-      </button>
+      {#if auth.admin}
+        <button class="search" onclick={() => (ui.paletteOpen = true)}>
+          <Search size={14} />
+          <span>Search or run a command…</span>
+          <span class="kbd">Ctrl K</span>
+        </button>
+      {/if}
       <span class="runtime" class:off={!live.connected} title={live.connected ? 'Runtime connected' : 'Reconnecting to the runtime…'}>
         <span class="live"></span> {live.connected ? 'Running' : 'Offline'}
       </span>
       <button class="btn btn-ghost btn-icon" onclick={() => ui.toggleTheme()} aria-label="Toggle theme">
         {#if ui.theme === 'dark'}<Sun size={16} />{:else}<Moon size={16} />{/if}
       </button>
-      <button class="btn btn-ghost btn-icon" onclick={() => (ui.settingsOpen = true)} aria-label="Settings" title="Settings">
-        <Settings size={16} />
-      </button>
+      {#if auth.admin}
+        <button class="btn btn-ghost btn-icon" onclick={() => (ui.settingsOpen = true)} aria-label="Settings" title="Settings">
+          <Settings size={16} />
+        </button>
+      {/if}
       {#if auth.status?.user}
         <div class="account">
           <button class="avatar" aria-label="Account: {auth.status.user}" title={auth.status.user} aria-expanded={accountOpen} onclick={() => (accountOpen = !accountOpen)}>
@@ -141,6 +152,7 @@
           {/if}
         </div>
       {/if}
+      {#if auth.admin}
       <button
         class="btn deploy"
         class:btn-primary={flows.dirty}
@@ -155,12 +167,15 @@
           {#if flows.dirty}<span class="badge">{Math.max(flows.changed.size, 1)}</span>{/if}
         {/if}
       </button>
+      {/if}
     </div>
   </header>
   {/if}
 
   <main>
-    {#if ui.view === 'editor'}
+    {#if !auth.admin}
+      <Dashboard />
+    {:else if ui.view === 'editor'}
       <Editor />
     {:else if ui.view === 'dashboard'}
       <Dashboard />
@@ -233,6 +248,14 @@
     white-space: nowrap;
   }
 
+  .readonly {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--surface-3);
+    color: var(--text-2);
+    font-size: var(--text-xs);
+    font-weight: 500;
+  }
   .seg {
     position: relative;
     display: flex;

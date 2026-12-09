@@ -17,6 +17,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from . import passwords, totp
+from .roles import ROLES, check_role
 from .store import AuthStore
 
 log = logging.getLogger("wirefly.auth")
@@ -87,6 +88,13 @@ def check_name(name: str) -> str:
 def check_password_rules(password: str) -> None:
     try:
         passwords.check_new(password)
+    except ValueError as exc:
+        raise AuthError(str(exc)) from exc
+
+
+def _role(role: str) -> str:
+    try:
+        return check_role(role)
     except ValueError as exc:
         raise AuthError(str(exc)) from exc
 
@@ -224,7 +232,7 @@ class Auth:
             return None
         key = sha(bearer)
         t = self.store.tokens.get(key)
-        if t is None or t.get("user") not in self.store.users:
+        if t is None or t.get("user") not in self.store.users or self.role_of(str(t["user"])) != "admin":
             return None
         now = self._now()
         if t.get("expires") is not None and now > float(t["expires"]):
@@ -314,9 +322,17 @@ class Auth:
         log.info("first account created: %s", name)
         return self._open_session(name, True, agent, address)
 
-    def _add(self, name: str, hashed: str, must_change: bool) -> None:
+    def role_of(self, name: str) -> str:
+        """The account's role ("admin" when it has none: accounts made before roles)."""
+        role = self.store.users.get(name, {}).get("role") or "admin"
+        return role if role in ROLES else "view"  # a role this version does not know grants the least
+
+    def _admins(self) -> list[str]:
+        return [n for n in self.store.users if self.role_of(n) == "admin"]
+
+    def _add(self, name: str, hashed: str, must_change: bool, role: str = "admin") -> None:
         self.store.users[name] = {
-            "role": "admin",
+            "role": role,
             "password": hashed,
             "must_change": must_change,
             "created": self._now(),
@@ -325,24 +341,39 @@ class Auth:
         }
         self.store.save()
 
-    async def add_user(self, name: str, password: str, must_change: bool = True) -> str:
+    async def add_user(self, name: str, password: str, must_change: bool = True, role: str = "admin") -> str:
         name = check_name(name)
+        role = _role(role)
         if name in self.store.users:
             raise AuthError(f"an account {name!r} exists already", 409)
         check_password_rules(password)
         hashed = await asyncio.to_thread(passwords.hash_password, password)
-        self._add(name, hashed, must_change)
+        self._add(name, hashed, must_change, role)
         self.setup_code = None
-        log.info("account added: %s", name)
+        log.info("account added: %s (%s)", name, role)
         return name
 
     def remove_user(self, name: str) -> None:
         self.user(name)
         if len(self.store.users) == 1:
             raise AuthError("the last account cannot be removed", 409)
+        if self._admins() == [name]:
+            raise AuthError("the last admin account cannot be removed: make another account admin first", 409)
         self.store.forget_user(name)
         self.store.save()
         log.info("account removed: %s", name)
+
+    def set_role(self, name: str, role: str) -> None:
+        u = self.user(name)
+        role = _role(role)
+        if role != "admin" and self._admins() == [name]:
+            raise AuthError("the last admin account stays admin: make another account admin first", 409)
+        u["role"] = role
+        if role != "admin":  # access tokens are for admins
+            for token_id in [k for k, t in self.store.tokens.items() if t.get("user") == name]:
+                del self.store.tokens[token_id]
+        self.store.save()
+        log.info("account %s is now %s", name, role)
 
     def reset_two_factor(self, name: str) -> None:
         u = self.user(name)
@@ -359,7 +390,7 @@ class Auth:
             out.append(
                 {
                     "name": name,
-                    "role": u.get("role", "admin"),
+                    "role": self.role_of(name),
                     "created": u.get("created"),
                     "two_factor": self.two_factor(u),
                     "must_change": bool(u.get("must_change")),
@@ -500,6 +531,8 @@ class Auth:
 
     def new_token(self, name: str, label: str, expires: str) -> dict[str, Any]:
         self.user(name)
+        if self.role_of(name) != "admin":
+            raise AuthError("access tokens are for admin accounts", 403)
         label = label.strip()
         if not label or len(label) > 60:
             raise AuthError("give the token a name (60 characters at most)")
@@ -679,7 +712,7 @@ class Auth:
         u = self.user(name)
         return {
             "name": name,
-            "role": u.get("role", "admin"),
+            "role": self.role_of(name),
             "must_change": bool(u.get("must_change")),
             "totp": bool((u.get("totp") or {}).get("secret")),
             "recovery_left": len(u.get("recovery") or []),
