@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
 
 from wirefly.node import Node
+from wirefly.project import ignore_in_git
 from wirefly.registry import default_registry
 from wirefly.runtime import Runtime
 from wirefly.testing import NodeHarness
@@ -26,9 +29,35 @@ def test_data_dir_created_and_ignored(tmp_path: Path) -> None:
     rt.project_root = tmp_path
     d = rt.data_dir("homekit")
     assert d == tmp_path / "homekit" and d.is_dir()
-    assert "homekit/" in (tmp_path / ".gitignore").read_text().splitlines()
+    assert "/homekit/" in (tmp_path / ".gitignore").read_text().splitlines()
     rt.data_dir("homekit")
     assert (tmp_path / ".gitignore").read_text().count("homekit/") == 1
+
+
+def test_an_earlier_bare_entry_is_anchored_in_place(tmp_path: Path) -> None:
+    (tmp_path / ".gitignore").write_text("*.pyc\ncharts/\nsecrets.yaml\n")
+    rt = Runtime(default_registry())
+    rt.project_root = tmp_path
+    rt.data_dir("charts")
+    ignore_in_git(tmp_path, "secrets.yaml")
+    assert (tmp_path / ".gitignore").read_text().splitlines() == ["*.pyc", "/charts/", "/secrets.yaml"]
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
+def test_a_tab_named_like_a_data_folder_keeps_its_code_in_git(tmp_path: Path) -> None:
+    """A chart keeps its data in charts/; the code files of a tab named charts are in flows/charts/."""
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    rt = Runtime(default_registry())
+    rt.project_root = tmp_path
+    (rt.data_dir("charts") / "n1.json").write_text("{}")
+    (tmp_path / "flows" / "charts").mkdir(parents=True)
+    (tmp_path / "flows" / "charts" / "charts-check.py").write_text("")
+
+    def ignored(path: str) -> bool:
+        return subprocess.run(["git", "check-ignore", "-q", path], cwd=tmp_path).returncode == 0
+
+    assert ignored("charts/n1.json")
+    assert not ignored("flows/charts/charts-check.py")
 
 
 @pytest.mark.parametrize("bad", ["nodes", "flows", "subflows", "../x", "A", "a/b", "", "x.yaml", "-x"])
