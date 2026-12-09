@@ -11,8 +11,7 @@ const section = (label, prefix, slugs) => ({
 
 // https://astro.build/config
 export default defineConfig({
-	site: 'https://wirefly-dev.github.io',
-	base: '/wirefly',
+	site: 'https://wirefly.dev',
 	integrations: [
 		starlight({
 			title: 'Wirefly',

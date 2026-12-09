@@ -92,8 +92,8 @@ def test_empty_registry_writes_only_the_index(tmp_path):
 
 def test_index_links_are_absolute_under_the_site_base(tmp_path):
     write_reference(default_registry(), tmp_path)
-    assert "](/wirefly/reference/common/inject/)" in (tmp_path / "Common/index.md").read_text()
-    assert "](/wirefly/reference/parsers/)" in (tmp_path / "index.md").read_text()
+    assert "](/reference/common/inject/)" in (tmp_path / "Common/index.md").read_text()
+    assert "](/reference/parsers/)" in (tmp_path / "index.md").read_text()
 
 
 def test_sidebar_labels(tmp_path):

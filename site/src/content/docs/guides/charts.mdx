@@ -5,7 +5,7 @@ description: One Chart node, 24 kinds of charts — what each one reads, how muc
 
 import Shot from '../../../components/Shot.astro';
 
-One node, [Chart](/wirefly/reference/dashboard/ui-chart/), draws every chart of the dashboard. Pick its
+One node, [Chart](/reference/dashboard/ui-chart/), draws every chart of the dashboard. Pick its
 **Type** and send it messages: the Type says what the node reads from them, and the Inspector shows only
 the settings that apply. Charts update live on every open dashboard.
 
@@ -93,7 +93,7 @@ of git) every few seconds, and comes back.
 ## Limits
 
 20 series per chart; 500 labels; 10 000 heatmap cells; 3660 calendar days (the oldest go first); 500
-Sankey links. A message of the wrong form is an error a [Catch](/wirefly/reference/common/catch/) node
+Sankey links. A message of the wrong form is an error a [Catch](/reference/common/catch/) node
 can handle, and the chart keeps what it showed — except over time, where a value that is not a number is
 skipped with a yellow status.
 

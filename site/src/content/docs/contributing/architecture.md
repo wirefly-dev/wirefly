@@ -16,7 +16,7 @@ browser ── HTTP + WebSocket ──▶  server.py (FastAPI)  ──▶  runti
 
 | Path | What it holds |
 | --- | --- |
-| `backend/src/wirefly/node.py` | The [Node API](/wirefly/nodes/node-api/): `Node`, `Server`, contexts, field helpers. |
+| `backend/src/wirefly/node.py` | The [Node API](/nodes/node-api/): `Node`, `Server`, contexts, field helpers. |
 | `backend/src/wirefly/runtime.py` | Deploy (start, stop, rewire only what changed), message routing, statuses, errors. |
 | `backend/src/wirefly/server.py` | The REST API and the WebSocket the UI talks to; serves the built UI. |
 | `backend/src/wirefly/project.py` | Reads and writes the project folder: `wirefly.yaml`, `flows/*.yaml`, Function code as `.py` files, atomically. |

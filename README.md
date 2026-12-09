@@ -7,7 +7,7 @@ dashboard, write your own nodes in Python — or ask an AI to build the flow for
 automation and MQTT, ready for anything.
 
 > Wirefly was called **BlueNode** until 0.6. Your projects, desktop app data and `BLUENODE_*` settings
-> carry over: see [Coming from BlueNode](https://wirefly-dev.github.io/wirefly/getting-started/install/#coming-from-bluenode).
+> carry over: see [Coming from BlueNode](https://wirefly.dev/getting-started/install/#coming-from-bluenode).
 
 - **A modern editor** — drag, wire, deploy; a live console, statuses on every node, `Ctrl+K` for any command.
 - **100 % Python** — the runtime and your nodes; settings declared with Pydantic, forms generated.
@@ -35,20 +35,20 @@ Or install the **desktop app** — Linux (AppImage), Windows (installer), macOS 
 [latest release](https://github.com/wirefly-dev/wirefly/releases/latest).
 
 Wirefly has no login yet: keep it on a network you trust
-([Security and access](https://wirefly-dev.github.io/wirefly/guides/security/)).
+([Security and access](https://wirefly.dev/guides/security/)).
 
 ## Documentation
 
-**[wirefly-dev.github.io/wirefly](https://wirefly-dev.github.io/wirefly/)**
+**[wirefly.dev](https://wirefly.dev/)**
 
-- [Install](https://wirefly-dev.github.io/wirefly/getting-started/install/) and
-  [your first flow](https://wirefly-dev.github.io/wirefly/getting-started/first-flow/)
-- [Guides](https://wirefly-dev.github.io/wirefly/guides/dashboard/): dashboard, charts, subflows, variables,
+- [Install](https://wirefly.dev/getting-started/install/) and
+  [your first flow](https://wirefly.dev/getting-started/first-flow/)
+- [Guides](https://wirefly.dev/guides/dashboard/): dashboard, charts, subflows, variables,
   server nodes, Apple Home, AI and MCP, coming from Node-RED
-- [Writing nodes](https://wirefly-dev.github.io/wirefly/nodes/node-studio/) and the
-  [Node API](https://wirefly-dev.github.io/wirefly/nodes/node-api/)
-- [Node reference](https://wirefly-dev.github.io/wirefly/reference/) — every built-in node, generated from the code
-- [Contributing](https://wirefly-dev.github.io/wirefly/contributing/architecture/): architecture, tests, git flow
+- [Writing nodes](https://wirefly.dev/nodes/node-studio/) and the
+  [Node API](https://wirefly.dev/nodes/node-api/)
+- [Node reference](https://wirefly.dev/reference/) — every built-in node, generated from the code
+- [Contributing](https://wirefly.dev/contributing/architecture/): architecture, tests, git flow
 
 The site's sources are in [`site/`](site/).
 
@@ -61,7 +61,7 @@ cd backend && uv run pytest        # the runtime and every node
 cd frontend && npm run check       # type-check the UI
 ```
 
-More in [Running the tests](https://wirefly-dev.github.io/wirefly/contributing/tests/).
+More in [Running the tests](https://wirefly.dev/contributing/tests/).
 
 ## License
 

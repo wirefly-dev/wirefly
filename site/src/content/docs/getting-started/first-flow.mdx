@@ -10,7 +10,7 @@ sensor, shows the value in the console, and puts it on a gauge on the dashboard.
 meet the four things you use all the time in Wirefly: the **palette**, the **Inspector**, **Deploy**
 and the **dashboard**.
 
-Start Wirefly on an empty project (see [Install](/wirefly/getting-started/install/)) and open
+Start Wirefly on an empty project (see [Install](/getting-started/install/)) and open
 `http://localhost:1890`. The canvas says *This flow is empty*.
 
 ## 1. Put three nodes on the canvas
@@ -100,12 +100,12 @@ Click **Done**. The gauge follows the temperature, live, every five seconds.
 ## What next
 
 - **Read a real sensor.** Replace Inject and Function with an **MQTT in** node subscribed to your
-  sensor's topic: see [Server nodes](/wirefly/guides/server-nodes/).
-- **Keep a history.** Wire the Function node to a **Chart** node as well: see [Charts](/wirefly/guides/charts/).
+  sensor's topic: see [Server nodes](/guides/server-nodes/).
+- **Keep a history.** Wire the Function node to a **Chart** node as well: see [Charts](/guides/charts/).
 - **Decide something.** A **Switch** node tests a rule — *above 26 °C*, say — and sends the messages
   that match on its first output, the others on its second.
-- **Write your own node** when a Function node gets too big: see [Node Studio](/wirefly/nodes/node-studio/).
+- **Write your own node** when a Function node gets too big: see [Node Studio](/nodes/node-studio/).
 - **Let an AI do it.** Describe the flow in words and let an AI client build it:
-  see [AI and MCP](/wirefly/guides/ai-mcp/).
+  see [AI and MCP](/guides/ai-mcp/).
 
-Every node's settings and messages are in the [Node reference](/wirefly/reference/).
+Every node's settings and messages are in the [Node reference](/reference/).

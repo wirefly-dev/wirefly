@@ -33,8 +33,8 @@ Useful options, passed with `-e NAME=value`:
 | `WIREFLY_EXAMPLE=1` | Fills an empty project with the example home-automation project. |
 | `MQTT_BROKER=host:port` | Read by the example's MQTT nodes (`${MQTT_BROKER:-localhost:1883}`); use the same `${…}` in your own settings. |
 | `WIREFLY_PORT` | The port Wirefly listens on inside the container. Default `1890`. |
-| `WIREFLY_ALLOWED_ORIGINS` | The public address when Wirefly sits behind a reverse proxy. See [Security and access](/wirefly/guides/security/). |
-| `WIREFLY_MCP_TOKEN` | A token AI clients must send. See [AI and MCP](/wirefly/guides/ai-mcp/). |
+| `WIREFLY_ALLOWED_ORIGINS` | The public address when Wirefly sits behind a reverse proxy. See [Security and access](/guides/security/). |
+| `WIREFLY_MCP_TOKEN` | A token AI clients must send. See [AI and MCP](/guides/ai-mcp/). |
 
 To update: `docker pull ghcr.io/wirefly-dev/wirefly` and start the container again. Each release also has
 its own tag (`ghcr.io/wirefly-dev/wirefly:0.6.0`) if you prefer to choose when you upgrade.
@@ -59,7 +59,7 @@ network directly, not behind Docker's bridge. Add the override file:
 docker compose -f docker-compose.yml -f docker-compose.apple-home.yml up --build
 ```
 
-More in [Apple Home](/wirefly/guides/apple-home/).
+More in [Apple Home](/guides/apple-home/).
 
 ## Without Docker
 
@@ -111,7 +111,7 @@ The first time, your system warns about an unknown publisher. **Windows**: *More
   you if it is missing.
 
 To run the desktop app from a clone of the repository instead, see
-[Running the tests](/wirefly/contributing/tests/#the-desktop-app).
+[Running the tests](/contributing/tests/#the-desktop-app).
 
 The **Desktop** category, in the desktop app only:
 
@@ -158,6 +158,6 @@ becomes `wirefly`, and the entry point group `bluenode.nodes` becomes `wirefly.n
 
 Wirefly has no login yet: anyone who can reach port 1890 can change and run your flows. Keep it on a
 network you trust, or behind a reverse proxy that asks for a password. Read
-[Security and access](/wirefly/guides/security/) before you expose it.
+[Security and access](/guides/security/) before you expose it.
 
-**Next:** [build your first flow](/wirefly/getting-started/first-flow/).
+**Next:** [build your first flow](/getting-started/first-flow/).
