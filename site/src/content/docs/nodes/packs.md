@@ -70,6 +70,13 @@ platforms = ["linux"]
 binary = "espeak-ng"           # looked for on the server: found or missing
 install = { arch = "espeak-ng", debian = "espeak-ng", fedora = "espeak-ng" }   # also brew, winget
 
+[[system]]
+name = "PortAudio"
+why = "the microphone"
+platforms = ["linux"]
+library = "portaudio"          # a shared library, as the linker names it (libportaudio.so.2): found or missing
+install = { arch = "portaudio", debian = "libportaudio2", fedora = "portaudio" }
+
 [[downloads]]                  # optional: what its nodes download later
 what = "Whisper model"
 size = "75 MB to 3 GB"
@@ -92,8 +99,16 @@ An unknown key is refused, so a typo shows in the preview. More about each part:
 - **`package`** — the one Python package it ships; its name must not be one an installed module already
   uses, and no other root folder may be a package.
 - a **`widgets/`** folder — [custom widgets](/nodes/widgets/) for its nodes.
+- **`binary`, `library`** — how the preview tells whether a `[[system]]` need is there: a command on the
+  `PATH`, a shared library where the system's linker finds it (Python's `ctypes.util.find_library`: on macOS,
+  the standard folders only, not Homebrew's). With both, both must be found; with neither, the preview shows
+  the install command only.
 - **`[tests]`** — test flows: small flows that check the nodes for real (an inject, the nodes, a Function
-  comparing the result, a light on a Tests page). Every pack should ship some.
+  comparing the result, a light on a Tests page). Every pack should ship some. Once the pack is installed,
+  **Manage palette › Packs** lists its test tabs with the text of their first comment: **Import** adds one
+  to the project and deploys it, with the tabs it uses (a node of theirs named in its settings) and its
+  widgets on their dashboard page. A tab id or node id the project already uses is refused, never renamed;
+  importing a tab again replaces it.
 
 ### Dependencies on another machine
 

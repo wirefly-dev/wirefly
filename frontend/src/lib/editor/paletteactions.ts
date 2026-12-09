@@ -32,8 +32,10 @@ export interface SystemNeed {
   why: string;
   platforms: string[] | null;
   binary: string | null;
+  /** a shared library looked for (portaudio for libportaudio.so, .dylib or .dll) */
+  library: string | null;
   install: Record<string, string>;
-  /** the binary was found on the server (null: the manifest names none to look for) */
+  /** the binary and the library were found on the server (null: the manifest names neither) */
   found: boolean | null;
   /** the command that installs it on this computer, when the manifest names its package here */
   command: string | null;
@@ -128,6 +130,22 @@ export interface Pack {
   deps_error: string | null;
 }
 
+/** One tab of a pack's test project, as the Packs tab lists it. */
+export interface PackTest {
+  id: string;
+  label: string;
+  /** its first comment, in one paragraph */
+  description: string;
+  nodes: number;
+  /** the lights it sets (one per check) */
+  checks: number;
+  /** the other test tabs it needs, imported with it */
+  uses: { id: string; label: string }[];
+  /** new: not in the project; imported: imported from the pack; taken: the project has a tab of that id of its own */
+  state: 'new' | 'imported' | 'taken';
+  detail: string;
+}
+
 export interface DuplicateResult {
   name: string;
   type: string;
@@ -150,6 +168,9 @@ export const palette = {
     api.post<{ pack: string; commit: string; types: string[]; restart: boolean }>(`/api/palette/packs/${seg(pack)}/update`, { token }),
   removePack: (pack: string) => api.del<{ ok: boolean; restart: boolean }>(`/api/palette/packs/${seg(pack)}`),
   retryDeps: (pack: string) => api.post<Pack>(`/api/palette/packs/${seg(pack)}/deps/retry`),
+  tests: (pack: string) => api.get<{ tabs: PackTest[] }>(`/api/palette/packs/${seg(pack)}/tests`),
+  importTest: (pack: string, tab: string) =>
+    api.post<{ tabs: string[]; rev: number; errors: Record<string, string> }>(`/api/palette/packs/${seg(pack)}/tests/${seg(tab)}`),
   duplicate: (type: string, label: string) => api.post<DuplicateResult>('/api/palette/duplicate', { type, label }),
 };
 

@@ -203,6 +203,43 @@ def test_describe_fills_title_found_and_command() -> None:
     assert install_command(m.system[0], "debian") is None and install_command(m.system[0], None) is None
 
 
+
+def test_a_library_is_looked_for_where_the_linker_finds_it() -> None:
+    m = parse_manifest(
+        toml(
+            rest=(
+                '[[system]]\nname = "PortAudio"\nwhy = "microphone"\nlibrary = "portaudio"\n'
+                '[[system]]\nname = "both"\nwhy = "x"\nbinary = "tool"\nlibrary = "tool"\n'
+            )
+        )
+    )
+    seen: list[str] = []
+
+    def libs(found: set[str]):
+        return lambda name: seen.append(name) or (f"lib{name}.so.2" if name in found else None)
+
+    on_path = lambda name: f"/usr/bin/{name}"  # noqa: E731
+    d = describe(m, platform="linux", which=on_path, find_library=libs({"portaudio"}))
+    assert [n["found"] for n in d["system"]] == [True, False] and d["system"][0]["library"] == "portaudio"
+    assert seen == ["portaudio", "tool"]
+    assert describe(m, platform="linux", which=lambda name: None, find_library=libs({"portaudio", "tool"}))["system"][1]["found"] is False
+    assert describe(m, platform="linux", which=on_path, find_library=libs({"tool"}))["system"][0]["found"] is False
+
+
+@pytest.mark.parametrize("library", ["/usr/lib/libportaudio.so", "a b", "", "-x"])
+def test_a_library_is_a_name(library: str) -> None:
+    with pytest.raises(ManifestError) as err:
+        parse_manifest(toml(rest=f'[[system]]\nname = "x"\nwhy = "y"\nlibrary = "{library}"\n'))
+    assert "system[1].library: a library name" in str(err.value.problems)
+
+
+def test_a_real_library_is_found() -> None:
+    """The C library is everywhere Wirefly runs; the default lookup is ctypes'."""
+    from wirefly.palette.manifest import found_here, SystemNeed
+
+    assert found_here(SystemNeed(name="libc", why="x", library="c")) is True
+    assert found_here(SystemNeed(name="none", why="x", library="no-such-library-anywhere")) is False
+
 # ---- the checks list
 
 
