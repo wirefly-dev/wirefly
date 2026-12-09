@@ -429,7 +429,10 @@ def main(argv: list[str] | None = None) -> int:
 
         desktop_system.DIALOGS = PywebviewDialogs()  # the Ask node's windows
         sock = bind_socket("0.0.0.0" if args.lan else "127.0.0.1", args.port)
-        app = create_app(project, ui.resolve(), registry)
+        from ..auth import AuthConfig
+
+        # this computer (the window) needs no sign-in; other devices (--lan) do
+        app = create_app(project, ui.resolve(), registry, auth=AuthConfig(enabled=True, trust_loopback=True))
         show_hook: list[Callable[[], None]] = [lambda: None]  # set once the window exists
         add_show_route(app, lambda: show_hook[0]())
         server = EmbeddedServer(app, sock)

@@ -9,6 +9,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Called when the API says the session is gone (401 "sign in first"): the sign-in screen comes back. */
+export const signedOut = { handler: (_setup: boolean) => {} };
+
 async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const res = await fetch(path, {
     method,
@@ -21,6 +24,7 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
     try {
       const j = await res.json();
       detail = typeof j.detail === 'string' ? j.detail : JSON.stringify(j.detail ?? j);
+      if (res.status === 401 && j.signed_in === false) signedOut.handler(!!j.setup);
     } catch {}
     throw new ApiError(res.status, detail);
   }

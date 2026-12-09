@@ -21,6 +21,7 @@ dependencies = [
     "regex>=2024.11",
     "uvicorn[standard]>=0.54.0",
     "watchfiles>=1.0",
+    "webauthn>=2.5",
     "websockets>=15",
 ]
 

@@ -12,7 +12,8 @@ the MCP server on one port, **1890**. Pick the way to run it that suits you.
 docker run -p 1890:1890 -v wirefly-data:/data ghcr.io/wirefly-dev/wirefly
 ```
 
-Open `http://localhost:1890`. The image runs on `amd64` and `arm64` (a 64-bit Raspberry Pi works).
+Wirefly prints a link to create your first account: `docker logs <container>` shows it (see
+[Security and access](/guides/security/)). The image runs on `amd64` and `arm64` (a 64-bit Raspberry Pi works).
 
 Your project — flows, dashboard layout, your own nodes — lives in `/data`. The `-v wirefly-data:/data`
 part keeps it in a Docker volume, so it survives updates. To keep it in a folder you can see and back up,
@@ -34,7 +35,9 @@ Useful options, passed with `-e NAME=value`:
 | `MQTT_BROKER=host:port` | Read by the example's MQTT nodes (`${MQTT_BROKER:-localhost:1883}`); use the same `${…}` in your own settings. |
 | `WIREFLY_PORT` | The port Wirefly listens on inside the container. Default `1890`. |
 | `WIREFLY_ALLOWED_ORIGINS` | The public address when Wirefly sits behind a reverse proxy. See [Security and access](/guides/security/). |
-| `WIREFLY_MCP_TOKEN` | A token AI clients must send. See [AI and MCP](/guides/ai-mcp/). |
+| `WIREFLY_AUTH=off` | Starts without accounts and sign-in. See [Security and access](/guides/security/). |
+| `WIREFLY_AUTH_FILE` | Where accounts are kept. Default `auth.yaml` in the project. |
+| `WIREFLY_MCP_TOKEN` | A fixed token AI clients may send to `/mcp`, besides access tokens. See [AI and MCP](/guides/ai-mcp/). |
 
 To update: `docker pull ghcr.io/wirefly-dev/wirefly` and start the container again. Each release also has
 its own tag (`ghcr.io/wirefly-dev/wirefly:0.6.0`) if you prefer to choose when you upgrade.
@@ -156,8 +159,8 @@ becomes `wirefly`, and the entry point group `bluenode.nodes` becomes `wirefly.n
 
 ## Before you open it to your network
 
-Wirefly has no login yet: anyone who can reach port 1890 can change and run your flows. Keep it on a
-network you trust, or behind a reverse proxy that asks for a password. Read
-[Security and access](/guides/security/) before you expose it.
+Anyone with an account can change and run your flows, and flows run with the machine's rights. Keep
+Wirefly on a network you trust, or behind a reverse proxy with HTTPS, and turn on two-factor
+authentication or passkeys. Read [Security and access](/guides/security/) before you expose it.
 
 **Next:** [build your first flow](/getting-started/first-flow/).

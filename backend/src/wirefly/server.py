@@ -37,6 +37,9 @@ from .importers.nodered import convert as convert_node_red
 from .jsonutil import jsonable
 from .palette.routes import register as palette_register
 from .palette.updates import UpdateChecker
+from .auth import Auth, AuthConfig
+from .auth.middleware import AuthGate
+from .auth.routes import register as auth_register
 from .palette.startup import ensure_deps, swap_pending, waiting_packs
 from .project import ID_PATTERN, Project
 from .registry import Registry, default_registry
@@ -358,7 +361,7 @@ def same_origin(headers: Any) -> bool:
 
 class _McpEndpoint:
     """ASGI wrapper of the MCP app: one endpoint at /mcp (with or without the trailing slash), and the
-    optional bearer token."""
+    optional bearer token (a signed-in account, or an access token, gets in as well)."""
 
     def __init__(self, inner: Any, token: str | None) -> None:
         self.inner = inner
@@ -366,7 +369,7 @@ class _McpEndpoint:
 
     async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
         if scope["type"] == "http":
-            if self.token is not None:
+            if self.token is not None and not (scope.get("wirefly.who") or {}).get("user"):
                 auth = dict(scope.get("headers") or []).get(b"authorization", b"").decode("latin-1")
                 if not secrets.compare_digest(auth, f"Bearer {self.token}"):
                     body = b'{"detail": "missing or wrong MCP token"}'
@@ -377,7 +380,9 @@ class _McpEndpoint:
         await self.inner(scope, receive, send)
 
 
-def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry | None = None) -> FastAPI:
+def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry | None = None, auth: AuthConfig | None = None) -> FastAPI:
+    """The Wirefly app of a project. `auth`: how sign-in works (None: no sign-in, as for tests and embedding;
+    `wirefly run` asks for it)."""
     registry = registry or default_registry()
     runtime = Runtime(registry)
     runtime.project_root = project_dir
@@ -387,6 +392,15 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     runtime.widget_exists = widgets.exists
     watchdog = LoopWatchdog(runtime)
     updates = UpdateChecker(studio, runtime.bus.emit, lambda: UPDATE_EVERY[read_settings(project.settings()).pack_updates])
+    auth_file = Path(os.environ["WIREFLY_AUTH_FILE"]) if os.environ.get("WIREFLY_AUTH_FILE") else project_dir / "auth.yaml"
+    auth_service = Auth(auth_file, auth or AuthConfig(enabled=False))
+
+    async def remind_setup() -> None:
+        """Until the first account exists, say again now and then where to create it."""
+        # the desktop app: its window needs no account (one is made in Settings › Users, for other devices)
+        while auth_service.needs_setup() and auth_service.setup_code and not auth_service.config.trust_loopback:
+            log.warning("No account yet: create the first one at /#/setup?code=%s (this code changes at each start)", auth_service.setup_code)
+            await asyncio.sleep(600)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):  # noqa: ANN202
@@ -403,8 +417,10 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         # packs whose dependencies are not installed for this machine: install them, then start their nodes
         installing = asyncio.create_task(install_waiting(waiting_packs(studio)))
         updates.start()
+        reminding = asyncio.create_task(remind_setup())
         async with app.state.mcp.session_manager.run():
             yield
+        reminding.cancel()
         await updates.stop()
         installing.cancel()
         with contextlib.suppress(asyncio.CancelledError, Exception):  # logged where it happened
@@ -812,7 +828,13 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         await node.handle(socket)
 
     # ---- the editor/dashboard UI -------------------------------------------
+    # ---- sign-in: its routes come before the UI's mount at "/", which would catch them; the gate is the
+    # outermost layer (before HTTP-in endpoints and WebSocket routes)
+    auth_register(app, auth_service)
+
     if ui_dir and (ui_dir / "index.html").exists():
         app.mount("/", StaticFiles(directory=ui_dir, html=True), name="ui")
 
+    app.add_middleware(AuthGate, auth=auth_service, mcp_token=os.environ.get("WIREFLY_MCP_TOKEN") or None)
+    app.state.auth = auth_service
     return app

@@ -30,6 +30,10 @@ SAFE_GETS = {
     "/api/palette/packs/{pack}/tests",
     "/api/palette/updates",
     "/api/settings",
+    "/api/health",
+    "/api/auth/status",  # reads; may drop an expired session (bookkeeping)
+    "/api/account",
+    "/api/users",
 }
 
 
