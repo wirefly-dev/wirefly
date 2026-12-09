@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Workflow, LayoutDashboard, Moon, Sun, Search, Rocket, Check, Code2, Settings } from '@lucide/svelte';
+  import { Workflow, LayoutDashboard, Moon, Sun, Search, Rocket, Check, Code2, Settings, LogOut } from '@lucide/svelte';
   import { untrack } from 'svelte';
   import { ApiError } from './lib/api';
   import { ui } from './lib/stores/ui.svelte';
@@ -13,6 +13,8 @@
   import ManagePalette from './lib/editor/ManagePalette.svelte';
   import SettingsDialog from './lib/SettingsDialog.svelte';
   import { packUpdates } from './lib/stores/updates.svelte';
+  import { auth } from './lib/stores/auth.svelte';
+  import SignIn from './lib/auth/SignIn.svelte';
   import Toasts from './lib/Toasts.svelte';
   import { preloadMonaco } from './lib/editor/monaco';
   import { api } from './lib/api';
@@ -27,6 +29,8 @@
 
   // updates found while no editor was open: announced once, then followed on the live connection
   packUpdates.load().then((fresh) => live.announceUpdates(fresh)).catch(() => {});
+
+  let accountOpen = $state(false);
 
   let project = $state('');
   api.get<{ name: string }>('/api/info').then((i) => (project = i.name)).catch(() => {});
@@ -82,7 +86,7 @@
   }
 </script>
 
-<svelte:window {onkeydown} />
+<svelte:window {onkeydown} onclick={(e) => accountOpen && !(e.target as Element).closest?.('.account') && (accountOpen = false)} />
 
 <div class="shell" class:kiosk={ui.kiosk && ui.view === 'dashboard'}>
   {#if !(ui.kiosk && ui.view === 'dashboard')}
@@ -121,6 +125,22 @@
       <button class="btn btn-ghost btn-icon" onclick={() => (ui.settingsOpen = true)} aria-label="Settings" title="Settings">
         <Settings size={16} />
       </button>
+      {#if auth.status?.user}
+        <div class="account">
+          <button class="avatar" aria-label="Account: {auth.status.user}" title={auth.status.user} aria-expanded={accountOpen} onclick={() => (accountOpen = !accountOpen)}>
+            {auth.status.user.slice(0, 1).toUpperCase()}
+          </button>
+          {#if accountOpen}
+            <div class="account-menu" role="menu">
+              <div class="who">Signed in as <strong>{auth.status.user}</strong></div>
+              <button role="menuitem" onclick={() => ((accountOpen = false), (ui.settingsSection = 'account'), (ui.settingsOpen = true))}
+                ><Settings size={14} /> Account settings</button
+              >
+              <button role="menuitem" onclick={() => auth.signOut()}><LogOut size={14} /> Sign out</button>
+            </div>
+          {/if}
+        </div>
+      {/if}
       <button
         class="btn deploy"
         class:btn-primary={flows.dirty}
@@ -158,6 +178,9 @@
 {/if}
 {#if ui.manageTab}
   <ManagePalette initial={ui.manageTab} onclose={() => (ui.manageTab = null)} />
+{/if}
+{#if auth.expired}
+  <SignIn overlay ondone={() => {}} />
 {/if}
 {#if ui.settingsOpen}
   <SettingsDialog onclose={() => (ui.settingsOpen = false)} />
@@ -359,5 +382,60 @@
     .seg-thumb {
       transform: translateX(calc(var(--i) * 96px));
     }
+  }
+  .account {
+    position: relative;
+  }
+  .avatar {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--accent-contrast);
+    font-size: var(--text-sm);
+    font-weight: 650;
+    cursor: pointer;
+  }
+  .avatar:hover {
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  .account-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 60;
+    min-width: 200px;
+    padding: var(--space-1);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: var(--shadow-md);
+  }
+  .account-menu .who {
+    padding: 6px 10px 8px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: var(--space-1);
+    color: var(--text-2);
+    font-size: var(--text-xs);
+  }
+  .account-menu button {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--text);
+    font-size: var(--text-sm);
+    text-align: left;
+    cursor: pointer;
+  }
+  .account-menu button:hover {
+    background: var(--surface-hover);
   }
 </style>

@@ -48,6 +48,6 @@ VOLUME /data
 EXPOSE 1890
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
-    CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"WIREFLY_PORT\") or os.environ.get(\"BLUENODE_PORT\") or 1890}/api/info', timeout=4)"
+    CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"WIREFLY_PORT\") or os.environ.get(\"BLUENODE_PORT\") or 1890}/api/health', timeout=4)"
 
 ENTRYPOINT ["wirefly-entrypoint"]

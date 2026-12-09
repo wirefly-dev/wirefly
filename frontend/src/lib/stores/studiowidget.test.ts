@@ -1,6 +1,9 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { studio } from './studio.svelte';
 
+// the real live store pulls in the UI store, which reads window and location
+vi.mock('./live.svelte', () => ({ live: {} }));
+
 afterEach(() => vi.unstubAllGlobals());
 
 test('clicking the widget being edited keeps its unsaved changes', async () => {

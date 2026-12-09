@@ -64,7 +64,10 @@ def test_cli_serves_on_the_old_port(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     monkeypatch.delenv("WIREFLY_PORT")
     monkeypatch.setenv("BLUENODE_PORT", "1977")
     monkeypatch.setattr(sys, "argv", ["wirefly", "run", str(tmp_path / "home")])
-    monkeypatch.setattr(wirefly.server, "create_app", lambda *a, **k: "app")
+    from types import SimpleNamespace
+
+    app = SimpleNamespace(state=SimpleNamespace(auth=SimpleNamespace(setup_code=None, needs_setup=lambda: False)))
+    monkeypatch.setattr(wirefly.server, "create_app", lambda *a, **k: app)
     monkeypatch.setattr(uvicorn, "run", lambda app, **k: served.update(k))
     cli.main()
     assert served["port"] == 1977
