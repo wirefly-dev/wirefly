@@ -8,10 +8,10 @@ palette's **Servers** category. Nodes that need it are wired to it with a **serv
 
 ## Connect MQTT nodes to a broker
 
-1. Drop an [MQTT broker](/wirefly/reference/servers/mqtt-broker/) node and set its address
-   (`localhost:1883`, or `${MQTT_BROKER:-localhost:1883}` to take it from a [variable](/wirefly/guides/variables/)).
-2. Drop [MQTT in](/wirefly/reference/network/mqtt-in/) nodes (subscribe to a topic) and
-   [MQTT out](/wirefly/reference/network/mqtt-out/) nodes (publish).
+1. Drop an [MQTT broker](/reference/servers/mqtt-broker/) node and set its address
+   (`localhost:1883`, or `${MQTT_BROKER:-localhost:1883}` to take it from a [variable](/guides/variables/)).
+2. Drop [MQTT in](/reference/network/mqtt-in/) nodes (subscribe to a topic) and
+   [MQTT out](/reference/network/mqtt-out/) nodes (publish).
 3. Wire each MQTT node's **broker** port — the diamond at its top — to the broker's diamond, at its
    bottom. The dashed wire says, on the canvas, which node uses which server. Deploy.
 

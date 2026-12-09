@@ -17,7 +17,7 @@ https://github.com/wirefly-dev/wirefly-apple-home
 
 Check the preview — the code, and the Python packages it installs (HAP-python and what it needs) — then
 **Install**. The nodes appear in the palette's **Home** category. More on packs in
-[Packs and Manage palette](/wirefly/nodes/packs/).
+[Packs and Manage palette](/nodes/packs/).
 
 ## Network
 

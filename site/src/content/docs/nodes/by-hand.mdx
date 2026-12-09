@@ -8,7 +8,7 @@ import multiply from '../../../snippets/multiply.py?raw';
 import ticker from '../../../snippets/ticker.py?raw';
 
 A node is a Python class that inherits from `Node`. Put the file in your project's `nodes/` folder — or
-write it in the [Node Studio](/wirefly/nodes/node-studio/), which does that for you — and it appears in
+write it in the [Node Studio](/nodes/node-studio/), which does that for you — and it appears in
 the palette.
 
 <Code code={multiply} lang="python" title="nodes/multiply.py" />
@@ -51,18 +51,18 @@ class Config(Node.Config):
 
 `check=` takes a shortcut — `lowercase`, `uppercase`, `letters`, `digits`, `alphanumeric`, `slug`,
 `identifier`, `ipv4`, `hostname`, `required` — or a list of them; `regex=` a pattern the whole value must
-match; `hint=` the help shown under the field. The [Node API](/wirefly/nodes/node-api/) lists the other
+match; `hint=` the help shown under the field. The [Node API](/nodes/node-api/) lists the other
 field helpers (multi-line text, fields shown only when another field has a value…).
 
 ## Errors
 
 An exception in `on_message` is an error: Wirefly reports it under the node, a
-[Catch](/wirefly/reference/common/catch/) node can handle it, and the node keeps running for the next
+[Catch](/reference/common/catch/) node can handle it, and the node keeps running for the next
 message.
 
 ## Package it
 
-Several nodes, to share? Put them in a git repository and install it as a [pack](/wirefly/nodes/packs/),
+Several nodes, to share? Put them in a git repository and install it as a [pack](/nodes/packs/),
 or make a Python package with an entry point:
 
 ```toml
