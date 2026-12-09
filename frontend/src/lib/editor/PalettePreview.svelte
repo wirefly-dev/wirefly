@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { TriangleAlert, CircleCheck, CircleX } from '@lucide/svelte';
+  import { TriangleAlert, CircleCheck, CircleX, CircleMinus, ExternalLink } from '@lucide/svelte';
   import CodeEditor from './CodeEditor.svelte';
+  import { CHECK_WORDS, detailLines, packHeading, updateChanges } from './packchecks';
   import type { Preview } from './paletteactions';
 
   let {
@@ -22,6 +23,8 @@
       ? preview.name
       : [preview.url, preview.ref ? `@ ${preview.ref}` : '', preview.commit ? `· ${preview.commit.slice(0, 10)}` : ''].filter(Boolean).join(' '),
   );
+  const heading = $derived(preview.manifest ? packHeading(preview.name, preview.manifest) : null);
+  const changes = $derived(preview.kind === 'update' ? updateChanges(preview) : []);
 </script>
 
 <div class="preview">
@@ -30,7 +33,49 @@
     <span class="mono src" title={source}>{source}</span>
   </div>
 
+  {#if heading && preview.manifest}
+    <header class="pack">
+      <div class="title">
+        <span class="pack-title">{heading.title}</span>
+        <span class="mono muted">{heading.version}</span>
+        <span class="badge">{heading.license}</span>
+        {#if preview.manifest.pack.homepage}
+          <a class="home" href={preview.manifest.pack.homepage} target="_blank" rel="noopener noreferrer"><ExternalLink size={12} /> homepage</a>
+        {/if}
+      </div>
+      <p class="desc">{preview.manifest.pack.description}</p>
+      {#if preview.manifest.pack.authors.length}<p class="muted">by {preview.manifest.pack.authors.join(', ')}</p>{/if}
+      {#each changes as c (c)}<p class="change">{c}</p>{/each}
+    </header>
+  {/if}
+
   <p class="warning"><TriangleAlert size={15} /><span>{preview.warning}</span></p>
+
+  {#if preview.checks?.length}
+    <ul class="checks" aria-label="Checks">
+      {#each preview.checks as c (c.id)}
+        <li class="state-{c.state}">
+          <span class="icon" title={CHECK_WORDS[c.state]}>
+            {#if c.state === 'ok'}<CircleCheck size={14} />{:else if c.state === 'warning'}<TriangleAlert size={14} />{:else if c.state === 'error'}<CircleX size={14} />{:else}<CircleMinus size={14} />{/if}
+            <span class="sr">{CHECK_WORDS[c.state]}</span>
+          </span>
+          <div class="check-body">
+            <span class="check-label">{c.label}</span>
+            {#each detailLines(c.detail) as line, i (i)}<span class="check-detail">{line}</span>{/each}
+          </div>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+
+  {#if preview.manifest?.downloads.length}
+    <div class="changed">
+      <span class="label">Downloaded later by its nodes</span>
+      <ul>
+        {#each preview.manifest.downloads as d (d.what)}<li>{d.what} <span class="kb">{d.size}</span>{#if d.when}<span class="kb">· {d.when}</span>{/if}</li>{/each}
+      </ul>
+    </div>
+  {/if}
 
   {#if preview.widgets?.length}
     <div class="changed">
@@ -40,7 +85,7 @@
       </ul>
     </div>
   {/if}
-  {#if preview.requirements?.length || preview.package}
+  {#if preview.requirements?.length || preview.restart}
     <div class="changed">
       {#if preview.requirements?.length}
         <span class="label">
@@ -49,9 +94,6 @@
         <ul>
           {#each preview.requirements as r (r)}<li class="mono">{r}</li>{/each}
         </ul>
-      {/if}
-      {#if preview.package}
-        <p class="none">Python package shipped with the pack: <span class="mono">{preview.package}</span></p>
       {/if}
       {#if preview.restart}
         <p class="removed">
@@ -116,14 +158,15 @@
       <CodeEditor value={f.code} onchange={() => {}} height={220} readonly />
     </section>
   {:else}
-    <p class="none">Nothing to install: no node file found.</p>
+    {#if !preview.checks}<p class="none">Nothing to install: no node file found.</p>{/if}
   {/each}
 
-  {#if !preview.ok}
+  {#if !preview.ok && !preview.summary}
     <p class="refused">Not installable as it is: fix the problems in the repository or file first.</p>
   {/if}
 
   <div class="actions">
+    {#if preview.summary}<span class="summary" class:refused={!preview.ok}>{preview.summary}</span>{/if}
     <button class="btn btn-ghost" onclick={oncancel} disabled={busy}>Cancel</button>
     <button class="btn btn-primary" onclick={onconfirm} disabled={!preview.ok || busy}>{busy ? 'Working…' : confirmLabel}</button>
   </div>
@@ -268,7 +311,116 @@
   .actions {
     display: flex;
     justify-content: flex-end;
+    align-items: center;
     gap: var(--space-2);
+  }
+  .summary {
+    margin-right: auto;
+    color: var(--ok);
+    font-weight: 600;
+  }
+  .summary.refused {
+    color: var(--danger);
+  }
+  .pack {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .pack .title {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .pack-title {
+    font-size: var(--text-md, 1rem);
+    font-weight: 700;
+  }
+  .badge {
+    padding: 0 6px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    font-size: var(--text-xs);
+    color: var(--text-2);
+  }
+  .home {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: var(--text-xs);
+    color: var(--accent);
+  }
+  .desc,
+  .change,
+  .pack .muted {
+    margin: 0;
+  }
+  .desc {
+    color: var(--text-2);
+  }
+  .change {
+    font-size: var(--text-xs);
+    color: var(--text-2);
+  }
+  .checks {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    list-style: none;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+  }
+  .checks li {
+    display: flex;
+    gap: var(--space-2);
+    align-items: flex-start;
+    padding: 2px 0;
+  }
+  .checks .icon {
+    flex: none;
+    display: inline-flex;
+    margin-top: 2px;
+  }
+  .checks li.state-ok .icon {
+    color: var(--ok);
+  }
+  .checks li.state-warning .icon {
+    color: var(--warn);
+  }
+  .checks li.state-error .icon {
+    color: var(--danger);
+  }
+  .checks li.state-skipped {
+    color: var(--text-3);
+  }
+  .check-label {
+    color: var(--text);
+  }
+  .checks li.state-skipped .check-label {
+    color: var(--text-3);
+  }
+  .check-body {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .check-detail {
+    font-size: var(--text-xs);
+    color: var(--text-2);
+    overflow-wrap: anywhere;
+  }
+  .checks li.state-error .check-detail {
+    color: var(--danger);
+  }
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
   }
   .kb {
     color: var(--text-3);

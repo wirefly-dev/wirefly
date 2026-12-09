@@ -160,6 +160,9 @@ def test_duplicate_route_saves_a_project_node_and_a_pack_node(tmp_path) -> None:
         '    """Shouts the payload."""\n\n    type = "shout"\n    label = "Shout"\n\n'
         "    async def on_message(self, msg, send):\n        msg['payload'] = str(msg['payload']).upper()\n        await send(msg)\n"
     )
+    from .test_git import manifest
+
+    (pack / "wirefly-pack.toml").write_text(manifest("demo", ["shout.py"]))
     with TestClient(create_app(tmp_path, registry=default_registry())) as client:
         types = {t["type"]: t for t in client.get("/api/node-types").json()}
         assert types["shout"]["source"] == "pack" and types["shout"]["pack"] == "demo"

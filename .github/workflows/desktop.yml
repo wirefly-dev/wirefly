@@ -175,7 +175,18 @@ jobs:
               for path, text in files.items():
                   z.writestr(path, text)
           EOF
-          echo "wirefly-smoke-dep==1.0" > "$PROJECT/nodes/packs/smoke/requirements.txt"
+          cat > "$PROJECT/nodes/packs/smoke/wirefly-pack.toml" <<'EOF'
+          [pack]
+          name = "smoke"
+          version = "1.0"
+          description = "Desktop smoke test: a pack with a dependency"
+          license = "MIT"
+          wirefly = ">=0.1"
+          [python]
+          requires = ["wirefly-smoke-dep==1.0"]
+          [nodes]
+          files = ["smoke.py"]
+          EOF
           cat > "$PROJECT/nodes/packs/smoke/smoke.py" <<'EOF'
           import wirefly_smoke_dep
           from wirefly.node import Node

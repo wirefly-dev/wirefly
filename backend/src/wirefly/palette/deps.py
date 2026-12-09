@@ -1,4 +1,4 @@
-"""A pack's Python dependencies: `requirements.txt` at the root of its repository.
+"""A pack's Python dependencies: `[python].requires` in its manifest (`wirefly-pack.toml`).
 
 They are installed into the project, never into Wirefly's environment:
 `nodes/packs/.deps/<pack>/<tag>/`, where `<tag>` names the interpreter and the platform (compiled packages
@@ -36,7 +36,6 @@ from pathlib import Path
 from packaging.requirements import InvalidRequirement, Requirement
 from packaging.utils import canonicalize_name
 
-REQUIREMENTS_FILE = "requirements.txt"
 DEPS_DIR = ".deps"
 MARKER = ".wirefly-deps.json"
 BUNDLED_FILE = "bundled-packages.txt"  # in the desktop app's bundle folder, written at build time
@@ -54,24 +53,19 @@ class DepsUnavailable(RuntimeError):
     """This Wirefly cannot install dependencies: no uv, no pip, or the standalone build (503)."""
 
 
-def parse_requirements(text: str) -> list[str]:
-    """The requirement lines, normalised. ValueError names the first line that is not a named package."""
-    out = []
-    for n, raw in enumerate(text.splitlines(), 1):
-        line = raw.split("#", 1)[0].strip() if not raw.lstrip().startswith("#") else ""
-        if not line:
-            continue
-        error = f"requirements.txt line {n}: only package names with versions are accepted ({raw.strip()!r})"
-        if line.startswith("-"):
-            raise ValueError(error)
-        try:
-            req = Requirement(line)
-        except InvalidRequirement as exc:
-            raise ValueError(error) from exc
-        if req.url:
-            raise ValueError(error)
-        out.append(str(req))
-    return out
+def parse_requirement(entry: str) -> str:
+    """One requirement, normalised. ValueError when it is not a named package with versions."""
+    error = f"only package names with versions are accepted ({entry.strip()!r})"
+    line = entry.strip()
+    if not line or line.startswith("-") or "#" in line:
+        raise ValueError(error)
+    try:
+        req = Requirement(line)
+    except InvalidRequirement as exc:
+        raise ValueError(error) from exc
+    if req.url:
+        raise ValueError(error)
+    return str(req)
 
 
 def requirements_hash(reqs: list[str]) -> str:
