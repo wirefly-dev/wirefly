@@ -466,7 +466,7 @@ def test_password_is_in_secrets_yaml_not_in_the_flow_file(tmp_path: Path) -> Non
     secrets = tmp_path / "secrets.yaml"
     assert yaml.safe_load(secrets.read_text()) == {"b": {"password": "s3cret"}}
     assert stat.S_IMODE(os.stat(secrets).st_mode) == 0o600
-    assert (tmp_path / ".gitignore").read_text().splitlines() == ["secrets.yaml"]
+    assert (tmp_path / ".gitignore").read_text().splitlines() == ["/secrets.yaml"]
 
     loaded = Project(tmp_path, PROJECT_REG).load_flows()
     assert loaded[0].nodes[0].config["password"] == "s3cret"
@@ -492,7 +492,7 @@ def test_gitignore_gets_secrets_yaml_once_and_keeps_other_lines(tmp_path: Path) 
     proj.save_flows([tab(broker_node("b", password="s3cret"))])
     proj.save_flows([tab(broker_node("b", password="other"))])
     lines = (tmp_path / ".gitignore").read_text().splitlines()
-    assert lines == ["node_modules", "*.pyc", "secrets.yaml"]
+    assert lines == ["node_modules", "*.pyc", "/secrets.yaml"]
 
 
 def test_env_placeholder_password_stays_in_the_flow_file(tmp_path: Path) -> None:
