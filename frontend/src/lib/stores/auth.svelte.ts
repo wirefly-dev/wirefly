@@ -12,7 +12,17 @@ export interface AuthStatus {
   local: boolean;
   /** a first password, given by someone else, to change before anything else */
   must_change: boolean;
+  /** admin: everything; dashboard: the dashboard, widgets included; view: the dashboard, read only */
+  role: Role | null;
 }
+
+export type Role = 'admin' | 'dashboard' | 'view';
+
+export const ROLES: { id: Role; label: string; hint: string }[] = [
+  { id: 'admin', label: 'Admin', hint: 'Everything: flows, dashboard, Studio, settings, accounts' },
+  { id: 'dashboard', label: 'Dashboard', hint: 'The dashboard only; its buttons, switches and sliders work' },
+  { id: 'view', label: 'Read only', hint: 'The dashboard only, to look at' },
+];
 
 export interface LoginResult {
   done: boolean;
@@ -49,7 +59,7 @@ export interface TokenInfo {
 
 export interface AccountInfo {
   name: string;
-  role: string;
+  role: Role;
   must_change: boolean;
   totp: boolean;
   recovery_left: number;
@@ -60,7 +70,7 @@ export interface AccountInfo {
 
 export interface UserInfo {
   name: string;
-  role: string;
+  role: Role;
   created: number;
   two_factor: string[];
   must_change: boolean;
@@ -77,6 +87,16 @@ class Auth {
       if (this.status?.signed_in) this.expired = true;
       if (this.status) this.status = { ...this.status, signed_in: false, setup };
     };
+  }
+
+  /** may use the whole app (and not only the dashboard) */
+  get admin(): boolean {
+    return (this.status?.role ?? 'admin') === 'admin';
+  }
+
+  /** the dashboard's widgets act on the flows for this account (not read only) */
+  get canAct(): boolean {
+    return this.status?.role !== 'view';
   }
 
   async load(): Promise<AuthStatus> {
@@ -115,7 +135,8 @@ export const authApi = {
   tokenRemove: (id: string) => api.del<{ ok: boolean }>(`/api/account/tokens/${encodeURIComponent(id)}`),
 
   users: () => api.get<UserInfo[]>('/api/users'),
-  userAdd: (name: string, password: string) => api.post<{ name: string }>('/api/users', { name, password }),
+  userAdd: (name: string, password: string, role: Role) => api.post<{ name: string }>('/api/users', { name, password, role }),
+  userRole: (name: string, role: Role) => api.put<{ ok: boolean }>(`/api/users/${encodeURIComponent(name)}/role`, { role }),
   userRemove: (name: string) => api.del<{ ok: boolean }>(`/api/users/${encodeURIComponent(name)}`),
   userReset2fa: (name: string) => api.post<{ ok: boolean }>(`/api/users/${encodeURIComponent(name)}/reset-2fa`),
 };

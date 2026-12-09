@@ -24,6 +24,7 @@ async function bootstrap() {
       mount(SignIn, { target, props: { ondone: () => location.reload() } });
       return;
     }
+    if (!auth.admin) ui.keepToDashboard();
   } catch (e) {
     mount(Offline, { target, props: { error: e instanceof Error ? e.message : String(e) } });
     return;

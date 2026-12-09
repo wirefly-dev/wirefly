@@ -329,6 +329,7 @@
     {/if}
   </section>
 
+  {#if account.role === 'admin'}
   <section>
     <div class="where"><KeySquare size={14} /> Access tokens</div>
     <p class="muted small">
@@ -364,6 +365,7 @@
       <button class="btn btn-sm" disabled={busy}><Plus size={13} /> Create</button>
     </form>
   </section>
+  {/if}
 {:else if error}
   <p class="error" role="alert">{error}</p>
 {:else}

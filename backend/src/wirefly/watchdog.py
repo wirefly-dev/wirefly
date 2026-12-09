@@ -105,6 +105,6 @@ class LoopWatchdog:
             log.warning("node %r blocked Wirefly for %.1fs — %s", node.name, seconds, hint)
             if node.id in self.runtime.nodes:
                 self.runtime.set_status(node.id, {"color": "yellow", "text": f"blocked Wirefly for {seconds:.1f}s"})
-            self.runtime.toast(f"“{node.name}” froze Wirefly for {seconds:.1f}s — {hint}.", "warning", 10)
+            self.runtime.toast(f"“{node.name}” froze Wirefly for {seconds:.1f}s — {hint}.", "warning", 10, admins=True)
         else:
             log.warning("Wirefly was blocked for %.1fs by code outside any node", seconds)

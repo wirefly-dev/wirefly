@@ -2,6 +2,7 @@
   import type { Component } from 'svelte';
   import { GripVertical, X } from '@lucide/svelte';
   import { flows } from '../stores/flows.svelte';
+  import { auth } from '../stores/auth.svelte';
   import { typeOf } from '../catalog.svelte';
   import ButtonWidget from './widgets/ButtonWidget.svelte';
   import SwitchWidget from './widgets/SwitchWidget.svelte';
@@ -75,8 +76,13 @@
         <button class="rm" onclick={onremove} aria-label="Remove from page"><X size={14} /></button>
       {/if}
     </header>
-    <div class="body" inert={editing}>
-      <Widget {nodeId} config={node.data.config} />
+    <!-- read only: the controls do nothing (a chart keeps its hover) -->
+    <div class="body" inert={editing || (!auth.canAct && t.widget !== 'chart')}>
+      {#if t.widget === 'flow' && !auth.admin}
+        <div class="missing">The live view of a flow is for admin accounts</div>
+      {:else}
+        <Widget {nodeId} config={node.data.config} />
+      {/if}
     </div>
     {#if editing}
       <div class="resize" onpointerdown={onresizestart} role="presentation" title="Resize">
@@ -198,6 +204,8 @@
   }
   .missing {
     margin: auto;
+    padding: 0 var(--space-3);
+    text-align: center;
     color: var(--text-3);
     font-size: var(--text-sm);
   }

@@ -65,6 +65,11 @@ class TokenIn(BaseModel):
 class UserIn(BaseModel):
     name: str = Field(max_length=64)
     password: str = Field(max_length=2048)
+    role: str = Field(default="admin", max_length=20)
+
+
+class RoleIn(BaseModel):
+    role: str = Field(max_length=20)
 
 
 def _client(request: Request) -> tuple[str, str]:
@@ -131,6 +136,7 @@ def register(app: FastAPI, auth: Auth) -> None:
             "user": user,
             "local": bool(w["local"]) and auth.enabled,
             "must_change": bool(u and u.get("must_change")),
+            "role": w.get("role") or ("admin" if w["local"] or not auth.enabled else None),
         }
 
     @app.post("/api/auth/setup")
@@ -237,7 +243,7 @@ def register(app: FastAPI, auth: Auth) -> None:
         auth.revoke_token(me(request), token_id)
         return {"ok": True}
 
-    # ---------------------------------------------------------------- accounts (every account may manage them)
+    # ---------------------------------------------------------------- accounts (admins manage them: see roles.py)
 
     @app.get("/api/users")
     async def users() -> list[dict[str, Any]]:
@@ -245,7 +251,12 @@ def register(app: FastAPI, auth: Auth) -> None:
 
     @app.post("/api/users")
     async def user_add(data: UserIn) -> dict[str, Any]:
-        return {"name": await auth.add_user(data.name, data.password)}
+        return {"name": await auth.add_user(data.name, data.password, role=data.role)}
+
+    @app.put("/api/users/{name}/role")
+    async def user_role(name: str, data: RoleIn) -> dict[str, bool]:
+        auth.set_role(name, data.role)
+        return {"ok": True}
 
     @app.delete("/api/users/{name}")
     async def user_remove(name: str) -> dict[str, bool]:

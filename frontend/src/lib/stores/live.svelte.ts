@@ -9,6 +9,7 @@ import { aiChangeText } from './aichange';
 import { packUpdates, projectSettings } from './updates.svelte';
 import { updatesText, type ProjectSettings, type UpdatesSnapshot } from './packupdates';
 import { ui } from './ui.svelte';
+import { auth } from './auth.svelte';
 import { addPoint, type History, type PointEvent } from '../dashboard/charts/history';
 
 export type Msg = Record<string, unknown> & { payload?: unknown; topic?: string; _msgid?: string };
@@ -189,6 +190,7 @@ class Live {
 
   /** A dashboard widget was used. The new value comes back through the WebSocket. */
   widgetInput(nodeId: string, value: unknown) {
+    if (!auth.canAct) return;
     // optimistic update so the widget feels instant
     if (typeof value !== 'boolean' || this.values.has(nodeId)) this.values.set(nodeId, value);
     api.post(`/api/widgets/${nodeId}`, { value }).catch((e) => this.toast(`Widget: ${e.message}`, 'error'));
@@ -196,11 +198,13 @@ class Live {
 
   /** An HTML widget sent an interaction: no optimistic update (what it sends is not its value). */
   widgetSend(nodeId: string, value: unknown) {
+    if (!auth.canAct) return;
     api.post(`/api/widgets/${nodeId}`, { value }).catch((e) => this.toast(`Widget: ${e.message}`, 'error'));
   }
 
   /** An HTML widget changed the value it shows (wirefly.set): the node keeps it, every screen gets it back. */
   widgetSet(nodeId: string, topic: string | null, value: unknown) {
+    if (!auth.canAct) return;
     api.post(`/api/widgets/${nodeId}/state`, { topic, value }).catch((e) => this.toast(`Widget: ${e.message}`, 'error'));
   }
 

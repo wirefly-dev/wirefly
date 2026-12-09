@@ -76,7 +76,7 @@ def test_everything_closed_before_the_first_account(client: TestClient) -> None:
     assert client.post("/mcp", json={}).status_code == 401
     assert client.get("/api/health").json() == {"ok": True}
     status = client.get("/api/auth/status").json()
-    assert status == {"enabled": True, "setup": True, "signed_in": False, "user": None, "local": False, "must_change": False}
+    assert status == {"enabled": True, "setup": True, "signed_in": False, "user": None, "local": False, "must_change": False, "role": None}
 
 
 def test_the_live_connection_needs_a_session(client: TestClient) -> None:
@@ -465,7 +465,7 @@ def test_command_line(client: TestClient, tmp_path: Path, clock: Clock) -> None:
     enable_totp(client, clock)
     assert run_cli("user", "add", "Sam", str(tmp_path), stdin="sam's password here\n").returncode == 0
     listed = run_cli("user", "list", str(tmp_path)).stdout
-    assert "sam  (password only)" in listed and "x99  (totp, recovery)" in listed
+    assert "sam  admin  (password only)" in listed and "x99  admin  (totp, recovery)" in listed
     assert run_cli("user", "password", "x99", str(tmp_path), stdin="a brand new password\n").returncode == 0
     assert client.get("/api/flows").status_code == 401  # signed out everywhere
     assert run_cli("user", "reset-2fa", "x99", str(tmp_path)).returncode == 0

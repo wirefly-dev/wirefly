@@ -45,10 +45,15 @@ def main() -> None:
         ("password", "give an account a new password; it is signed out everywhere"),
         ("reset-2fa", "remove an account's two-factor codes, recovery codes and passkeys"),
         ("remove", "remove an account"),
+        ("role", "change an account's role: admin, dashboard (uses the widgets) or view (read only)"),
     ):
         p = actions.add_parser(action, help=text)
         p.add_argument("name")
+        if action == "role":
+            p.add_argument("role", choices=["admin", "dashboard", "view"])
         p.add_argument("project", nargs="?", default=".", type=Path)
+        if action == "add":
+            p.add_argument("--role", default="admin", choices=["admin", "dashboard", "view"], help="default: admin")
     args = parser.parse_args()
     if args.cmd == "user":
         sys.exit(user_command(args))
@@ -105,10 +110,13 @@ def user_command(args: argparse.Namespace) -> int:
                 print("No account.")  # noqa: T201
             for u in users:
                 extra = ", ".join(u["two_factor"]) or "password only"
-                print(f"{u['name']}  ({extra}{', first password' if u['must_change'] else ''})")  # noqa: T201
+                print(f"{u['name']}  {u['role']}  ({extra}{', first password' if u['must_change'] else ''})")  # noqa: T201
         elif args.action == "add":
-            name = asyncio.run(auth.add_user(args.name, _ask_password(), must_change=False))
-            print(f"Account {name} added.")  # noqa: T201
+            name = asyncio.run(auth.add_user(args.name, _ask_password(), must_change=False, role=args.role))
+            print(f"Account {name} added ({args.role}).")  # noqa: T201
+        elif args.action == "role":
+            auth.set_role(args.name, args.role)
+            print(f"{args.name} is now {args.role}.")  # noqa: T201
         elif args.action == "password":
             asyncio.run(auth.set_password(args.name, _ask_password()))
             print(f"New password for {args.name}; its sessions are closed.")  # noqa: T201
