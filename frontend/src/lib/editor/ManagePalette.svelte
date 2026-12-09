@@ -9,9 +9,8 @@
   import { ui } from '../stores/ui.svelte';
   import PalettePreview from './PalettePreview.svelte';
   import DuplicateForm from './DuplicateForm.svelte';
+  import PackCard from './PackCard.svelte';
   import { palette, afterChange, openInStudio, studioFileOf, type Pack, type Preview } from './paletteactions';
-  import { depsLabel } from './packdeps';
-  import { blockedLabel, packHeading } from './packchecks';
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -193,8 +192,6 @@
   }
 
   const confirmLabel = $derived(preview?.kind === 'update' ? 'Update' : 'Install');
-  const problemCount = (p: Pack) => Object.values(p.problems ?? {}).reduce((n, list) => n + list.length, 0);
-  const shortDate = (seconds: number) => new Date(seconds * 1000).toLocaleDateString();
 
   // ---------------------------------------------------------------- categories
 
@@ -313,47 +310,14 @@
       {/if}
       <ul class="packs">
         {#each packs as p (p.pack)}
-          {@const h = packHeading(p.pack, p.manifest)}
-          <li>
-            <div class="head">
-              <span class="name">{h.title}</span>
-              {#if h.version}<span class="mono muted">{h.version}</span>{/if}
-              {#if h.license}<span class="badge">{h.license}</span>{/if}
-              {#if p.manifest?.tests}<span class="badge" title="It ships test flows: {p.manifest.tests.flows}">tests</span>{/if}
-              {#if p.ref}<span class="badge">{p.ref}</span>{/if}
-              <span class="mono muted">{p.commit.slice(0, 7)}</span>
-              <span class="muted">installed {shortDate(p.installed)}</span>
-            </div>
-            {#if p.manifest}<div class="desc">{p.manifest.pack.description}</div>{/if}
-            <div class="mono url" title={p.url}>{p.url}</div>
-            {#if blockedLabel(p)}<p class="blocked">{blockedLabel(p)}</p>{/if}
-            <div class="types">
-              {#each p.types as ty (ty)}<span class="chip mono">{ty}</span>{:else}<span class="muted">no node</span>{/each}
-            </div>
-            {#if depsLabel(p)}
-              {@const d = depsLabel(p)!}
-              <div class="deps">
-                <span class="dep-state {d.tone}">{d.text}</span>
-                {#if p.requirements.length}<span class="mono muted">{p.requirements.join(' · ')}</span>{/if}
-                {#if p.deps === 'failed'}
-                  <button class="btn btn-ghost btn-sm" disabled={busy} onclick={() => retryDeps(p.pack)}><RefreshCw size={13} /> Retry</button>
-                {/if}
-              </div>
-            {/if}
-            {#if problemCount(p) && p.deps !== 'installing' && p.deps !== 'failed'}
-              <p class="warn">{problemCount(p)} problem{problemCount(p) === 1 ? '' : 's'} in this pack; its nodes may not load.</p>
-            {/if}
-            <div class="acts">
-              <button class="btn btn-ghost btn-sm" disabled={busy} onclick={() => startUpdate(p.pack)}><RefreshCw size={13} /> Update…</button>
-              {#if confirming === `pack:${p.pack}`}
-                <span class="ask">Remove “{p.pack}” and its {p.types.length} node{p.types.length === 1 ? '' : 's'}?</span>
-                <button class="btn btn-danger btn-sm" disabled={busy} onclick={() => removePack(p.pack)}>Remove</button>
-                <button class="btn btn-ghost btn-sm" onclick={() => (confirming = null)}>Cancel</button>
-              {:else}
-                <button class="btn btn-ghost btn-sm" disabled={busy} onclick={() => (confirming = `pack:${p.pack}`)}><Trash2 size={13} /> Remove</button>
-              {/if}
-            </div>
-          </li>
+          <PackCard
+            {p}
+            {busy}
+            onupdate={() => startUpdate(p.pack)}
+            onremove={() => removePack(p.pack)}
+            onretry={() => retryDeps(p.pack)}
+            onopen={onclose}
+          />
         {/each}
       </ul>
     {:else}
@@ -596,78 +560,7 @@
   .packs {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
-  }
-  .packs li {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: var(--space-3);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    font-size: var(--text-sm);
-  }
-  .head {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-  .head .name {
-    font-weight: 600;
-  }
-  .url {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--text-3);
-  }
-  .types {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-  .chip {
-    padding: 1px 7px;
-    border-radius: var(--radius-sm);
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    color: var(--text-2);
-  }
-  .deps {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--text-xs);
-  }
-  .dep-state.ok {
-    color: var(--text-2);
-  }
-  .dep-state.busy {
-    color: var(--accent);
-  }
-  .dep-state.error {
-    color: var(--danger);
-  }
-  .dep-state.warn {
-    color: var(--warn);
-  }
-  .desc {
-    color: var(--text-2);
-  }
-  .blocked {
-    margin: 0;
-    color: var(--danger);
-    font-size: var(--text-xs);
-  }
-  .warn {
-    margin: 0;
-    color: var(--warn);
-    font-size: var(--text-xs);
-  }
-  .packs .acts {
-    margin-left: 0;
+    gap: var(--space-4);
   }
   .cats li label {
     display: flex;

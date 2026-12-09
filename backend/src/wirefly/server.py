@@ -758,7 +758,23 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         )
 
     # ---- Manage palette: install nodes from a file or git, packs ----------
-    palette_register(app, studio, registry, redeploy)
+    class TestImports:
+        """The running project for the palette's import of a pack's test flows (palette/tests.py)."""
+
+        def flows(self) -> list[FlowDef]:
+            return runtime.flows
+
+        async def apply(self, change: Any) -> tuple[dict[str, Any], Any]:
+            async with deploying:  # the editor's deploy lock: nobody deploys in between
+                dashboard = await asyncio.to_thread(project.load_dashboard)
+                flows, dashboard, result = change(runtime.flows, dashboard)
+                res = await runtime.deploy(flows, runtime.subflows)
+                await asyncio.to_thread(project.save_flows, flows, runtime.subflows)
+                await asyncio.to_thread(project.save_dashboard, dashboard)
+            runtime.bus.emit({"t": "dashboard", "data": dashboard})
+            return {"rev": runtime.rev, "errors": res.errors}, result
+
+    palette_register(app, studio, registry, redeploy, TestImports())
 
     # ---- endpoints created by "WebSocket" nodes in server mode --------------
     @app.websocket("/{path:path}")

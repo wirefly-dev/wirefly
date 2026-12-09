@@ -188,6 +188,7 @@ class SystemNeed(_Strict):
     why: str = Field(max_length=120)
     platforms: list[Platform] | None = None
     binary: str | None = None
+    library: str | None = None
     install: dict[Installer, str] = {}
 
     @field_validator("name", "why")
@@ -200,6 +201,13 @@ class SystemNeed(_Strict):
     def _binary(cls, v: str | None) -> str | None:
         if v is not None and not re.match(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$", v):
             raise ValueError("a command name, without a path")
+        return v
+
+    @field_validator("library")
+    @classmethod
+    def _library(cls, v: str | None) -> str | None:
+        if v is not None and not re.match(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$", v):
+            raise ValueError("a library name without lib, extension nor path, as the linker knows it (portaudio for libportaudio.so.2)")
         return v
 
     @field_validator("install")
@@ -371,16 +379,28 @@ def install_command(need: SystemNeed, installer: str | None) -> str | None:
     return None
 
 
-def describe(manifest: Manifest, platform: str | None = None, which: Any = shutil.which) -> dict[str, Any]:
+def found_here(need: SystemNeed, which: Any = shutil.which, find_library: Any = None) -> bool | None:
+    """Whether `need` is on this machine: its `binary` on the PATH and its `library` where the linker finds
+    it; None when the manifest names neither (then nothing tells)."""
+    if need.binary is None and need.library is None:
+        return None
+    if find_library is None:
+        from ctypes.util import find_library
+    if need.binary is not None and which(need.binary) is None:
+        return False
+    return need.library is None or find_library(need.library) is not None
+
+
+def describe(manifest: Manifest, platform: str | None = None, which: Any = shutil.which, find_library: Any = None) -> dict[str, Any]:
     """The manifest as the API shows it: `title` filled in, the system needs of this platform with
-    `found` (when a `binary` is given) and the `command` that installs them here (when known)."""
+    `found` (when a `binary` or a `library` is given) and the `command` that installs them here (when known)."""
     installer = installer_here(platform)
     data = manifest.model_dump()
     data["pack"]["title"] = manifest.title
     data["system"] = [
         {
             **need.model_dump(),
-            "found": None if need.binary is None else which(need.binary) is not None,
+            "found": found_here(need, which, find_library),
             "command": install_command(need, installer),
         }
         for need in manifest.needs_here(platform)
