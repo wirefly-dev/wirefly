@@ -28,6 +28,8 @@ SAFE_GETS = {
     "/api/studio/nodes/{name}/export",
     "/api/palette/packs",
     "/api/palette/packs/{pack}/tests",
+    "/api/palette/updates",
+    "/api/settings",
 }
 
 

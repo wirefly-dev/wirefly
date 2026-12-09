@@ -15,7 +15,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import Body, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -27,6 +27,7 @@ from pydantic import (
     model_serializer,
     model_validator,
     StrictStr,
+    ValidationError,
 )
 
 from . import __version__
@@ -35,11 +36,15 @@ from .fields import FieldError, validate_config
 from .importers.nodered import convert as convert_node_red
 from .jsonutil import jsonable
 from .palette.routes import register as palette_register
+from .palette.updates import UpdateChecker
 from .palette.startup import ensure_deps, swap_pending, waiting_packs
 from .project import ID_PATTERN, Project
 from .registry import Registry, default_registry
 from .runtime import ENV_SLOT, FlowDef, NodeDef, Runtime
 from .servers import migrate_defs
+from .settings import UPDATE_EVERY
+from .settings import merge as merge_settings
+from .settings import read as read_settings
 from .studio import templates as studio_templates
 from .studio.service import Studio, StudioError
 from .subflows import SubflowDef, SubflowParam, check_param, find_cycle, sync_types
@@ -381,6 +386,7 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     widgets = WidgetStore(project_dir, studio.packs_dir)
     runtime.widget_exists = widgets.exists
     watchdog = LoopWatchdog(runtime)
+    updates = UpdateChecker(studio, runtime.bus.emit, lambda: UPDATE_EVERY[read_settings(project.settings()).pack_updates])
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):  # noqa: ANN202
@@ -396,8 +402,10 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         await watchdog.start()
         # packs whose dependencies are not installed for this machine: install them, then start their nodes
         installing = asyncio.create_task(install_waiting(waiting_packs(studio)))
+        updates.start()
         async with app.state.mcp.session_manager.run():
             yield
+        await updates.stop()
         installing.cancel()
         with contextlib.suppress(asyncio.CancelledError, Exception):  # logged where it happened
             await installing
@@ -774,7 +782,24 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
             runtime.bus.emit({"t": "dashboard", "data": dashboard})
             return {"rev": runtime.rev, "errors": res.errors}, result
 
-    palette_register(app, studio, registry, redeploy, TestImports())
+    palette_register(app, studio, registry, redeploy, TestImports(), updates)
+
+    # ---- Settings: the project's (wirefly.yaml) ------------------------------
+    @app.get("/api/settings")
+    async def get_settings() -> dict[str, Any]:
+        return read_settings(project.settings()).model_dump()
+
+    @app.put("/api/settings")
+    async def put_settings(change: dict[str, Any] = Body(...)) -> dict[str, Any]:
+        try:
+            settings, stored = merge_settings(project.settings(), change)
+        except ValidationError as exc:
+            raise HTTPException(422, "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors())) from exc
+        await asyncio.to_thread(project.save_settings, stored)
+        updates.reschedule()
+        data = settings.model_dump()
+        runtime.bus.emit({"t": "settings", "data": data})
+        return data
 
     # ---- endpoints created by "WebSocket" nodes in server mode --------------
     @app.websocket("/{path:path}")

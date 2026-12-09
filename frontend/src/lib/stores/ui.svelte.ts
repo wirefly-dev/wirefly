@@ -69,6 +69,9 @@ class UI {
   routePage = $state(readQuery().get('page'));
   paletteOpen = $state(false);
   importOpen = $state(false);
+  /** the Manage palette dialog, open on this tab (null: closed) */
+  manageTab = $state<'nodes' | 'install' | 'packs' | 'categories' | null>(null);
+  settingsOpen = $state(false);
   sideTab = $state<'inspector' | 'debug' | 'help'>('debug');
   /** node type shown in the Help tab when picked from the palette (null = follow the selection) */
   helpType = $state<string | null>(null);

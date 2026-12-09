@@ -5,6 +5,7 @@
   import { flows } from '../stores/flows.svelte';
   import { live } from '../stores/live.svelte';
   import { palette, type Pack, type PackTest } from './paletteactions';
+  import type { PackUpdate } from '../stores/packupdates';
   import { depsLabel } from './packdeps';
   import { blockedLabel, packHeading } from './packchecks';
   import { importedText, needState, shortSource, sourceHref, testsSummary } from './packview';
@@ -12,6 +13,7 @@
   let {
     p,
     busy,
+    update,
     onupdate,
     onremove,
     onretry,
@@ -19,6 +21,8 @@
   }: {
     p: Pack;
     busy: boolean;
+    /** what the last check of its repository found */
+    update?: PackUpdate;
     onupdate: () => void;
     onremove: () => void;
     onretry: () => void;
@@ -105,6 +109,14 @@
     </div>
   </div>
 
+  {#if update?.available}
+    <div class="callout update">
+      <span>Update available: <span class="mono">{update.installed.slice(0, 7)} → {update.latest?.slice(0, 7)}</span></span>
+      <button class="btn btn-primary btn-sm" disabled={busy} onclick={onupdate}><RefreshCw size={13} /> See the update…</button>
+    </div>
+  {:else if update?.error}
+    <p class="callout warn" title={update.error}>Could not check for updates: {update.error}</p>
+  {/if}
   {#if blockedLabel(p)}<p class="callout error">{blockedLabel(p)}</p>{/if}
   {#if problems && p.deps !== 'installing' && p.deps !== 'failed'}
     <p class="callout warn">{problems} problem{problems === 1 ? '' : 's'} in this pack; its nodes may not load.</p>
@@ -452,6 +464,13 @@
   }
   .callout.warn {
     --c: var(--warn);
+  }
+  .callout.update {
+    --c: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
   }
   .callout.info {
     --c: var(--info);

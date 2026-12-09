@@ -27,6 +27,21 @@ manifests (update it), or one that needs a newer Wirefly.
 
 Installed nodes live in the project: copy the project, and they follow.
 
+### Updates
+
+Wirefly asks each pack's repository whether its branch (or tag) has a newer commit: at start, then once a
+day. It only asks (`git ls-remote`): nothing is downloaded or installed. A pack with a newer commit shows
+**Update available** in the **Packs** tab, a count on **Manage palette**, and a toast once per new commit
+in each browser. **Check now** asks at once. A pack installed at a commit id is never offered an update.
+
+The interval is a setting of the project (the gear in the top bar, **Settings**): every hour, 6 hours,
+day or week, or never. It is kept in `wirefly.yaml`:
+
+```yaml
+settings:
+  pack_updates: 1d   # off, 1h, 6h, 1d or 7d
+```
+
 Packs to try: [Apple Home](https://github.com/wirefly-dev/wirefly-apple-home) (HomeKit — see the
 [guide](/guides/apple-home/)) and [Voice](https://github.com/wirefly-dev/wirefly-voice) (microphone,
 speech to text, text to speech, voice activity).

@@ -18,6 +18,8 @@
     FileUp,
     Pencil,
     Trash2,
+    Settings,
+    Package,
   } from '@lucide/svelte';
   import { allTypes, typeOf } from '../catalog.svelte';
   import { flows } from '../stores/flows.svelte';
@@ -47,6 +49,8 @@
   const commands: Cmd[] = [
     { id: 'deploy', group: 'Actions', label: 'Deploy changes', hint: 'Ctrl D', icon: Rocket, run: () => ondeploy() },
     { id: 'theme', group: 'Actions', label: 'Toggle light / dark theme', icon: SunMoon, run: () => ui.toggleTheme() },
+    { id: 'settings', group: 'Actions', label: 'Settings…', icon: Settings, run: () => (ui.settingsOpen = true) },
+    { id: 'packs', group: 'Actions', label: 'Manage palette: packs and their updates', icon: Package, run: () => (ui.manageTab = 'packs') },
     { id: 'dash', group: 'Actions', label: 'Open dashboard', icon: LayoutDashboard, run: () => ui.setView('dashboard') },
     { id: 'flows', group: 'Actions', label: 'Open flow editor', icon: Workflow, run: () => ui.setView('editor') },
     { id: 'studio', group: 'Actions', label: 'Open Node Studio', icon: Code2, run: () => ui.setView('studio') },

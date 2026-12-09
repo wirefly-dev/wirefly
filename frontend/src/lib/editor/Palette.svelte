@@ -6,12 +6,11 @@
   import { ui } from '../stores/ui.svelte';
   import { flows } from '../stores/flows.svelte';
   import { visibleTypes } from './palettefilter';
-  import ManagePalette from './ManagePalette.svelte';
+  import { packUpdates } from '../stores/updates.svelte';
   import DuplicateForm from './DuplicateForm.svelte';
 
   let query = $state('');
   let collapsed = $state<Record<string, boolean>>({});
-  let manageOpen = $state(false);
   /** right-click menu on a node: its item, or the Duplicate form opened from it */
   let menu = $state<{ x: number; y: number; t: NodeType; form: boolean } | null>(null);
 
@@ -191,8 +190,11 @@
     {/each}
   </div>
 
-  <button class="manage" onclick={() => (manageOpen = true)}>
+  <button class="manage" onclick={() => (ui.manageTab = packUpdates.available.length ? 'packs' : 'nodes')}>
     <Package size={14} /> Manage palette
+    {#if packUpdates.available.length}
+      <span class="updates" title="Pack updates available: {packUpdates.available.join(', ')}">{packUpdates.available.length}</span>
+    {/if}
   </button>
 
   {#if menu}
@@ -216,9 +218,6 @@
   onkeydown={(e) => e.key === 'Escape' && (menu = null)}
 />
 
-{#if manageOpen}
-  <ManagePalette onclose={() => (manageOpen = false)} />
-{/if}
 
 <style>
   .palette {
@@ -425,6 +424,17 @@
     background: none;
     color: var(--text-2);
     font-size: var(--text-sm);
+  }
+  .updates {
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-contrast);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 18px;
   }
   .manage:hover {
     color: var(--accent);
