@@ -528,7 +528,7 @@ def main() -> None:
     ROOT.mkdir(parents=True, exist_ok=True)
     order = [f.id for f in built.flows]
     write_file(ROOT / "wirefly.yaml", yaml.safe_dump({"name": "node-tests", "flows": order}, sort_keys=False))
-    write_file(ROOT / ".gitignore", ".test-files/\ncharts/\n")  # charts/: the chart kept after restart
+    write_file(ROOT / ".gitignore", "/.test-files/\n/charts/\n")  # /charts/: the chart kept after restart (not flows/charts/)
     project = Project(ROOT, default_registry())
     project.save_flows(built.flows, [build_subflow(s) for s in SUBFLOWS])
     project.save_dashboard(dashboard(built))

@@ -17,7 +17,6 @@ import io
 import json
 import keyword
 import logging
-import re
 import sys
 import types
 import zipfile
@@ -27,6 +26,9 @@ from typing import Any
 import yaml
 
 from ..events import EventBus
+from .. import __version__
+from ..names import NAME_RE, PACK_NAME_RE, PACKAGE_RE
+from ..palette.manifest import MANIFEST_FILE, PLATFORM_NAMES, Manifest, ManifestError, read_manifest, this_platform
 from ..palette import deps
 from ..project import write_file
 from ..registry import Registry
@@ -35,8 +37,6 @@ from ..widgets import html_widget_of
 
 log = logging.getLogger("wirefly.studio")
 
-NAME_RE = re.compile(r"^[a-z][a-z0-9_]{0,40}$")
-PACK_NAME_RE = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
 DEFAULT_TIMEOUT = 10.0
 MODULE_PREFIX = "wirefly_project_nodes"
 PACKS_MODULE_PREFIX = "wirefly_project.packs"
@@ -53,23 +53,24 @@ class StudioError(ValueError):
     pass
 
 
-PACKAGE_RE = re.compile(r"^[a-z][a-z0-9_]{0,40}$")
 
 
-def pack_package(root: Path, own: tuple[Path, ...] = ()) -> str | None:
-    """The Python package a pack ships (a root folder with `__init__.py`), or None.
+def check_package(root: Path, name: str, own: tuple[Path, ...] = ()) -> None:
+    """The package `name` that a pack's manifest names: a root folder with `__init__.py`, alone.
 
-    ValueError when there are several, or when the name is already importable from somewhere else than
-    `root` or `own` (the installed copy of the same pack, during an update): it would shadow, or be shadowed.
+    ValueError when it is missing, when another root folder is a package too (the pack's root goes on
+    sys.path: it would be importable as well), or when the name is already importable from somewhere else
+    than `root` or `own` (the installed copy of the same pack, during an update): it would shadow, or be
+    shadowed.
     """
-    found = sorted(p.name for p in root.iterdir() if p.is_dir() and not p.is_symlink() and (p / "__init__.py").is_file()) if root.is_dir() else []
-    if not found:
-        return None
-    if len(found) > 1:
-        raise ValueError(f"a pack may hold one package, not {len(found)} ({', '.join(found)})")
-    name = found[0]
     if not PACKAGE_RE.match(name) or keyword.iskeyword(name):
         raise ValueError(f"package {name!r}: lowercase letters, digits and _, starting with a letter")
+    folder = root / name
+    if folder.is_symlink() or not folder.is_dir() or not (folder / "__init__.py").is_file():
+        raise ValueError(f"the folder {name}/ with an __init__.py is missing")
+    others = sorted(p.name for p in root.iterdir() if p.name != name and p.is_dir() and not p.is_symlink() and (p / "__init__.py").is_file())
+    if others:
+        raise ValueError(f"{', '.join(f'{o}/' for o in others)} {'is a Python package' if len(others) == 1 else 'are Python packages'} too: a pack ships one, the one named in [python].package")
     try:
         spec = importlib.util.find_spec(name)
     except (ImportError, ValueError):
@@ -78,7 +79,6 @@ def pack_package(root: Path, own: tuple[Path, ...] = ()) -> str | None:
         origin = Path(spec.origin or next(iter(spec.submodule_search_locations or []), "")).resolve()
         if not any(origin.is_relative_to(r.resolve()) for r in (root, *own)):
             raise ValueError(f"package {name!r} would clash with the module {name!r} already installed: rename it")
-    return name
 
 
 def check_name(name: str) -> str:
@@ -163,6 +163,7 @@ class Studio:
         # pack -> {"state": none | installed | installing | failed | restart, "error": str | None}
         self.deps_state: dict[str, dict[str, Any]] = {}
         self._packages: dict[str, str] = {}  # pack -> the package it loaded (forgotten on unload)
+        self.blocked: dict[str, str] = {}  # pack -> why it is not loaded (its manifest, its Wirefly version…)
 
     # ---- files
 
@@ -270,28 +271,53 @@ class Studio:
             return []
         return sorted(p.name for p in self.packs_dir.iterdir() if p.is_dir() and PACK_NAME_RE.match(p.name))
 
+    def pack_manifest(self, pack: str) -> Manifest:
+        """The installed pack's manifest. ManifestError (a ValueError) when missing or refused."""
+        return read_manifest(self.pack_path(pack))
+
+    def pack_problem(self, pack: str) -> str | None:
+        """Why the installed pack cannot be loaded here, or None."""
+        try:
+            m = self.pack_manifest(pack)
+        except ManifestError as exc:
+            if not (self.pack_path(pack) / MANIFEST_FILE).exists():
+                return f"made for an older Wirefly (no {MANIFEST_FILE}): update it"
+            return f"{MANIFEST_FILE}: {exc}"
+        if m.pack.name != pack:
+            return f"its manifest names it {m.pack.name!r}: remove it and install it again"
+        if not m.runs_on_this_wirefly():
+            return f"needs Wirefly {m.pack.wirefly}, this is {__version__}"
+        if not m.runs_here():
+            return f"does not run on {PLATFORM_NAMES[this_platform()]}"
+        return None
+
     def pack_files(self, pack: str) -> list[str]:
-        """The node files of a pack: the `*.py` at its root whose names follow the Studio's rule."""
-        root = self.pack_path(pack)
-        if not root.is_dir():
+        """The node files of a pack (stems): those its manifest lists ([] when it has no valid manifest)."""
+        try:
+            return [f[:-3] for f in self.pack_manifest(pack).nodes.files]
+        except (ManifestError, StudioError):
             return []
-        return sorted(p.stem for p in root.glob("*.py") if NAME_RE.match(p.stem))
 
     def pack_of(self, type_: str) -> str | None:
         return self.registry.pack(type_)
 
     def pack_requirements(self, pack: str) -> list[str]:
-        """The parsed requirements.txt of an installed pack ([] if it has none). ValueError on a refused line."""
-        f = self.pack_path(pack) / deps.REQUIREMENTS_FILE
-        return deps.parse_requirements(f.read_text(encoding="utf-8")) if f.is_file() else []
+        """The installed pack's Python dependencies (its manifest's [python].requires). ValueError when it
+        has no valid manifest."""
+        return list(self.pack_manifest(pack).python.requires)
+
+    def pack_package_name(self, pack: str, root: Path | None = None) -> str | None:
+        try:
+            return read_manifest(root or self.pack_path(pack)).python.package
+        except ManifestError:
+            return None
 
     def pack_paths(self, pack: str, root: Path | None = None) -> list[Path]:
         """What a pack needs on sys.path: its root if it ships a package, its dependencies if installed here."""
         root = root or self.pack_path(pack)
         out = []
-        with contextlib.suppress(ValueError):
-            if pack_package(root):
-                out.append(root)
+        if self.pack_package_name(pack, root):
+            out.append(root)
         folder = deps.deps_path(self.packs_dir, pack)
         if deps.installed_hash(folder) is not None:
             out.append(folder)
@@ -331,19 +357,30 @@ class Studio:
 
     def load_packs(self) -> None:
         for pack in self.pack_names():
-            if self.deps_ready(pack):
-                self.load_pack(pack)
-            else:
-                self._changed()
+            self.try_load_pack(pack)
+
+    def try_load_pack(self, pack: str) -> bool:
+        """Load the pack if its manifest allows it here and its dependencies are installed. True if loaded."""
+        problem = self.pack_problem(pack)
+        if problem is not None:
+            self.blocked[pack] = problem
+            self.deps_state.pop(pack, None)
+            self._changed()
+            return False
+        self.blocked.pop(pack, None)
+        if not self.deps_ready(pack):
+            self._changed()
+            return False
+        self.load_pack(pack)
+        return True
 
     def load_pack(self, pack: str) -> None:
         """Load every node file of a pack (broken ones are reported, not fatal)."""
         for path in self.pack_paths(pack):  # appended: Wirefly's own packages always win
             if str(path) not in sys.path:
                 sys.path.append(str(path))
-        with contextlib.suppress(ValueError):
-            if package := pack_package(self.pack_path(pack)):
-                self._packages[pack] = package
+        if package := self.pack_package_name(pack):
+            self._packages[pack] = package
         for stem in self.pack_files(pack):
             key = f"packs/{pack}/{stem}"
             try:

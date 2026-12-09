@@ -382,11 +382,23 @@ class Project:
 
 
 def ignore_in_git(root: Path, name: str) -> None:
-    """Add `name` to the project's .gitignore (once)."""
+    """Add `name`, a path from the project's root, to the project's .gitignore (once).
+
+    The entry is anchored (`/charts/`): a bare `charts/` would also hide `flows/charts/`, the code files of a
+    flow tab named charts. A bare entry written by an earlier Wirefly is anchored where it is.
+    """
     gitignore = root / ".gitignore"
     lines = gitignore.read_text(encoding="utf-8").splitlines() if gitignore.exists() else []
-    if name not in (line.strip() for line in lines):
-        write_file(gitignore, "\n".join([*lines, name]) + "\n")
+    bare = name.strip("/") + ("/" if name.endswith("/") else "")
+    entry = "/" + bare
+    stripped = [line.strip() for line in lines]
+    if entry in stripped:
+        return
+    if bare in stripped:
+        lines = [entry if line.strip() == bare else line for line in lines]
+    else:
+        lines.append(entry)
+    write_file(gitignore, "\n".join(lines) + "\n")
 
 
 DATA_NAME_RE = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")

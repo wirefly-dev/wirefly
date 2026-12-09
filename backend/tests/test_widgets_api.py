@@ -77,6 +77,10 @@ def test_node_types_resolve_html_widget(tmp_path: Path) -> None:
     pack = tmp_path / "nodes" / "packs" / "meters"
     (pack / "widgets").mkdir(parents=True)
     (pack / "widgets" / "meter.html").write_text("<m>")
+    (pack / "wirefly-pack.toml").write_text(
+        '[pack]\nname = "meters"\nversion = "1.0"\ndescription = "Meters"\nlicense = "MIT"\nwirefly = ">=0.1"\n'
+        '[nodes]\nfiles = ["meter.py"]\n'
+    )
     (pack / "meter.py").write_text(
         textwrap.dedent(
             '''

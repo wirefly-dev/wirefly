@@ -11,6 +11,7 @@
   import DuplicateForm from './DuplicateForm.svelte';
   import { palette, afterChange, openInStudio, studioFileOf, type Pack, type Preview } from './paletteactions';
   import { depsLabel } from './packdeps';
+  import { blockedLabel, packHeading } from './packchecks';
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -312,14 +313,20 @@
       {/if}
       <ul class="packs">
         {#each packs as p (p.pack)}
+          {@const h = packHeading(p.pack, p.manifest)}
           <li>
             <div class="head">
-              <span class="mono name">{p.pack}</span>
+              <span class="name">{h.title}</span>
+              {#if h.version}<span class="mono muted">{h.version}</span>{/if}
+              {#if h.license}<span class="badge">{h.license}</span>{/if}
+              {#if p.manifest?.tests}<span class="badge" title="It ships test flows: {p.manifest.tests.flows}">tests</span>{/if}
               {#if p.ref}<span class="badge">{p.ref}</span>{/if}
               <span class="mono muted">{p.commit.slice(0, 7)}</span>
               <span class="muted">installed {shortDate(p.installed)}</span>
             </div>
+            {#if p.manifest}<div class="desc">{p.manifest.pack.description}</div>{/if}
             <div class="mono url" title={p.url}>{p.url}</div>
+            {#if blockedLabel(p)}<p class="blocked">{blockedLabel(p)}</p>{/if}
             <div class="types">
               {#each p.types as ty (ty)}<span class="chip mono">{ty}</span>{:else}<span class="muted">no node</span>{/each}
             </div>
@@ -645,6 +652,14 @@
   }
   .dep-state.warn {
     color: var(--warn);
+  }
+  .desc {
+    color: var(--text-2);
+  }
+  .blocked {
+    margin: 0;
+    color: var(--danger);
+    font-size: var(--text-xs);
   }
   .warn {
     margin: 0;

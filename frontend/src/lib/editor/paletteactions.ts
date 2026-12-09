@@ -26,6 +26,51 @@ export interface PreviewFile {
   problems: PreviewProblem[];
 }
 
+/** Something a pack needs that the user installs by hand ([[system]] in its manifest), for this computer. */
+export interface SystemNeed {
+  name: string;
+  why: string;
+  platforms: string[] | null;
+  binary: string | null;
+  install: Record<string, string>;
+  /** the binary was found on the server (null: the manifest names none to look for) */
+  found: boolean | null;
+  /** the command that installs it on this computer, when the manifest names its package here */
+  command: string | null;
+}
+
+/** A pack's wirefly-pack.toml, as the server validated it. */
+export interface PackManifest {
+  pack: {
+    name: string;
+    title: string;
+    version: string;
+    description: string;
+    license: string;
+    authors: string[];
+    homepage: string | null;
+    wirefly: string;
+    platforms: string[];
+  };
+  python: { package: string | null; requires: string[] };
+  nodes: { files: string[] };
+  system: SystemNeed[];
+  downloads: { what: string; size: string; when: string | null }[];
+  examples: { flows: string[] } | null;
+  tests: { flows: string } | null;
+}
+
+export type CheckState = 'ok' | 'warning' | 'error' | 'skipped';
+
+/** One check of an install or update preview, passed or failed. */
+export interface PreviewCheck {
+  id: string;
+  label: string;
+  state: CheckState;
+  /** what was found, or what is wrong: one line each */
+  detail: string;
+}
+
 /** What an install or an update would do, shown before the user confirms it. */
 export interface Preview {
   token: string;
@@ -39,7 +84,7 @@ export interface Preview {
   /** update only: node types the update removes (flows using them will show them as unknown) */
   removed_types?: string[];
   files: PreviewFile[];
-  /** git and update: the Python packages of its requirements.txt, installed with it */
+  /** git and update: the Python packages of its manifest ([python].requires), installed with it */
   requirements?: string[];
   /** git and update: its dashboard widgets (widgets/<name>.html) */
   widgets?: { name: string; size: number }[];
@@ -49,7 +94,15 @@ export interface Preview {
   requirements_changed?: boolean;
   /** update only: Wirefly must restart to use the new requirements */
   restart?: boolean;
-  /** every file is ok and nothing clashes: the install may go ahead */
+  /** git and update: its manifest (null when it is missing or refused) */
+  manifest?: PackManifest | null;
+  /** git and update: every check made, in order */
+  checks?: PreviewCheck[];
+  /** git and update: one line about the checks, shown by the install button */
+  summary?: string;
+  /** update only: the installed version and licence (null: installed before manifests) */
+  previous?: { version: string; license: string } | null;
+  /** no check failed (for a file: every file is ok): the install may go ahead */
   ok: boolean;
   warning: string;
 }
@@ -64,8 +117,12 @@ export interface Pack {
   files: string[];
   types: string[];
   problems: Record<string, PreviewProblem[]>;
-  /** its requirements.txt (Python packages) */
+  /** its Python packages ([python].requires) */
   requirements: string[];
+  /** its manifest (null when it has none, or a refused one) */
+  manifest: PackManifest | null;
+  /** why it is not loaded here (its manifest, the Wirefly or the system it needs), or null */
+  blocked: string | null;
   /** the state of those packages on this machine */
   deps: 'none' | 'installed' | 'installing' | 'failed' | 'restart';
   deps_error: string | null;
