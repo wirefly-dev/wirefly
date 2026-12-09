@@ -6,6 +6,9 @@ import { api, ApiError } from '../api';
 import { flows } from './flows.svelte';
 import { loadCatalog } from '../catalog.svelte';
 import { aiChangeText } from './aichange';
+import { packUpdates, projectSettings } from './updates.svelte';
+import { updatesText, type ProjectSettings, type UpdatesSnapshot } from './packupdates';
+import { ui } from './ui.svelte';
 import { addPoint, type History, type PointEvent } from '../dashboard/charts/history';
 
 export type Msg = Record<string, unknown> & { payload?: unknown; topic?: string; _msgid?: string };
@@ -54,7 +57,9 @@ type Event =
   | { t: 'ai-change'; id: string; tab: string; label: string; action: 'created' | 'updated' | 'deleted'; undo?: boolean }
   | { t: 'dashboard'; data: unknown }
   | { t: 'catalog' }
-  | { t: 'widget-file'; name: string };
+  | { t: 'widget-file'; name: string }
+  | { t: 'pack-updates'; data: UpdatesSnapshot }
+  | { t: 'settings'; data: ProjectSettings };
 
 const MAX_ENTRIES = 500;
 let toastSeq = 0;
@@ -148,6 +153,12 @@ class Live {
       case 'widget-file':
         htmlWidgets.changed(ev.name);
         break;
+      case 'pack-updates':
+        this.announceUpdates(packUpdates.set(ev.data));
+        break;
+      case 'settings':
+        projectSettings.values = ev.data;
+        break;
       case 'ai-change': {
         if (ev.undo) break; // an undo: the window that asked says "Undone", and nothing more is undoable
         const changeId = ev.id;
@@ -196,6 +207,12 @@ class Live {
   /** Inject button on the node itself. */
   inject(nodeId: string) {
     api.post(`/api/nodes/${nodeId}/inject`).catch(() => this.toast('Deploy the flow first to inject', 'warning'));
+  }
+
+  /** Packs with an update this browser has not heard of: one toast, which opens the Packs tab. */
+  announceUpdates(packs: string[]) {
+    if (!packs.length) return;
+    this.toast(updatesText(packs), 'info', 12, { label: 'Show', run: () => (ui.manageTab = 'packs') });
   }
 
   /** A toast with an action stays 10 s (unless `seconds` says otherwise) so there is time to click it. */

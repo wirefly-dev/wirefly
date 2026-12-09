@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Workflow, LayoutDashboard, Moon, Sun, Search, Rocket, Check, Code2 } from '@lucide/svelte';
+  import { Workflow, LayoutDashboard, Moon, Sun, Search, Rocket, Check, Code2, Settings } from '@lucide/svelte';
   import { untrack } from 'svelte';
   import { ApiError } from './lib/api';
   import { ui } from './lib/stores/ui.svelte';
@@ -10,6 +10,9 @@
   import Studio from './lib/studio/Studio.svelte';
   import CommandPalette from './lib/editor/CommandPalette.svelte';
   import ImportDialog from './lib/editor/ImportDialog.svelte';
+  import ManagePalette from './lib/editor/ManagePalette.svelte';
+  import SettingsDialog from './lib/SettingsDialog.svelte';
+  import { packUpdates } from './lib/stores/updates.svelte';
   import Toasts from './lib/Toasts.svelte';
   import { preloadMonaco } from './lib/editor/monaco';
   import { api } from './lib/api';
@@ -21,6 +24,9 @@
   });
 
   preloadMonaco();
+
+  // updates found while no editor was open: announced once, then followed on the live connection
+  packUpdates.load().then((fresh) => live.announceUpdates(fresh)).catch(() => {});
 
   let project = $state('');
   api.get<{ name: string }>('/api/info').then((i) => (project = i.name)).catch(() => {});
@@ -112,6 +118,9 @@
       <button class="btn btn-ghost btn-icon" onclick={() => ui.toggleTheme()} aria-label="Toggle theme">
         {#if ui.theme === 'dark'}<Sun size={16} />{:else}<Moon size={16} />{/if}
       </button>
+      <button class="btn btn-ghost btn-icon" onclick={() => (ui.settingsOpen = true)} aria-label="Settings" title="Settings">
+        <Settings size={16} />
+      </button>
       <button
         class="btn deploy"
         class:btn-primary={flows.dirty}
@@ -146,6 +155,12 @@
 {/if}
 {#if ui.importOpen}
   <ImportDialog onclose={() => (ui.importOpen = false)} />
+{/if}
+{#if ui.manageTab}
+  <ManagePalette initial={ui.manageTab} onclose={() => (ui.manageTab = null)} />
+{/if}
+{#if ui.settingsOpen}
+  <SettingsDialog onclose={() => (ui.settingsOpen = false)} />
 {/if}
 <Toasts />
 

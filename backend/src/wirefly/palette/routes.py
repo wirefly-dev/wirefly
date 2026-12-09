@@ -23,6 +23,7 @@ from .git import GitError, GitMissing, discard, install_git, list_packs, preview
 from .startup import ensure_deps
 from .tests import TestsError, Workspace, list_tests, note_imported, plan_import
 from .tokens import PreviewStore
+from .updates import UpdateChecker
 
 
 class FilePreviewIn(BaseModel):
@@ -66,9 +67,11 @@ def register(
     registry: Registry,
     redeploy: Callable[[], Awaitable[None]] = _nothing,
     workspace: Workspace | None = None,
+    updates: UpdateChecker | None = None,
 ) -> None:
     """Declare the routes; `redeploy` starts the deployed nodes whose type just appeared, `workspace` is the
-    running project the test flows of a pack are imported into (without it, they are not offered)."""
+    running project the test flows of a pack are imported into (without it, they are not offered), `updates`
+    checks the packs' repositories for newer commits."""
     previews = PreviewStore(on_expire=discard)
     preview_dir = Path(tempfile.gettempdir()) / "wirefly-palette"  # clones of git previews, until installed or expired
     app.add_exception_handler(GitMissing, _git_missing)
@@ -134,6 +137,21 @@ def register(
     @app.get("/api/palette/packs")
     async def packs() -> list[dict[str, Any]]:
         return list_packs(studio)
+
+    # ---- updates: the newest commit of each pack's repository (nothing is downloaded)
+
+    def checker() -> UpdateChecker:
+        if updates is None:
+            raise HTTPException(404, "pack updates are not checked here")
+        return updates
+
+    @app.get("/api/palette/updates")
+    async def pack_updates() -> dict[str, Any]:
+        return checker().snapshot()
+
+    @app.post("/api/palette/updates/check")
+    async def check_updates() -> dict[str, Any]:
+        return await checker().check()
 
     # ---- a pack's test flows: listed, imported one tab at a time
 

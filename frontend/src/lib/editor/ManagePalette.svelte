@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, untrack } from 'svelte';
   import { fade, scale } from 'svelte/transition';
-  import { Package, X, Trash2, Copy, ExternalLink, FileUp, GitBranch, RefreshCw } from '@lucide/svelte';
+  import { Package, X, Trash2, Copy, ExternalLink, FileUp, GitBranch, RefreshCw, Settings } from '@lucide/svelte';
   import { ApiError } from '../api';
   import { allTypes, categories, type NodeType } from '../catalog.svelte';
   import { live } from '../stores/live.svelte';
@@ -10,11 +10,13 @@
   import PalettePreview from './PalettePreview.svelte';
   import DuplicateForm from './DuplicateForm.svelte';
   import PackCard from './PackCard.svelte';
+  import { packUpdates } from '../stores/updates.svelte';
+  import { checkedText, EVERY_CHOICES } from '../stores/packupdates';
   import { palette, afterChange, openInStudio, studioFileOf, type Pack, type Preview } from './paletteactions';
 
-  let { onclose }: { onclose: () => void } = $props();
-
   type Tab = 'nodes' | 'install' | 'packs' | 'categories';
+  let { onclose, initial = 'nodes' }: { onclose: () => void; initial?: Tab } = $props();
+
   const tabs: { id: Tab; label: string }[] = [
     { id: 'nodes', label: 'Nodes' },
     { id: 'install', label: 'Install' },
@@ -22,7 +24,7 @@
     { id: 'categories', label: 'Categories' },
   ];
 
-  let tab = $state<Tab>('nodes');
+  let tab = $state<Tab>(untrack(() => initial));
   let busy = $state(false);
   let error = $state('');
   let dialogEl: HTMLDivElement | undefined = $state();
@@ -65,6 +67,7 @@
     try {
       const before = packs.filter((p) => p.deps === 'installing').length;
       packs = await palette.packs();
+      packUpdates.load().catch(() => {}); // an install, update or removal changes what is new
       if (before && !packs.some((p) => p.deps === 'installing')) await afterChange(); // their nodes appeared
     } catch (e) {
       error = msg(e);
@@ -191,6 +194,28 @@
     });
   }
 
+  let checkingNow = $state(false);
+  const everyLabel = $derived.by(() => {
+    const every = packUpdates.snap?.every;
+    if (every === undefined) return '';
+    if (every === null) return 'automatic checks off';
+    const choice = { 3600: '1h', 21600: '6h', 86400: '1d', 604800: '7d' }[every];
+    return (EVERY_CHOICES.find((c) => c.id === choice)?.label ?? '').toLowerCase();
+  });
+
+  async function checkNow() {
+    checkingNow = true;
+    try {
+      const fresh = await packUpdates.check();
+      live.announceUpdates(fresh);
+      if (!packUpdates.available.length) live.toast('Every pack is up to date', 'success', 3);
+    } catch (e) {
+      error = msg(e);
+    } finally {
+      checkingNow = false;
+    }
+  }
+
   const confirmLabel = $derived(preview?.kind === 'update' ? 'Update' : 'Install');
 
   // ---------------------------------------------------------------- categories
@@ -224,7 +249,11 @@
 
   <div class="tabs" role="tablist">
     {#each tabs as t (t.id)}
-      <button role="tab" aria-selected={tab === t.id} class:active={tab === t.id} onclick={() => setTab(t.id)}>{t.label}</button>
+      <button role="tab" aria-selected={tab === t.id} class:active={tab === t.id} onclick={() => setTab(t.id)}
+        >{t.label}{#if t.id === 'packs' && packUpdates.available.length}<span class="tabdot" title="Updates available"
+            >{packUpdates.available.length}</span
+          >{/if}</button
+      >
     {/each}
   </div>
 
@@ -305,6 +334,19 @@
         </form>
       </div>
     {:else if tab === 'packs'}
+      {#if packs.length}
+        <div class="updatebar">
+          <span class="muted">
+            {#if packUpdates.snap?.checking || checkingNow}
+              Checking the packs' repositories…
+            {:else}
+              Updates checked {checkedText(packUpdates.snap?.checked ?? null)} · {everyLabel}
+            {/if}
+          </span>
+          <button class="btn btn-ghost btn-sm" disabled={checkingNow || !!packUpdates.snap?.checking} onclick={checkNow}><RefreshCw size={13} /> Check now</button>
+          <button class="btn btn-ghost btn-sm" onclick={() => (ui.settingsOpen = true)}><Settings size={13} /> Settings</button>
+        </div>
+      {/if}
       {#if !packs.length}
         <p class="none">No pack installed. A pack is a git repository of node files: install one from the Install tab.</p>
       {/if}
@@ -313,6 +355,7 @@
           <PackCard
             {p}
             {busy}
+            update={packUpdates.snap?.packs[p.pack]}
             onupdate={() => startUpdate(p.pack)}
             onremove={() => removePack(p.pack)}
             onretry={() => retryDeps(p.pack)}
@@ -561,6 +604,29 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
+  }
+  .tabdot {
+    display: inline-block;
+    margin-left: 6px;
+    min-width: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-contrast);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 16px;
+    text-align: center;
+  }
+  .updatebar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin-bottom: var(--space-3);
+    font-size: var(--text-xs);
+  }
+  .updatebar .muted {
+    flex: 1;
   }
   .cats li label {
     display: flex;
