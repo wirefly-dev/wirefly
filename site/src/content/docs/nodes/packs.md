@@ -27,6 +27,21 @@ manifests (update it), or one that needs a newer Wirefly.
 
 Installed nodes live in the project: copy the project, and they follow.
 
+### Updates
+
+Wirefly asks each pack's repository whether its branch (or tag) has a newer commit: at start, then once a
+day. It only asks (`git ls-remote`): nothing is downloaded or installed. A pack with a newer commit shows
+**Update available** in the **Packs** tab, a count on **Manage palette**, and a toast once per new commit
+in each browser. **Check now** asks at once. A pack installed at a commit id is never offered an update.
+
+The interval is a setting of the project (the gear in the top bar, **Settings**): every hour, 6 hours,
+day or week, or never. It is kept in `wirefly.yaml`:
+
+```yaml
+settings:
+  pack_updates: 1d   # off, 1h, 6h, 1d or 7d
+```
+
 Packs to try: [Apple Home](https://github.com/wirefly-dev/wirefly-apple-home) (HomeKit — see the
 [guide](/guides/apple-home/)) and [Voice](https://github.com/wirefly-dev/wirefly-voice) (microphone,
 speech to text, text to speech, voice activity).
@@ -70,6 +85,13 @@ platforms = ["linux"]
 binary = "espeak-ng"           # looked for on the server: found or missing
 install = { arch = "espeak-ng", debian = "espeak-ng", fedora = "espeak-ng" }   # also brew, winget
 
+[[system]]
+name = "PortAudio"
+why = "the microphone"
+platforms = ["linux"]
+library = "portaudio"          # a shared library, as the linker names it (libportaudio.so.2): found or missing
+install = { arch = "portaudio", debian = "libportaudio2", fedora = "portaudio" }
+
 [[downloads]]                  # optional: what its nodes download later
 what = "Whisper model"
 size = "75 MB to 3 GB"
@@ -92,8 +114,16 @@ An unknown key is refused, so a typo shows in the preview. More about each part:
 - **`package`** — the one Python package it ships; its name must not be one an installed module already
   uses, and no other root folder may be a package.
 - a **`widgets/`** folder — [custom widgets](/nodes/widgets/) for its nodes.
+- **`binary`, `library`** — how the preview tells whether a `[[system]]` need is there: a command on the
+  `PATH`, a shared library where the system's linker finds it (Python's `ctypes.util.find_library`: on macOS,
+  the standard folders only, not Homebrew's). With both, both must be found; with neither, the preview shows
+  the install command only.
 - **`[tests]`** — test flows: small flows that check the nodes for real (an inject, the nodes, a Function
-  comparing the result, a light on a Tests page). Every pack should ship some.
+  comparing the result, a light on a Tests page). Every pack should ship some. Once the pack is installed,
+  **Manage palette › Packs** lists its test tabs with the text of their first comment: **Import** adds one
+  to the project and deploys it, with the tabs it uses (a node of theirs named in its settings) and its
+  widgets on their dashboard page. A tab id or node id the project already uses is refused, never renamed;
+  importing a tab again replaces it.
 
 ### Dependencies on another machine
 

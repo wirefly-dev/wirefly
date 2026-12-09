@@ -21,7 +21,9 @@ from .files import install_file, preview_file
 from .deps import DepsUnavailable
 from .git import GitError, GitMissing, discard, install_git, list_packs, preview_git, preview_update, install_update, remove_pack
 from .startup import ensure_deps
+from .tests import TestsError, Workspace, list_tests, note_imported, plan_import
 from .tokens import PreviewStore
+from .updates import UpdateChecker
 
 
 class FilePreviewIn(BaseModel):
@@ -59,8 +61,17 @@ async def _nothing() -> None:
     return None
 
 
-def register(app: FastAPI, studio: Studio, registry: Registry, redeploy: Callable[[], Awaitable[None]] = _nothing) -> None:
-    """Declare the routes; `redeploy` starts the deployed nodes whose type just appeared."""
+def register(
+    app: FastAPI,
+    studio: Studio,
+    registry: Registry,
+    redeploy: Callable[[], Awaitable[None]] = _nothing,
+    workspace: Workspace | None = None,
+    updates: UpdateChecker | None = None,
+) -> None:
+    """Declare the routes; `redeploy` starts the deployed nodes whose type just appeared, `workspace` is the
+    running project the test flows of a pack are imported into (without it, they are not offered), `updates`
+    checks the packs' repositories for newer commits."""
     previews = PreviewStore(on_expire=discard)
     preview_dir = Path(tempfile.gettempdir()) / "wirefly-palette"  # clones of git previews, until installed or expired
     app.add_exception_handler(GitMissing, _git_missing)
@@ -126,6 +137,57 @@ def register(app: FastAPI, studio: Studio, registry: Registry, redeploy: Callabl
     @app.get("/api/palette/packs")
     async def packs() -> list[dict[str, Any]]:
         return list_packs(studio)
+
+    # ---- updates: the newest commit of each pack's repository (nothing is downloaded)
+
+    def checker() -> UpdateChecker:
+        if updates is None:
+            raise HTTPException(404, "pack updates are not checked here")
+        return updates
+
+    @app.get("/api/palette/updates")
+    async def pack_updates() -> dict[str, Any]:
+        return checker().snapshot()
+
+    @app.post("/api/palette/updates/check")
+    async def check_updates() -> dict[str, Any]:
+        return await checker().check()
+
+    # ---- a pack's test flows: listed, imported one tab at a time
+
+    def pack_dir(pack: str) -> None:
+        try:
+            if not studio.pack_path(pack).is_dir():
+                raise HTTPException(404, f"no pack {pack!r}")
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+    @app.get("/api/palette/packs/{pack}/tests")
+    async def pack_tests(pack: str) -> dict[str, Any]:
+        pack_dir(pack)
+        if workspace is None:
+            raise HTTPException(404, "test flows cannot be imported here")
+        try:
+            return {"tabs": list_tests(studio, pack, registry, workspace.flows())}
+        except TestsError as exc:
+            raise HTTPException(exc.status, str(exc)) from exc
+
+    @app.post("/api/palette/packs/{pack}/tests/{tab}")
+    async def import_pack_test(pack: str, tab: str) -> dict[str, Any]:
+        """Import a test tab (and the tabs it uses) into the project, deployed at once."""
+        pack_dir(pack)
+        if workspace is None:
+            raise HTTPException(404, "test flows cannot be imported here")
+
+        def change(flows: Any, dashboard: dict[str, Any]) -> Any:
+            return plan_import(studio, pack, registry, tab, flows, dashboard)
+
+        try:
+            deployed, tabs = await workspace.apply(change)
+        except TestsError as exc:
+            raise HTTPException(exc.status, str(exc)) from exc
+        note_imported(studio, pack, tabs)
+        return {"tabs": tabs, **deployed}
 
     @app.post("/api/palette/packs/{pack}/update/preview")
     async def update_preview(pack: str) -> dict[str, Any]:

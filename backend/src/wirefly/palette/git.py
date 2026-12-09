@@ -608,8 +608,8 @@ def list_packs(studio: Studio) -> list[dict[str, Any]]:
                 "manifest": manifest,
                 "blocked": studio.blocked.get(pack),
                 "url": record.get("url"),
-                "ref": record.get("ref"),
-                "commit": record.get("commit"),
+                "ref": None if record.get("ref") is None else str(record["ref"]),
+                "commit": str(record.get("commit") or ""),  # text, even when YAML read a commit of digits as a number
                 "installed": record.get("installed"),
                 "files": [f"{stem}.py" for stem in studio.pack_files(pack)],
                 "types": _types(studio, pack),

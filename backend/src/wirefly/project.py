@@ -98,6 +98,17 @@ class Project:
         f = self.root / "wirefly.yaml"
         return (yaml.safe_load(f.read_text(encoding="utf-8")) or {}) if f.exists() else {}
 
+    def settings(self) -> dict[str, Any]:
+        """The `settings:` mapping of wirefly.yaml (the Settings dialog's project part), as written."""
+        data = self._settings().get("settings")
+        return data if isinstance(data, dict) else {}
+
+    def save_settings(self, values: dict[str, Any]) -> None:
+        """Write the `settings:` mapping of wirefly.yaml; the rest of the file is kept."""
+        data = self._settings()
+        data["settings"] = values
+        write_file(self.root / "wirefly.yaml", _dump(data))
+
     @property
     def name(self) -> str:
         return str(self._settings().get("name") or self.root.name)
