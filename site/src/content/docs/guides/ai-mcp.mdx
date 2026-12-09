@@ -26,7 +26,8 @@ claude mcp add --transport http wirefly http://<host>:1890/mcp
 
 Other clients take the same address, `http://<host>:1890/mcp`, as a *streamable HTTP* MCP server.
 
-To require a token, start Wirefly with `WIREFLY_MCP_TOKEN=<token>`, and give it to the client:
+The client needs an access token: create one in **Settings → Account → Access tokens**, and give it to the
+client (it acts as your account):
 
 ```bash
 claude mcp add --transport http wirefly http://<host>:1890/mcp --header "Authorization: Bearer <token>"
@@ -57,7 +58,7 @@ claude mcp add --transport http wirefly http://<host>:1890/mcp --header "Authori
   secrets empty when it reads your tabs.
 
 :::caution
-Anyone who can reach `/mcp` can build and run flows, like anyone who can reach the editor. Set
-`WIREFLY_MCP_TOKEN` when Wirefly is reachable beyond your own computer, and read
-[Security and access](/guides/security/).
+A client with your token can build and run flows, like you in the editor. Give each client its own token,
+with an expiry, and revoke it when you stop using it. A fixed `WIREFLY_MCP_TOKEN=<token>` still works for
+`/mcp` alone. Read [Security and access](/guides/security/).
 :::

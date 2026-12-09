@@ -10,11 +10,24 @@ import { loadCatalog } from './lib/catalog.svelte';
 import { flows } from './lib/stores/flows.svelte';
 import { dashboard } from './lib/stores/dashboard.svelte';
 import { live } from './lib/stores/live.svelte';
+import { auth } from './lib/stores/auth.svelte';
+import SignIn from './lib/auth/SignIn.svelte';
 
 document.documentElement.dataset.theme = ui.theme;
 const target = document.getElementById('app')!;
 
 async function bootstrap() {
+  try {
+    const status = await auth.load();
+    if (!status.signed_in || status.must_change) {
+      // nothing else is loaded before the account is known: the page starts again once signed in
+      mount(SignIn, { target, props: { ondone: () => location.reload() } });
+      return;
+    }
+  } catch (e) {
+    mount(Offline, { target, props: { error: e instanceof Error ? e.message : String(e) } });
+    return;
+  }
   try {
     // the catalog must be known before flows are loaded (defaults, outputs…)
     await loadCatalog();

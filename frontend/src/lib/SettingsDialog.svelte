@@ -1,63 +1,32 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { fade, scale } from 'svelte/transition';
-  import { Settings, X, RefreshCw, Sun, Moon, FolderGit2, Monitor } from '@lucide/svelte';
+  import { Settings, X, SlidersHorizontal, UserRound, Users as UsersIcon } from '@lucide/svelte';
   import { ui } from './stores/ui.svelte';
-  import { live } from './stores/live.svelte';
-  import { packUpdates, projectSettings } from './stores/updates.svelte';
-  import { checkedText, EVERY_CHOICES, type PackUpdatesEvery } from './stores/packupdates';
+  import General from './settings/General.svelte';
+  import Account from './settings/Account.svelte';
+  import Users from './settings/Users.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
 
   let dialogEl: HTMLDivElement | undefined = $state();
-  let error = $state('');
-  let saving = $state(false);
-  let checking = $state(false);
+  const sections = [
+    { id: 'general', label: 'General', icon: SlidersHorizontal },
+    { id: 'account', label: 'Account', icon: UserRound },
+    { id: 'users', label: 'Users', icon: UsersIcon },
+  ] as const;
 
-  onMount(() => {
-    projectSettings.load().catch((e) => (error = msg(e)));
-    packUpdates.load().catch(() => {});
-    dialogEl?.focus();
-  });
+  onMount(() => dialogEl?.focus());
 
-  const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-  async function setEvery(value: PackUpdatesEvery) {
-    saving = true;
-    error = '';
-    try {
-      await projectSettings.save({ pack_updates: value });
-      await packUpdates.load();
-    } catch (e) {
-      error = msg(e);
-    } finally {
-      saving = false;
-    }
+  function close() {
+    ui.settingsSection = 'general';
+    onclose();
   }
-
-  async function checkNow() {
-    checking = true;
-    error = '';
-    try {
-      live.announceUpdates(await packUpdates.check());
-      if (!packUpdates.available.length) live.toast('Every pack is up to date', 'success', 3);
-    } catch (e) {
-      error = msg(e);
-    } finally {
-      checking = false;
-    }
-  }
-
-  function setTheme(theme: 'light' | 'dark') {
-    if (ui.theme !== theme) ui.toggleTheme();
-  }
-
-  const packCount = $derived(Object.keys(packUpdates.snap?.packs ?? {}).length);
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && onclose()} />
+<svelte:window onkeydown={(e) => e.key === 'Escape' && close()} />
 
-<div class="overlay" transition:fade={{ duration: 120 }} onclick={onclose} role="presentation"></div>
+<div class="overlay" transition:fade={{ duration: 120 }} onclick={close} role="presentation"></div>
 <div
   class="dialog"
   role="dialog"
@@ -70,67 +39,27 @@
   <header>
     <Settings size={18} />
     <h2>Settings</h2>
-    <button class="btn btn-ghost btn-icon" aria-label="Close" onclick={onclose}><X size={16} /></button>
+    <button class="btn btn-ghost btn-icon" aria-label="Close" onclick={close}><X size={16} /></button>
   </header>
 
-  <div class="body">
-    {#if error}<p class="error" role="alert">{error}</p>{/if}
-
-    <section>
-      <div class="where"><FolderGit2 size={14} /> This project <span class="muted">saved in wirefly.yaml</span></div>
-
-      <div class="setting">
-        <div class="text">
-          <label for="pack-updates">Check for pack updates</label>
-          <p>
-            Wirefly asks each pack's repository whether its branch has a newer commit: at start, then at this interval. Nothing is
-            downloaded or installed; an update waits for you in Manage palette › Packs.
-          </p>
-        </div>
-        <select
-          id="pack-updates"
-          class="input"
-          disabled={!projectSettings.values || saving}
-          value={projectSettings.values?.pack_updates ?? '1d'}
-          onchange={(e) => setEvery(e.currentTarget.value as PackUpdatesEvery)}
-        >
-          {#each EVERY_CHOICES as c (c.id)}<option value={c.id}>{c.label}</option>{/each}
-        </select>
-      </div>
-      <div class="status">
-        <span class="muted">
-          {#if packUpdates.snap?.checking || checking}
-            Checking…
-          {:else if packCount}
-            {packCount} pack{packCount === 1 ? '' : 's'} · last checked {checkedText(packUpdates.snap?.checked ?? null)}
-            {#if packUpdates.available.length}· <strong class="avail">{packUpdates.available.length} update{packUpdates.available.length === 1 ? '' : 's'}</strong>{/if}
-          {:else}
-            No pack installed
-          {/if}
-        </span>
-        {#if packUpdates.available.length}
-          <button class="btn btn-ghost btn-sm" onclick={() => { ui.manageTab = 'packs'; onclose(); }}>Show</button>
-        {/if}
-        <button class="btn btn-ghost btn-sm" disabled={checking || !packCount} onclick={checkNow}><RefreshCw size={13} /> Check now</button>
-      </div>
-    </section>
-
-    <section>
-      <div class="where"><Monitor size={14} /> This browser <span class="muted">kept here only</span></div>
-      <div class="setting">
-        <div class="text">
-          <span class="name">Theme</span>
-        </div>
-        <div class="seg" role="radiogroup" aria-label="Theme">
-          <button role="radio" aria-checked={ui.theme === 'light'} class:active={ui.theme === 'light'} onclick={() => setTheme('light')}
-            ><Sun size={13} /> Light</button
-          >
-          <button role="radio" aria-checked={ui.theme === 'dark'} class:active={ui.theme === 'dark'} onclick={() => setTheme('dark')}
-            ><Moon size={13} /> Dark</button
-          >
-        </div>
-      </div>
-    </section>
+  <div class="main">
+    <nav aria-label="Settings sections">
+      {#each sections as s (s.id)}
+        <button class:active={ui.settingsSection === s.id} aria-current={ui.settingsSection === s.id ? 'page' : undefined} onclick={() => (ui.settingsSection = s.id)}>
+          <s.icon size={15} />
+          {s.label}
+        </button>
+      {/each}
+    </nav>
+    <div class="content">
+      {#if ui.settingsSection === 'general'}
+        <General onclose={close} />
+      {:else if ui.settingsSection === 'account'}
+        <Account />
+      {:else}
+        <Users />
+      {/if}
+    </div>
   </div>
 </div>
 
@@ -144,11 +73,11 @@
   }
   .dialog {
     position: fixed;
-    top: 12vh;
+    top: 8vh;
     left: 50%;
     translate: -50% 0;
-    width: min(600px, calc(100vw - 32px));
-    max-height: 76vh;
+    width: min(780px, calc(100vw - 32px));
+    height: min(640px, 84vh);
     display: flex;
     flex-direction: column;
     border: 1px solid var(--border);
@@ -173,14 +102,57 @@
     margin: 0;
     font-size: var(--text-md);
   }
-  .body {
+  .main {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 170px 1fr;
+  }
+  nav {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--space-3) var(--space-2);
+    border-right: 1px solid var(--border);
+    background: var(--surface-2);
+    border-bottom-left-radius: var(--radius-lg);
+  }
+  nav button {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 7px 10px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--text-2);
+    font-size: var(--text-sm);
+    text-align: left;
+    cursor: pointer;
+  }
+  nav button:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+  }
+  nav button.active {
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 550;
+    box-shadow: var(--shadow-sm);
+  }
+  nav button.active :global(svg) {
+    color: var(--accent);
+  }
+  .content {
     overflow-y: auto;
-    padding: var(--space-4);
+    padding: var(--space-4) var(--space-5);
     display: flex;
     flex-direction: column;
     gap: var(--space-5);
   }
-  .error {
+
+  /* shared by the sections */
+  .content :global(.error) {
     margin: 0;
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius-sm);
@@ -188,12 +160,12 @@
     color: var(--danger);
     font-size: var(--text-sm);
   }
-  section {
+  .content :global(section) {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
   }
-  .where {
+  .content :global(.where) {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -205,36 +177,37 @@
     letter-spacing: 0.04em;
     color: var(--text-2);
   }
-  .where .muted {
+  .content :global(.where .muted) {
     text-transform: none;
     letter-spacing: 0;
     font-weight: 400;
+    color: var(--text-3);
   }
-  .setting {
+  .content :global(.setting) {
     display: flex;
     align-items: flex-start;
     gap: var(--space-4);
   }
-  .text {
+  .content :global(.setting .text) {
     flex: 1;
     min-width: 0;
   }
-  label,
-  .name {
+  .content :global(.setting label),
+  .content :global(.setting .name) {
     font-size: var(--text-sm);
     font-weight: 500;
   }
-  .text p {
+  .content :global(.setting .text p) {
     margin: 4px 0 0;
     color: var(--text-2);
     font-size: var(--text-xs);
     line-height: 1.5;
   }
-  select {
+  .content :global(.setting select) {
     flex: none;
     width: 160px;
   }
-  .status {
+  .content :global(.status) {
     display: flex;
     align-items: center;
     gap: var(--space-1);
@@ -243,16 +216,14 @@
     background: var(--surface-2);
     font-size: var(--text-xs);
   }
-  .status .muted {
+  .content :global(.status .muted) {
     flex: 1;
-  }
-  .muted {
     color: var(--text-3);
   }
-  .avail {
+  .content :global(.avail) {
     color: var(--accent);
   }
-  .seg {
+  .content :global(.seg) {
     display: inline-flex;
     flex: none;
     padding: 2px;
@@ -260,7 +231,7 @@
     border-radius: var(--radius-sm);
     background: var(--surface-2);
   }
-  .seg button {
+  .content :global(.seg button) {
     display: inline-flex;
     align-items: center;
     gap: 5px;
@@ -272,9 +243,21 @@
     font-size: var(--text-xs);
     cursor: pointer;
   }
-  .seg button.active {
+  .content :global(.seg button.active) {
     background: var(--surface);
     color: var(--text);
     box-shadow: var(--shadow-sm);
+  }
+  @media (max-width: 640px) {
+    .main {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto 1fr;
+    }
+    nav {
+      flex-direction: row;
+      border-right: 0;
+      border-bottom: 1px solid var(--border);
+      border-radius: 0;
+    }
   }
 </style>
