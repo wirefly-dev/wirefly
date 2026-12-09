@@ -5,12 +5,12 @@ description: Custom dashboard widgets in HTML — how they get their value, send
 
 A **custom widget** is a dashboard widget with the look you want: one HTML file in the project's
 `widgets/` folder — HTML, CSS and JavaScript inline, an SVG pasted in, images as `data:` URLs, 2 MB at most.
-Make it in the [Node Studio](/wirefly/nodes/node-studio/) (templates, live preview, a sample value to drive
-it), by hand, or ask an [AI client](/wirefly/guides/ai-mcp/) to write it.
+Make it in the [Node Studio](/nodes/node-studio/) (templates, live preview, a sample value to drive
+it), by hand, or ask an [AI client](/guides/ai-mcp/) to write it.
 
 ## Show it
 
-Drop a [Custom widget](/wirefly/reference/dashboard/ui-html/) node and pick the widget. The node keeps one
+Drop a [Custom widget](/reference/dashboard/ui-html/) node and pick the widget. The node keeps one
 value per message topic — a message with `topic` `salon` and `payload` `{"on": true}` — and hands the widget
 an object: `{"salon": {"on": true}, …}`. A message without a topic replaces it all; `msg.reset` clears it.
 What the user does on the widget comes out of the node.
@@ -47,7 +47,7 @@ The CSS variables `--bn-bg`, `--bn-surface`, `--bn-text`, `--bn-muted`, `--bn-bo
 A node of yours can have a widget of its own: `widget = "html:<name>"` in its class shows
 `widgets/<name>.html`. The node sets the value with `self.ui.set(…)`, and receives what the widget sends in
 `on_widget(value, send)`. Exporting the node as a plugin puts its widget in the package; a
-[pack](/wirefly/nodes/packs/) may ship widgets in its own `widgets/` folder (named `<pack>/<name>`,
+[pack](/nodes/packs/) may ship widgets in its own `widgets/` folder (named `<pack>/<name>`,
 read-only).
 
 ## What a widget may not do

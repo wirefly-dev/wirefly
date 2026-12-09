@@ -22,9 +22,9 @@ can run commands and read files on the machine. Treat access to Wirefly like acc
   networks, or behind a proxy that asks for a password, is what protects it. Behind a reverse proxy that
   changes the `Host` header, list the public address: `WIREFLY_ALLOWED_ORIGINS=https://home.example.org`.
 - **The MCP server** at `/mcp` gets the same check. Set `WIREFLY_MCP_TOKEN` to require a token from AI
-  clients — see [AI and MCP](/wirefly/guides/ai-mcp/).
+  clients — see [AI and MCP](/guides/ai-mcp/).
 - **Custom widgets run in an isolated frame**: they cannot read your session, call Wirefly's API or load
-  anything from the network. See [Widgets](/wirefly/nodes/widgets/).
+  anything from the network. See [Widgets](/nodes/widgets/).
 - **Secrets stay out of the flow files**: passwords and secret variables go to `secrets.yaml` (mode 600,
   left out of git).
 - **Saves are atomic**: a power cut during a save leaves the previous version of the file.

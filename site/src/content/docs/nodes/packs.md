@@ -20,13 +20,13 @@ server with the server's rights**: install only what you trust.
 Installed nodes live in the project: copy the project, and they follow.
 
 Packs to try: [Apple Home](https://github.com/wirefly-dev/wirefly-apple-home) (HomeKit — see the
-[guide](/wirefly/guides/apple-home/)) and [Voice](https://github.com/wirefly-dev/wirefly-voice) (microphone,
+[guide](/guides/apple-home/)) and [Voice](https://github.com/wirefly-dev/wirefly-voice) (microphone,
 speech to text, text to speech, voice activity).
 
 ## Shape the palette
 
 - **Duplicate a node** — right-click it in the palette, or use its Help panel. Any node, built-in included,
-  becomes a project node with a new name, opened in the [Node Studio](/wirefly/nodes/node-studio/). The
+  becomes a project node with a new name, opened in the [Node Studio](/nodes/node-studio/). The
   original stays as it is.
 - **Show or hide categories** — remembered by your browser. The nodes of a hidden category keep working
   in your flows.
@@ -44,7 +44,7 @@ It can also have:
   (the Docker image has `uv`).
 - **one Python package** — a folder with an `__init__.py`, which its node files import. Its name must not
   be one an installed module already uses.
-- a **`widgets/`** folder — [custom widgets](/wirefly/nodes/widgets/) for its nodes.
+- a **`widgets/`** folder — [custom widgets](/nodes/widgets/) for its nodes.
 
 ### Dependencies on another machine
 

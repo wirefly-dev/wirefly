@@ -18,7 +18,7 @@ from typing import Any
 from wirefly.registry import Registry, default_registry
 
 # Where the pages are served (Astro `base` + the docs folder): the site's link checker wants absolute links.
-URL_ROOT = "/wirefly/reference"
+URL_ROOT = "/reference"
 
 CATEGORIES: dict[str, str] = {
     "common": "Common",
