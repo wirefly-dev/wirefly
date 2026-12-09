@@ -1,7 +1,7 @@
 {
   "name": "wirefly-site",
   "type": "module",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "scripts": {
     "reference": "cd ../backend && uv run python scripts/node_reference.py ../site/src/content/docs/reference",
     "dev": "npm run reference && astro dev",
