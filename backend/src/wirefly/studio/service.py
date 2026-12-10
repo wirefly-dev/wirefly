@@ -17,6 +17,9 @@ import io
 import json
 import keyword
 import logging
+import os
+import signal
+import subprocess
 import sys
 import types
 import zipfile
@@ -102,6 +105,36 @@ def worker_command() -> list[str]:
     return [sys.executable, "-m", "wirefly.studio.worker"]
 
 
+def _own_group() -> dict[str, Any]:
+    """Start the worker as the head of its own process group, so that it can be stopped with its children."""
+    if os.name == "posix":
+        return {"start_new_session": True}
+    return {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
+
+
+async def _stop_tree(proc: asyncio.subprocess.Process) -> None:
+    """Stop the worker and every process it started (node code may start its own), then reap it.
+
+    POSIX: the whole process group, even once the worker itself is gone. Windows: the worker's tree
+    (`taskkill /T`), which needs the worker still running. A child that leaves the group on purpose
+    (setsid, a detached process) is out of reach: Node Studio isolates against mistakes, it is no sandbox.
+    """
+    if os.name == "posix":
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(proc.pid, signal.SIGKILL)
+    elif proc.returncode is None:
+        with contextlib.suppress(OSError):
+            killer = await asyncio.create_subprocess_exec(
+                "taskkill", "/F", "/T", "/PID", str(proc.pid),
+                stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
+            )
+            await killer.wait()
+    if proc.returncode is None:
+        with contextlib.suppress(ProcessLookupError):
+            proc.kill()
+    await proc.wait()
+
+
 async def call_worker(request: dict[str, Any], timeout: float = DEFAULT_TIMEOUT, cwd: Path | None = None) -> dict[str, Any]:
     """Run the isolated worker; kill it if it exceeds `timeout` seconds."""
     proc = await asyncio.create_subprocess_exec(
@@ -110,15 +143,13 @@ async def call_worker(request: dict[str, Any], timeout: float = DEFAULT_TIMEOUT,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
         cwd=cwd,
+        **_own_group(),
     )
     try:
         out, err = await asyncio.wait_for(proc.communicate(json.dumps(request).encode()), timeout)
     except BaseException as exc:
-        # timeout, or the request was cancelled (server stopping): never leave a worker running
-        if proc.returncode is None:
-            with contextlib.suppress(ProcessLookupError):
-                proc.kill()
-            await proc.wait()
+        # timeout, or the request was cancelled (server stopping): never leave a worker or its children running
+        await asyncio.shield(_stop_tree(proc))
         if not isinstance(exc, TimeoutError):
             raise
         return {
@@ -128,6 +159,7 @@ async def call_worker(request: dict[str, Any], timeout: float = DEFAULT_TIMEOUT,
             "events": [],
             "logs": [],
         }
+    await _stop_tree(proc)  # the worker is done: whatever it left running in the background goes too
     if proc.returncode != 0 or not out:
         text = err.decode(errors="replace").strip().splitlines()
         return {

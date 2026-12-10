@@ -18,7 +18,7 @@ services:
   mosquitto:
     image: eclipse-mosquitto:2.0
     ports:
-      - "1883:1883"
+      - "127.0.0.1:1883:1883"   # this machine only: the broker is anonymous (docker/mosquitto.conf)
     volumes:
       - ./docker/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - mosquitto-data:/mosquitto/data

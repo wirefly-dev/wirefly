@@ -34,7 +34,9 @@ cd backend && uv run wirefly run ~/my-home
 Or install the **desktop app** — Linux (AppImage), Windows (installer), macOS — from the
 [latest release](https://github.com/wirefly-dev/wirefly/releases/latest).
 
-Wirefly has no login yet: keep it on a network you trust
+Sign-in is on by default: at first start, Wirefly prints a one-time link to create the first
+account. Accounts can add TOTP or passkeys, and admin, dashboard and read-only dashboard roles
+keep viewers out of the editor
 ([Security and access](https://wirefly.dev/guides/security/)).
 
 ## Documentation
