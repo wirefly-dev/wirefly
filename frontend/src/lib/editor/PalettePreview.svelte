@@ -1,7 +1,7 @@
 <script lang="ts">
   import { TriangleAlert, CircleCheck, CircleX, CircleMinus, ExternalLink } from '@lucide/svelte';
   import CodeEditor from './CodeEditor.svelte';
-  import { CHECK_WORDS, detailLines, packHeading, updateChanges } from './packchecks';
+  import { CHECK_WORDS, checkHelp, detailLines, packHeading, updateChanges } from './packchecks';
   import type { Preview } from './paletteactions';
 
   let {
@@ -62,6 +62,7 @@
           <div class="check-body">
             <span class="check-label">{c.label}</span>
             {#each detailLines(c.detail) as line, i (i)}<span class="check-detail">{line}</span>{/each}
+            {#if checkHelp(c)}<a class="check-help" href={checkHelp(c)} target="_blank" rel="noopener noreferrer">How to fix it</a>{/if}
           </div>
         </li>
       {/each}
@@ -411,6 +412,11 @@
     font-size: var(--text-xs);
     color: var(--text-2);
     overflow-wrap: anywhere;
+  }
+  .check-help {
+    width: fit-content;
+    font-size: var(--text-xs);
+    color: var(--accent);
   }
   .checks li.state-error .check-detail {
     color: var(--danger);

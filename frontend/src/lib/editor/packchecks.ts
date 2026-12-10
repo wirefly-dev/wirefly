@@ -25,6 +25,14 @@ export function updateChanges(p: Pick<Preview, 'previous' | 'manifest'>): string
   return out;
 }
 
+/** Where the documentation explains the rules of the pack checks. */
+export const CHECKS_DOCS = 'https://wirefly.dev/nodes/pack-checks/';
+
+/** The documentation of one check (its section is the check's id), for one that failed or warned; else null. */
+export function checkHelp(c: { id: string; state: CheckState }): string | null {
+  return c.state === 'error' || c.state === 'warning' ? `${CHECKS_DOCS}#${c.id}` : null;
+}
+
 /** The detail of a check, one line each (none for an empty detail). */
 export function detailLines(detail: string): string[] {
   return detail ? detail.split('\n') : [];
