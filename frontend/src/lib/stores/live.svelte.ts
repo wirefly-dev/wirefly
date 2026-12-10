@@ -91,9 +91,19 @@ class Live {
       this.retry = 500;
     };
     ws.onmessage = (e) => this.handle(JSON.parse(e.data) as Event);
-    ws.onclose = () => {
+    ws.onclose = (e) => {
       this.connected = false;
       this.ws = null;
+      if (e.code === 4401 || e.code === 4403) {
+        // the account was signed out, removed or changed role: start again as what it is now (the sign-in
+        // page, or the dashboard). Once a minute at most, in case the server keeps refusing.
+        const last = Number(sessionStorage.getItem('wirefly-live-reload') ?? 0);
+        if (Date.now() - last > 60_000) {
+          sessionStorage.setItem('wirefly-live-reload', String(Date.now()));
+          location.reload();
+          return;
+        }
+      }
       setTimeout(() => this.connect(), this.retry);
       this.retry = Math.min(this.retry * 2, 8000);
     };
