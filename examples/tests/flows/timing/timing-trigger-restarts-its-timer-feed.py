@@ -1,7 +1,7 @@
 import asyncio
 
 MSGS = [{'payload': 'a'}, {'payload': 'b'}]
-WAIT, GAP = 0.0, 0.2
+WAIT, GAP = 1.0, 0.2
 
 
 async def on_message(msg, send):

@@ -154,11 +154,20 @@ nodes:
   config:
     name: Trigger then
     once: true
-    payload: '"motion"'
+    payload: 'null'
+  wires: [[timing-trigger-then-feed]]
+- id: timing-trigger-then-feed
+  type: function
+  x: 230
+  y: 270
+  config:
+    name: feed
+    code:
+      $file: timing/timing-trigger-then-feed.py
   wires: [[timing-trigger-then-n0]]
 - id: timing-trigger-then-n0
   type: trigger
-  x: 230
+  x: 460
   y: 270
   config:
     after: 0.2
