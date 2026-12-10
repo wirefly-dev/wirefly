@@ -30,7 +30,7 @@
 </script>
 
 {#if node && t}
-  <header class="head" style="--cat: var(--cat-{t.category})">
+  <header class="head" style="--cat: var(--cat-{t.category}, var(--cat-pack))">
     <div class="icon"><t.icon size={20} strokeWidth={1.9} /></div>
     <div class="meta">
       <div class="title">{node.data.config.name || t.label}</div>

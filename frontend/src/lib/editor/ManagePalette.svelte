@@ -3,7 +3,7 @@
   import { fade, scale } from 'svelte/transition';
   import { Package, X, Trash2, Copy, ExternalLink, FileUp, GitBranch, RefreshCw, Settings } from '@lucide/svelte';
   import { ApiError } from '../api';
-  import { allTypes, categories, type NodeType } from '../catalog.svelte';
+  import { allTypes, allCategories, type NodeType } from '../catalog.svelte';
   import { live } from '../stores/live.svelte';
   import { studio } from '../stores/studio.svelte';
   import { ui } from '../stores/ui.svelte';
@@ -49,7 +49,7 @@
   const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
   const sourceText = (t: NodeType) => (t.source === 'pack' ? `pack ${t.pack ?? ''}`.trim() : (t.source ?? 'built-in'));
   const nodes = $derived(allTypes().filter((t) => t.source !== 'subflow'));
-  const groups = $derived(categories.map((c) => ({ ...c, items: nodes.filter((t) => t.category === c.id) })).filter((g) => g.items.length));
+  const groups = $derived(allCategories().map((c) => ({ ...c, items: nodes.filter((t) => t.category === c.id) })).filter((g) => g.items.length));
 
   onMount(() => {
     studio.refresh().catch(() => {});
@@ -265,12 +265,12 @@
     {:else if tab === 'nodes'}
       {#each groups as g (g.id)}
         <section>
-          <h3><span class="swatch" style="background: var(--cat-{g.id})"></span>{g.label} <span class="count">{g.items.length}</span></h3>
+          <h3><span class="swatch" style="background: var(--cat-{g.id}, var(--cat-pack))"></span>{g.label} <span class="count">{g.items.length}</span></h3>
           <ul class="rows">
             {#each g.items as t (t.type)}
               <li>
                 <div class="row">
-                  <span class="icon" style="--cat: var(--cat-{t.category})"><t.icon size={14} strokeWidth={2.1} /></span>
+                  <span class="icon" style="--cat: var(--cat-{t.category}, var(--cat-pack))"><t.icon size={14} strokeWidth={2.1} /></span>
                   <span class="name">{t.label}</span>
                   <span class="mono type">{t.type}</span>
                   <span class="badge {t.source}">{sourceText(t)}</span>
@@ -369,11 +369,11 @@
         remembered in this browser.
       </p>
       <ul class="cats">
-        {#each categories as c (c.id)}
+        {#each allCategories() as c (c.id)}
           <li>
             <label>
               <input type="checkbox" checked={isShown(c.id)} onchange={(e) => setShown(c.id, e.currentTarget.checked)} />
-              <span class="swatch" style="background: var(--cat-{c.id})"></span>
+              <span class="swatch" style="background: var(--cat-{c.id}, var(--cat-pack))"></span>
               <span class="name">{c.label}</span>
               <span class="muted">{count(c.id)} node{count(c.id) === 1 ? '' : 's'}</span>
             </label>

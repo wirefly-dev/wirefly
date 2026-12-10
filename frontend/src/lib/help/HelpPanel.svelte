@@ -18,7 +18,7 @@
 
 {#if t}
   <div class="help">
-    <header style="--cat: var(--cat-{t.category})">
+    <header style="--cat: var(--cat-{t.category}, var(--cat-pack))">
       <span class="icon"><t.icon size={18} /></span>
       <div>
         <h2>{t.label}</h2>
