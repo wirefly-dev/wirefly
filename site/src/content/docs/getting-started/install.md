@@ -38,6 +38,8 @@ Useful options, passed with `-e NAME=value`:
 | `WIREFLY_AUTH=off` | Starts without accounts and sign-in. See [Security and access](/guides/security/). |
 | `WIREFLY_AUTH_FILE` | Where accounts are kept. Default `auth.yaml` in the project. |
 | `WIREFLY_MCP_TOKEN` | A fixed token AI clients may send to `/mcp`, besides access tokens. See [AI and MCP](/guides/ai-mcp/). |
+| `WIREFLY_HTTP_MAX_BODY` | Largest request body an **HTTP in** endpoint accepts, in bytes; larger ones get `413`. Default 10 MB. |
+| `WIREFLY_HTTP_MAX_PENDING` | Most requests **HTTP in** endpoints hold at once; more get `503`. Default `256`. |
 
 To update: `docker pull ghcr.io/wirefly-dev/wirefly` and start the container again. Each release also has
 its own tag (`ghcr.io/wirefly-dev/wirefly:0.6.0`) if you prefer to choose when you upgrade.

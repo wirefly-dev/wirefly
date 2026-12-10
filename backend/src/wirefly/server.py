@@ -35,6 +35,7 @@ from .events import sanitize
 from .fields import FieldError, validate_config
 from .importers.nodered import convert as convert_node_red
 from .jsonutil import jsonable
+from .nodes.http import BodyTooLarge, max_body, max_pending, read_body
 from .palette.routes import register as palette_register
 from .palette.updates import UpdateChecker
 from .auth import Auth, AuthConfig
@@ -459,7 +460,19 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         node = table.match(request.method, path) if table and not ours else None
         if node is None:
             return await call_next(request)
-        body = await request.body()
+        if table.busy >= max_pending():
+            return JSONResponse({"error": "too many requests waiting for an answer"}, 503, {"Retry-After": "5"})
+        table.busy += 1
+        try:
+            return await answer_http_in(request, node, path)
+        finally:
+            table.busy -= 1
+
+    async def answer_http_in(request: Request, node: Any, path: str) -> Response:
+        try:
+            body = await read_body(request, max_body())
+        except BodyTooLarge:
+            return JSONResponse({"error": f"request body larger than {max_body()} bytes"}, 413)
         ctype = request.headers.get("content-type", "")
         payload: Any
         if request.method == "GET":

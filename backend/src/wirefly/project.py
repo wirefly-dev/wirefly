@@ -14,9 +14,14 @@
 
 from __future__ import annotations
 
+import contextlib
+import functools
 import logging
 import os
 import re
+import threading
+import uuid
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -68,14 +73,31 @@ _Dumper.add_representer(
 
 def write_file(path: Path, text: str, mode: int | None = None) -> None:
     """Write a file atomically: readers (and a power cut) see the old content or the new, never half of it."""
-    tmp = path.with_name(f".{path.name}.tmp")
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(text)
-        f.flush()
-        os.fsync(f.fileno())
-    if mode is not None:
-        os.chmod(tmp, mode)
-    os.replace(tmp, path)
+    # a name of its own: two writers of the same file never share (and clobber) one temporary file
+    tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex[:12]}.tmp")
+    try:
+        with open(tmp, "x", encoding="utf-8") as f:
+            if mode is not None:
+                os.chmod(tmp, mode)  # before the content: a secret is never readable by others, not even briefly
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            tmp.unlink()
+        raise
+
+
+def _locked[F: Callable[..., Any]](method: F) -> F:
+    """Run a Project method under the project's lock (saves run in worker threads, see server.py)."""
+
+    @functools.wraps(method)
+    def wrapper(self: Project, *args: Any, **kwargs: Any) -> Any:
+        with self._lock:
+            return method(self, *args, **kwargs)
+
+    return wrapper  # type: ignore[return-value]
 
 
 def _dump(data: Any) -> str:
@@ -91,6 +113,9 @@ class Project:
         self.subflows_dir = root / "subflows"
         self._pending_secrets: dict[str, dict[str, str]] | None = None  # collected while saving
         self._dumped: set[str] = set()  # nodes written by the current save
+        # one writer at a time: a deploy and a settings change both rewrite wirefly.yaml, and a save
+        # collects secrets in the fields above; reentrant because save_flows calls save_subflows
+        self._lock = threading.RLock()
 
     # ------------------------------------------------------------------ flows
 
@@ -103,6 +128,7 @@ class Project:
         data = self._settings().get("settings")
         return data if isinstance(data, dict) else {}
 
+    @_locked
     def save_settings(self, values: dict[str, Any]) -> None:
         """Write the `settings:` mapping of wirefly.yaml; the rest of the file is kept."""
         data = self._settings()
@@ -155,6 +181,7 @@ class Project:
             return f.read_text(encoding="utf-8") if f.is_file() else ""
         return value
 
+    @_locked
     def save_flows(self, flows: list[FlowDef], subflows: list[SubflowDef] | None = None) -> None:
         outer = self._pending_secrets is None
         if outer:
@@ -267,6 +294,7 @@ class Project:
             )
         return out
 
+    @_locked
     def save_subflows(self, subflows: list[SubflowDef]) -> None:
         outer = self._pending_secrets is None
         if outer:
@@ -366,6 +394,7 @@ class Project:
                 f.unlink()
             return
         if merged == current and f.exists():
+            _restrict(f)  # unchanged, but it may come from a copy or a clone readable by others
             return
         write_file(f, "# Passwords of server nodes, kept out of the flow files. Do not share or commit.\n" + _dump(merged), 0o600)
         self._ignore_in_git(SECRETS_FILE)
@@ -387,9 +416,21 @@ class Project:
         data = (yaml.safe_load(f.read_text(encoding="utf-8")) or {}) if f.exists() else {}
         return {"pages": data.get("pages") or ["Home"], "layouts": data.get("layouts") or {}}
 
+    @_locked
     def save_dashboard(self, data: dict[str, Any]) -> None:
         self.root.mkdir(parents=True, exist_ok=True)
         write_file(self.root / "dashboard.yaml", _dump({"pages": data.get("pages", []), "layouts": data.get("layouts", {})}))
+
+
+def _restrict(path: Path) -> None:
+    """Make a secrets file readable by its owner only (POSIX; Windows has no such mode bits)."""
+    if os.name != "posix":
+        return
+    try:
+        if path.stat().st_mode & 0o077:
+            os.chmod(path, 0o600)
+    except OSError as exc:
+        log.warning("cannot restrict the permissions of %s: %s", path, exc)
 
 
 def ignore_in_git(root: Path, name: str) -> None:

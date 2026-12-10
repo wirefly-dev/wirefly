@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import threading
 import time
 from collections.abc import Callable
 from typing import Any
@@ -1046,3 +1047,109 @@ async def test_an_invalid_url_updates_the_status_and_raises():
         await h.input({"payload": None})
     assert h.status == {"color": "red", "text": "InvalidURL"}  # not stuck on "requesting…"
     await h.stop()
+
+
+# ------------------------------------------------ limits (audit): body size, requests held at once
+
+ROUTE_POST_ECHO = [("in", "http-in", {"method": "POST", "url": "/echo"}), ("out", "http-response", {})]
+ROUTE_POST_ECHO_EDGES = [("in", 0, "out")]
+
+
+def http_busy(app) -> int:
+    return app.state.runtime.services["http"].busy
+
+
+def test_body_under_the_limit_is_accepted(api, monkeypatch) -> None:
+    client, app = api
+    monkeypatch.setenv("WIREFLY_HTTP_MAX_BODY", "16")
+    put_flows(client, ROUTE_POST_ECHO, ROUTE_POST_ECHO_EDGES)
+    r = client.post("/echo", content=b"x" * 16, headers={"content-type": "text/plain"})
+    assert r.status_code == 200
+    assert r.text == "x" * 16
+
+
+def test_body_over_the_limit_gets_413_from_its_content_length(api, monkeypatch) -> None:
+    client, app = api
+    monkeypatch.setenv("WIREFLY_HTTP_MAX_BODY", "16")
+    put_flows(client, ROUTE_POST_ECHO, ROUTE_POST_ECHO_EDGES)
+    r = client.post("/echo", content=b"x" * 17, headers={"content-type": "text/plain"})
+    assert r.status_code == 413
+    assert "larger than 16 bytes" in r.json()["error"]
+    assert debug_entries(app.state.runtime) == []
+    assert http_busy(app) == 0
+
+
+def test_streamed_body_over_the_limit_gets_413_without_a_content_length(api, monkeypatch) -> None:
+    client, app = api
+    monkeypatch.setenv("WIREFLY_HTTP_MAX_BODY", "16")
+    put_flows(client, ROUTE_POST_ECHO, ROUTE_POST_ECHO_EDGES)
+
+    def chunks():
+        for _ in range(10):
+            yield b"x" * 8
+
+    r = client.post("/echo", content=chunks(), headers={"content-type": "text/plain"})
+    assert r.status_code == 413
+    assert http_busy(app) == 0
+
+
+def test_a_lying_content_length_does_not_get_past_the_limit(api, monkeypatch) -> None:
+    client, app = api
+    monkeypatch.setenv("WIREFLY_HTTP_MAX_BODY", "16")
+    put_flows(client, ROUTE_POST_ECHO, ROUTE_POST_ECHO_EDGES)
+
+    def chunks():
+        yield b"x" * 40
+
+    r = client.post("/echo", content=chunks(), headers={"content-type": "text/plain", "content-length": "4"})
+    assert r.status_code in (400, 413)  # refused either way, never handed to the flow
+    assert debug_entries(app.state.runtime) == []
+
+
+def test_requests_beyond_the_pending_limit_get_503(api, monkeypatch) -> None:
+    client, app = api
+    monkeypatch.setenv("WIREFLY_HTTP_MAX_PENDING", "2")
+    put_flows(client, ROUTE_GET_HELLO, ROUTE_GET_HELLO_EDGES)
+    app.state.runtime.services["http"].busy = 2  # two requests already waiting for their answer
+    try:
+        r = client.get("/hello")
+        assert r.status_code == 503
+        assert r.headers["retry-after"] == "5"
+    finally:
+        app.state.runtime.services["http"].busy = 0
+    assert client.get("/hello").status_code == 200  # room again
+
+
+def test_requests_waiting_at_once_are_counted_and_released(api, monkeypatch) -> None:
+    client, app = api
+    monkeypatch.setattr(http_mod, "RESPONSE_TIMEOUT", 0.5)
+    monkeypatch.setenv("WIREFLY_HTTP_MAX_PENDING", "1")
+    put_flows(client, [("in", "http-in", {"method": "GET", "url": "/slow"})])  # nobody answers: 504
+    first: list[int] = []
+    t = threading.Thread(target=lambda: first.append(client.get("/slow").status_code))
+    t.start()
+    wait_sync(lambda: http_busy(app) == 1, timeout=2)
+    assert client.get("/slow").status_code == 503  # the first one holds the only place
+    t.join(5)
+    assert first == [504]
+    assert http_busy(app) == 0
+
+
+def test_api_routes_are_not_subject_to_the_http_in_limits(api, monkeypatch) -> None:
+    client, app = api
+    monkeypatch.setenv("WIREFLY_HTTP_MAX_BODY", "1")
+    put_flows(client, ROUTE_GET_HELLO, ROUTE_GET_HELLO_EDGES)  # a PUT /api/flows body far over 1 byte
+
+
+@pytest.mark.parametrize("raw", ["", "abc", "0", "-5", "1.5"])
+def test_invalid_limits_fall_back_to_the_defaults(monkeypatch, raw: str) -> None:
+    monkeypatch.setenv("WIREFLY_HTTP_MAX_BODY", raw)
+    monkeypatch.setenv("WIREFLY_HTTP_MAX_PENDING", raw)
+    assert http_mod.max_body() == http_mod.DEFAULT_MAX_BODY
+    assert http_mod.max_pending() == http_mod.DEFAULT_MAX_PENDING
+
+
+def test_valid_limits_are_read_from_the_environment(monkeypatch) -> None:
+    monkeypatch.setenv("WIREFLY_HTTP_MAX_BODY", "2048")
+    monkeypatch.setenv("WIREFLY_HTTP_MAX_PENDING", "7")
+    assert (http_mod.max_body(), http_mod.max_pending()) == (2048, 7)

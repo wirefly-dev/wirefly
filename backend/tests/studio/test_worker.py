@@ -11,8 +11,13 @@ worker is what validates them.
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
+import os
+import signal
 import textwrap
 import time
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -932,3 +937,75 @@ async def test_non_ascii_code_with_an_ascii_default_encoding(monkeypatch) -> Non
     report = await run_node(code, [{"input": {"payload": 1}}, {"input": {"payload": "déjà"}}])
     assert report["ok"] is True, report["problems"]
     assert [e["msg"]["payload"] for e in report["events"] if e["kind"] == "output"] == ["Température °C — salon"] * 2
+
+
+# ------------------------------------------- children of the worker (audit)
+
+SPAWN_CHILD = '''
+import subprocess, sys
+child = subprocess.Popen(
+    [sys.executable, "-c", "import time; time.sleep(60)"],
+    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+)
+open({pidfile!r}, "w").write(str(child.pid))
+'''
+
+
+def gone(pid: int) -> bool:
+    """True once `pid` no longer runs (exited, or a zombie waiting to be reaped)."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    try:
+        return Path(f"/proc/{pid}/stat").read_text().split(")")[-1].split()[0] == "Z"
+    except OSError:
+        return False
+
+
+async def wait_gone(pid: int, timeout: float = 5.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if gone(pid):
+            return True
+        await asyncio.sleep(0.05)
+    return gone(pid)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="process groups")
+async def test_timeout_also_kills_the_processes_the_worker_started(tmp_path: Path) -> None:
+    pidfile = tmp_path / "child.pid"
+    code = SPAWN_CHILD.format(pidfile=str(pidfile)) + "while True:\n    pass\n"
+    report = await call_worker({"action": "describe", "code": code, "filename": "spawner.py"}, timeout=2)
+    assert report["timeout"] is True
+    child = int(pidfile.read_text())
+    try:
+        assert await wait_gone(child), "a process started by node code outlived the worker"
+    finally:
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(child, signal.SIGKILL)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="process groups")
+async def test_background_processes_left_by_a_finished_worker_are_stopped(tmp_path: Path) -> None:
+    pidfile = tmp_path / "child.pid"
+    code = SPAWN_CHILD.format(pidfile=str(pidfile))
+    await call_worker({"action": "describe", "code": code, "filename": "spawner.py"})
+    child = int(pidfile.read_text())
+    try:
+        assert await wait_gone(child), "a process started by node code outlived the worker"
+    finally:
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(child, signal.SIGKILL)
+
+
+async def test_a_cancelled_call_stops_the_worker() -> None:
+    task = asyncio.create_task(
+        call_worker({"action": "describe", "code": "while True:\n    pass\n", "filename": "loop.py"}, timeout=30)
+    )
+    await asyncio.sleep(0.5)
+    task.cancel()
+    started = time.perf_counter()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert time.perf_counter() - started < 5
