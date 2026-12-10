@@ -940,204 +940,209 @@ layouts:
     y: 51
     w: 3
     h: 1
-  - id: widgets-gauge-refuses-text-light
+  - id: widgets-text-renders-markdown-light
     x: 0
+    y: 52
+    w: 3
+    h: 1
+  - id: widgets-gauge-refuses-text-light
+    x: 3
     y: 52
     w: 3
     h: 1
   - id: widgets-gauge-takes-a-number-light
-    x: 3
+    x: 6
     y: 52
     w: 3
     h: 1
   - id: widgets-chart-ignores-text-light
-    x: 6
+    x: 9
     y: 52
     w: 3
     h: 1
   - id: widgets-notification-light
-    x: 9
-    y: 52
+    x: 0
+    y: 53
     w: 3
     h: 1
   - id: ready-widgets-clock-takes-a-display-light
     x: 0
-    y: 53
+    y: 54
     w: 3
     h: 1
   - id: ready-widgets-clock-refuses-other-displays-light
     x: 3
-    y: 53
+    y: 54
     w: 3
     h: 1
   - id: ready-widgets-timer-rings-once-on-done-light
     x: 6
-    y: 53
+    y: 54
     w: 3
     h: 1
   - id: ready-widgets-timer-pauses-and-resumes-light
     x: 9
-    y: 53
+    y: 54
     w: 3
     h: 1
   - id: ready-widgets-timer-stops-light
     x: 0
-    y: 54
+    y: 55
     w: 3
     h: 1
   - id: ready-widgets-timer-refuses-a-bad-duration-light
     x: 3
-    y: 54
+    y: 55
     w: 3
     h: 1
   - id: ready-widgets-calendar-counts-the-events-light
     x: 6
-    y: 54
+    y: 55
     w: 3
     h: 1
   - id: ready-widgets-calendar-sets-one-day-light
     x: 9
-    y: 54
+    y: 55
     w: 3
     h: 1
   - id: ready-widgets-calendar-refuses-a-bad-date-light
     x: 0
-    y: 55
+    y: 56
     w: 3
     h: 1
   - id: ready-widgets-alerts-count-what-to-acknowledge-light
     x: 3
-    y: 55
+    y: 56
     w: 3
     h: 1
   - id: ready-widgets-alerts-take-a-catch-message-light
     x: 6
-    y: 55
+    y: 56
     w: 3
     h: 1
   - id: ready-widgets-alerts-refuse-an-unknown-level-light
     x: 9
-    y: 55
+    y: 56
     w: 3
     h: 1
   - id: ready-widgets-custom-widget-keeps-one-value-per-topic-light
     x: 0
-    y: 56
+    y: 57
     w: 3
     h: 1
   - id: charts-line-takes-a-number-light
     x: 0
-    y: 57
+    y: 58
     w: 3
     h: 1
   - id: charts-series-by-topic-light
     x: 3
-    y: 57
+    y: 58
     w: 3
     h: 1
   - id: charts-an-object-is-one-point-per-series-light
     x: 6
-    y: 57
+    y: 58
     w: 3
     h: 1
   - id: charts-text-is-not-a-number-light
     x: 9
-    y: 57
+    y: 58
     w: 3
     h: 1
   - id: charts-aggregates-per-period-light
     x: 0
-    y: 58
+    y: 59
     w: 3
     h: 1
   - id: charts-bars-take-labels-light
     x: 3
-    y: 58
+    y: 59
     w: 3
     h: 1
   - id: charts-pie-takes-one-label-per-message-light
     x: 6
-    y: 58
+    y: 59
     w: 3
     h: 1
   - id: charts-several-series-by-label-light
     x: 9
-    y: 58
+    y: 59
     w: 3
     h: 1
   - id: charts-radar-refuses-a-lone-number-light
     x: 0
-    y: 59
+    y: 60
     w: 3
     h: 1
   - id: charts-reset-is-accepted-light
     x: 3
-    y: 59
+    y: 60
     w: 3
     h: 1
   - id: charts-scatter-takes-a-point-light
     x: 6
-    y: 59
+    y: 60
     w: 3
     h: 1
   - id: charts-bubbles-take-a-list-light
     x: 9
-    y: 59
+    y: 60
     w: 3
     h: 1
   - id: charts-heatmap-takes-a-cell-light
     x: 0
-    y: 60
+    y: 61
     w: 3
     h: 1
   - id: charts-calendar-takes-a-day-by-topic-light
     x: 3
-    y: 60
+    y: 61
     w: 3
     h: 1
   - id: charts-calendar-refuses-a-bad-date-light
     x: 6
-    y: 60
+    y: 61
     w: 3
     h: 1
   - id: charts-box-plot-takes-numbers-light
     x: 9
-    y: 60
+    y: 61
     w: 3
     h: 1
   - id: charts-candlesticks-take-numbers-light
     x: 0
-    y: 61
+    y: 62
     w: 3
     h: 1
   - id: charts-sankey-takes-links-light
     x: 3
-    y: 61
+    y: 62
     w: 3
     h: 1
   - id: charts-sankey-refuses-a-loop-light
     x: 6
-    y: 61
+    y: 62
     w: 3
     h: 1
   - id: charts-funnel-takes-labels-light
     x: 9
-    y: 61
+    y: 62
     w: 3
     h: 1
   - id: charts-treemap-takes-labels-light
     x: 0
-    y: 62
+    y: 63
     w: 3
     h: 1
   - id: charts-kept-after-restart-the-setting-is-accept-light
     x: 3
-    y: 62
+    y: 63
     w: 3
     h: 1
   - id: charts-histogram-counts-numbers-light
     x: 6
-    y: 62
+    y: 63
     w: 3
     h: 1
   Widgets:
@@ -1161,199 +1166,204 @@ layouts:
     y: 0
     w: 3
     h: 2
-  - id: widgets-gauge-refuses-text-w
+  - id: widgets-text-renders-markdown-w
     x: 0
+    y: 2
+    w: 3
+    h: 2
+  - id: widgets-gauge-refuses-text-w
+    x: 3
     y: 2
     w: 3
     h: 2
   - id: widgets-gauge-takes-a-number-w
-    x: 3
+    x: 6
     y: 2
     w: 3
     h: 2
   - id: widgets-chart-ignores-text-w
-    x: 6
+    x: 9
     y: 2
     w: 3
     h: 2
   - id: ready-widgets-clock-takes-a-display-w
-    x: 9
-    y: 2
+    x: 0
+    y: 4
     w: 3
     h: 3
   - id: ready-widgets-clock-refuses-other-displays-w
-    x: 0
-    y: 5
+    x: 3
+    y: 4
     w: 3
     h: 3
   - id: ready-widgets-timer-rings-once-on-done-n0
-    x: 3
-    y: 5
+    x: 6
+    y: 4
     w: 4
     h: 3
   - id: ready-widgets-timer-pauses-and-resumes-n0
-    x: 7
-    y: 5
+    x: 0
+    y: 7
     w: 4
     h: 3
   - id: ready-widgets-timer-stops-n0
-    x: 0
-    y: 8
+    x: 4
+    y: 7
     w: 4
     h: 3
   - id: ready-widgets-timer-refuses-a-bad-duration-w
-    x: 4
-    y: 8
+    x: 8
+    y: 7
     w: 4
     h: 3
   - id: ready-widgets-calendar-counts-the-events-w
-    x: 8
-    y: 8
+    x: 0
+    y: 10
     w: 4
     h: 5
   - id: ready-widgets-calendar-sets-one-day-w
-    x: 0
-    y: 13
+    x: 4
+    y: 10
     w: 4
     h: 5
   - id: ready-widgets-calendar-refuses-a-bad-date-w
-    x: 4
-    y: 13
+    x: 8
+    y: 10
     w: 4
     h: 5
   - id: ready-widgets-alerts-count-what-to-acknowledge-w
-    x: 8
-    y: 13
+    x: 0
+    y: 15
     w: 4
     h: 4
   - id: ready-widgets-alerts-take-a-catch-message-w
-    x: 0
-    y: 18
+    x: 4
+    y: 15
     w: 4
     h: 4
   - id: ready-widgets-alerts-refuse-an-unknown-level-w
-    x: 4
-    y: 18
+    x: 8
+    y: 15
     w: 4
     h: 4
   - id: ready-widgets-custom-widget-keeps-one-value-per-topic-w
-    x: 8
-    y: 18
+    x: 0
+    y: 19
     w: 3
     h: 3
   - id: charts-line-takes-a-number-w
-    x: 0
-    y: 22
+    x: 3
+    y: 19
     w: 3
     h: 2
   - id: charts-series-by-topic-w
-    x: 3
-    y: 22
+    x: 6
+    y: 19
     w: 3
     h: 2
   - id: charts-an-object-is-one-point-per-series-w
-    x: 6
-    y: 22
+    x: 9
+    y: 19
     w: 3
     h: 2
   - id: charts-text-is-not-a-number-w
-    x: 9
+    x: 0
     y: 22
     w: 3
     h: 2
   - id: charts-aggregates-per-period-w
-    x: 0
-    y: 24
+    x: 3
+    y: 22
     w: 3
     h: 2
   - id: charts-bars-take-labels-w
-    x: 3
-    y: 24
+    x: 6
+    y: 22
     w: 3
     h: 2
   - id: charts-pie-takes-one-label-per-message-w
-    x: 6
-    y: 24
+    x: 9
+    y: 22
     w: 3
     h: 2
   - id: charts-several-series-by-label-w
-    x: 9
+    x: 0
     y: 24
     w: 3
     h: 2
   - id: charts-radar-refuses-a-lone-number-w
-    x: 0
-    y: 26
+    x: 3
+    y: 24
     w: 3
     h: 2
   - id: charts-reset-is-accepted-w
-    x: 3
-    y: 26
+    x: 6
+    y: 24
     w: 3
     h: 2
   - id: charts-scatter-takes-a-point-w
-    x: 6
-    y: 26
+    x: 9
+    y: 24
     w: 3
     h: 2
   - id: charts-bubbles-take-a-list-w
-    x: 9
+    x: 0
     y: 26
     w: 3
     h: 2
   - id: charts-heatmap-takes-a-cell-w
-    x: 0
-    y: 28
+    x: 3
+    y: 26
     w: 3
     h: 2
   - id: charts-calendar-takes-a-day-by-topic-w
-    x: 3
-    y: 28
+    x: 6
+    y: 26
     w: 3
     h: 2
   - id: charts-calendar-refuses-a-bad-date-w
-    x: 6
-    y: 28
+    x: 9
+    y: 26
     w: 3
     h: 2
   - id: charts-box-plot-takes-numbers-w
-    x: 9
+    x: 0
     y: 28
     w: 3
     h: 2
   - id: charts-candlesticks-take-numbers-w
-    x: 0
-    y: 30
+    x: 3
+    y: 28
     w: 3
     h: 2
   - id: charts-sankey-takes-links-w
-    x: 3
-    y: 30
+    x: 6
+    y: 28
     w: 3
     h: 2
   - id: charts-sankey-refuses-a-loop-w
-    x: 6
-    y: 30
+    x: 9
+    y: 28
     w: 3
     h: 2
   - id: charts-funnel-takes-labels-w
-    x: 9
+    x: 0
     y: 30
     w: 3
     h: 2
   - id: charts-treemap-takes-labels-w
-    x: 0
-    y: 32
+    x: 3
+    y: 30
     w: 3
     h: 2
   - id: charts-kept-after-restart-the-setting-is-accept-w
-    x: 3
-    y: 32
+    x: 6
+    y: 30
     w: 3
     h: 2
   - id: charts-histogram-counts-numbers-w
-    x: 6
-    y: 32
+    x: 9
+    y: 30
     w: 3
     h: 2
   Charts:
