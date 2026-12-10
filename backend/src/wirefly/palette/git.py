@@ -328,7 +328,10 @@ async def inspect(
         unlisted = sorted(f for f in root if f.endswith(".py") and NAME_RE.match(f[:-3]) and f not in listed)
         nodes = sum(len(f["nodes"]) for f in files)
         lines = [f"{f} is listed but missing" for f in missing]
-        lines += [f"{f['file']}: {_problem_lines(f['problems'])[0] if f['problems'] else 'refused'}" for f in files if not f["ok"]]
+        for f in files:
+            if not f["ok"]:  # every error of the file, not just the first: fixing one at a time is slow
+                errors = [p for p in f["problems"] if p.get("kind", "error") == "error"]
+                lines += [f"{f['file']}: {line}" for line in (_problem_lines(errors) or ["refused"])]
         warn = [f"{f} is not in [nodes].files: not loaded" for f in unlisted]
         state = "error" if missing or not files_ok else ("warning" if warn else "ok")
         checks.add("nodes", f"Node files ({_plural(len(entries), 'file')}, {_plural(nodes, 'node')})", state, lines + warn)

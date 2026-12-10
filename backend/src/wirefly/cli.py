@@ -1,4 +1,4 @@
-"""Command line: `wirefly run [PROJECT_DIR]`, `wirefly user …` (the accounts of a project)."""
+"""Command line: `wirefly run [PROJECT_DIR]`, `wirefly user …` (the accounts of a project), `wirefly pack check`."""
 
 from __future__ import annotations
 
@@ -54,9 +54,22 @@ def main() -> None:
         p.add_argument("project", nargs="?", default=".", type=Path)
         if action == "add":
             p.add_argument("--role", default="admin", choices=["admin", "dashboard", "view"], help="default: admin")
+    pack = sub.add_parser("pack", help="work on a pack")
+    pack_actions = pack.add_subparsers(dest="action", required=True)
+    check = pack_actions.add_parser(
+        "check",
+        help="run the checks Manage palette runs before installing a pack",
+        description="Run, on a pack being written, every check Manage palette makes before installing it "
+        "(the same code, this Wirefly's version and platform). Exit code: 0 installable, 1 refused, 2 not checked.",
+    )
+    check.add_argument("folder", nargs="?", default=".", type=Path, help="the pack's folder (default: .)")
+    check.add_argument("--head", action="store_true", help="check the last commit only, as an install from git sees it")
+    check.add_argument("--json", action="store_true", help="print the preview as JSON")
     args = parser.parse_args()
     if args.cmd == "user":
         sys.exit(user_command(args))
+    if args.cmd == "pack":
+        sys.exit(pack_check_command(args))
 
     logging.basicConfig(level=args.log_level.upper(), format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
     warn_env(adopted)
@@ -130,6 +143,32 @@ def user_command(args: argparse.Namespace) -> int:
         print(f"wirefly user {args.action}: {exc}", file=sys.stderr)  # noqa: T201
         return 1
     return 0
+
+
+
+# ---------------------------------------------------------------- wirefly pack check
+
+
+def pack_check_command(args: argparse.Namespace) -> int:
+    import json
+
+    from . import __version__
+    from .palette.local import CheckError, check_folder, report
+
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
+    try:
+        preview = asyncio.run(check_folder(args.folder, head=args.head))
+    except CheckError as exc:
+        print(f"wirefly pack check: {exc}", file=sys.stderr)  # noqa: T201
+        return 2
+    if args.json:
+        preview.pop("paths", None)
+        for f in preview.get("files", []):
+            f.pop("code", None)
+        print(json.dumps(preview, indent=2, ensure_ascii=False, default=str))  # noqa: T201
+    else:
+        print(report(preview, __version__))  # noqa: T201
+    return 0 if preview["ok"] else 1
 
 
 if __name__ == "__main__":

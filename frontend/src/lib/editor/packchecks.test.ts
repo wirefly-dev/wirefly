@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockedLabel, CHECK_WORDS, detailLines, packHeading, updateChanges } from './packchecks';
+import { blockedLabel, CHECK_WORDS, CHECKS_DOCS, checkHelp, detailLines, packHeading, updateChanges } from './packchecks';
 import type { PackManifest } from './paletteactions';
 
 const manifest = (version = '1.1.0', license = 'MIT', title = 'Voice') =>
@@ -43,5 +43,17 @@ describe('details and states', () => {
   it('says why a pack is not loaded', () => {
     expect(blockedLabel({ blocked: null })).toBeNull();
     expect(blockedLabel({ blocked: 'needs Wirefly >=0.8, this is 0.7.0' })).toBe('Not loaded: needs Wirefly >=0.8, this is 0.7.0');
+  });
+});
+
+describe('checkHelp', () => {
+  it('links a failed or warned check to its section of the rules', () => {
+    expect(checkHelp({ id: 'nodes', state: 'error' })).toBe(`${CHECKS_DOCS}#nodes`);
+    expect(checkHelp({ id: 'system', state: 'warning' })).toBe(`${CHECKS_DOCS}#system`);
+  });
+
+  it('says nothing for a check that passed or was skipped', () => {
+    expect(checkHelp({ id: 'nodes', state: 'ok' })).toBeNull();
+    expect(checkHelp({ id: 'name', state: 'skipped' })).toBeNull();
   });
 });
