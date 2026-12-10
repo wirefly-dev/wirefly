@@ -36,3 +36,5 @@ while read -r _ local_sha _ _; do  # <local ref> <local sha> <remote ref> <remot
   }
   echo "$sha $mode" >>"$ok_file"
 done
+# anything printed after this line comes from git and the remote, not from the checks
+echo "pre-push: local CI passed, git sends the push now"
