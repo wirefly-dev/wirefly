@@ -194,7 +194,7 @@
               {@const t = typeOf(n.data.type)}
               <button class="pick" class:on={selected.includes(n.id)} onclick={() => toggle(key, n.id)}>
                 <span class="tick">{#if selected.includes(n.id)}<Check size={11} strokeWidth={3} />{/if}</span>
-                <span class="sw" style="background: var(--cat-{t.category})"></span>
+                <span class="sw" style="background: var(--cat-{t.category}, var(--cat-pack))"></span>
                 <span class="nm">{n.data.config.name || t.label}</span>
                 <span class="ty">{t.label}</span>
               </button>

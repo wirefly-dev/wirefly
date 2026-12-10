@@ -140,7 +140,7 @@
     <div class="chips">
       {#each nodeTypes as t (t.type)}
         <span class="chip" title={t.type}>
-          {#if t.icon}<span class="icon" style="--cat: var(--cat-{t.category})"><t.icon size={12} strokeWidth={2.1} /></span>{/if}
+          {#if t.icon}<span class="icon" style="--cat: var(--cat-{t.category}, var(--cat-pack))"><t.icon size={12} strokeWidth={2.1} /></span>{/if}
           {t.label}
         </span>
       {:else}

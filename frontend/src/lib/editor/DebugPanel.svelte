@@ -113,7 +113,7 @@
                 {@const t = typeOf(n.data.type)}
                 <button class="opt" onclick={() => toggleNode(n.id)}>
                   <span class="check" class:on={f.nodes.has(n.id)}>{#if f.nodes.has(n.id)}<Check size={11} strokeWidth={3} />{/if}</span>
-                  <span class="dot" style="background: var(--cat-{t.category})"></span>
+                  <span class="dot" style="background: var(--cat-{t.category}, var(--cat-pack))"></span>
                   <span class="nm">{n.data.config.name || t.label}</span>
                   <span class="ty">{t.label}</span>
                 </button>
@@ -143,7 +143,7 @@
   <div class="list" bind:this={list}>
     {#each entries as d (d.id)}
       {@const t = typeOf(d.nodeType)}
-      <article class="row" class:debug={d.kind === 'debug'} class:error={d.kind === 'error'} class:open={expanded[d.id]} style="--cat: var(--cat-{t?.category ?? 'common'})">
+      <article class="row" class:debug={d.kind === 'debug'} class:error={d.kind === 'error'} class:open={expanded[d.id]} style="--cat: var(--cat-{t?.category ?? 'common'}, var(--cat-pack))">
         <button class="line" onclick={() => (expanded[d.id] = !expanded[d.id])}>
           <span class="ic">{#if t}<t.icon size={12} />{/if}</span>
           <span class="name">{d.nodeName}</span>

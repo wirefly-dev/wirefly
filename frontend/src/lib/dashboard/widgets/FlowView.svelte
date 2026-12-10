@@ -163,7 +163,7 @@
     {@const t = typeOf(infoNode.data.type)}
     <div class="info" style="left:{info.x}px; top:{info.y}px; width:{info.w}px">
       <header>
-        <span class="icon" style="--cat: var(--cat-{t.category})"><t.icon size={13} /></span>
+        <span class="icon" style="--cat: var(--cat-{t.category}, var(--cat-pack))"><t.icon size={13} /></span>
         <strong>{infoNode.data.config.name || t.label}</strong>
         <button aria-label="Close" onclick={() => (info = null)}><X size={13} /></button>
       </header>

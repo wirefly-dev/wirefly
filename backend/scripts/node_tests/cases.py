@@ -691,6 +691,7 @@ WIDGETS = Family(
         Case("Slider passes its input", [widget("ui-slider", {"label": "Test slider"})], send="42", expect="42"),
         Case("Switch passes its input", [widget("ui-switch", {"label": "Test switch"})], send="on", expect="on"),
         Case("Text shows the message", [widget("ui-text", {"label": "Test text", "format": "{{ payload }} °C"}, id="w", to=[]), N("complete", {"nodes": ["@w"]})], send=21.5, expect=21.5),
+        Case("Text renders Markdown", [widget("ui-text", {"label": "Test Markdown", "render": "markdown", "format": "**IP** `{{ payload }}`"}, id="w", to=[]), N("complete", {"nodes": ["@w"]})], send="1.2.3.4", expect="1.2.3.4"),
         Case("Gauge refuses text", [widget("ui-gauge", {"label": "Test gauge"}, id="w", to=[]), N("status", {"scope": "selected nodes", "nodes": ["@w"]})], send="warm", expect="payload is not a number"),
         Case("Gauge takes a number", [widget("ui-gauge", {"label": "Test gauge 2"}, id="w", to=[]), N("complete", {"nodes": ["@w"]})], send=42, expect=42),
         Case("Chart ignores text", [widget("ui-chart", {"label": "Test chart"}, id="w", to=[]), N("status", {"scope": "selected nodes", "nodes": ["@w"]})], send="warm", pick="status.color", expect="yellow"),

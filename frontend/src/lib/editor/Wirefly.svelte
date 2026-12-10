@@ -93,7 +93,7 @@
     class:flash
     class:instance={sub}
     class:port={data.type === 'subflow-in' || data.type === 'subflow-out'}
-    style="--cat: var(--cat-{t.category})"
+    style="--cat: var(--cat-{t.category}, var(--cat-pack))"
     role="presentation"
     ondblclick={() => sub && flows.openSubflow(sub.id)}
     title={sub ? 'Double-click to edit the subflow' : undefined}

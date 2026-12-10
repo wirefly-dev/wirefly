@@ -407,6 +407,37 @@ async def test_text_is_not_html_escaped() -> None:
     assert h.rt.widget_values[h.node.id] == "<b>Tom & Jerry</b>"
 
 
+def test_text_renders_as_plain_text_by_default() -> None:
+    assert UiText.Config().render == "text"
+
+
+@pytest.mark.parametrize("render", ["text", "markdown", "html"])
+def test_text_render_modes_are_accepted(render) -> None:
+    assert UiText.Config(render=render).render == render
+
+
+@pytest.mark.parametrize("bad", ["md", "HTML", "", None, 1])
+def test_text_unknown_render_mode_is_rejected(bad) -> None:
+    with pytest.raises(ValidationError):
+        UiText.Config(render=bad)
+
+
+@pytest.mark.parametrize("render", ["markdown", "html"])
+async def test_text_markdown_and_html_are_sent_raw_for_the_browser_to_sanitize(render) -> None:
+    # sanitizing happens in the browser (richtext.ts), on every value: the node sends the text as is
+    h = NodeHarness(UiText, {"render": render, "format": "**{{ payload.name }}**\n<i>{{ payload.size }}</i>"})
+    await h.start()
+    await h.input({"payload": {"name": "Abyss <x>", "size": 5}})
+    assert h.rt.widget_values[h.node.id] == "**Abyss <x>**\n<i>5</i>"
+
+
+async def test_text_html_value_can_be_escaped_in_the_template() -> None:
+    h = NodeHarness(UiText, {"render": "html", "format": "<b>{{ payload | e }}</b>"})
+    await h.start()
+    await h.input({"payload": "<script>x</script>"})
+    assert h.rt.widget_values[h.node.id] == "<b>&lt;script&gt;x&lt;/script&gt;</b>"
+
+
 async def test_text_has_no_output() -> None:
     h = NodeHarness(UiText)
     await h.start()

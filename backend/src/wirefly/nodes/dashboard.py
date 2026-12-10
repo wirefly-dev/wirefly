@@ -218,12 +218,20 @@ class UiText(Node):
     - **Dashboard page** — the dashboard page where the text appears. Default `Home`.
     - **Label** — caption shown above the text. Default `Status`.
     - **Format** — the Jinja2 template of the displayed text. Default `{{ payload }}`, e.g. `Temp: {{ payload }} °C`.
+    - **Render as** — `text` (default): one line, large and centered. `markdown`: Markdown (GitHub flavor,
+      a line break is kept), left-aligned and scrolling when longer than the card. `html`: the same, from HTML.
 
     ### Details
     - This node has no output.
     - A property that does not exist shows as empty text.
     - Round a number with `{{ payload | round(1) }}`; show an object as JSON with `{{ payload | tojson }}`.
     - A syntax error in **Format** stops the node at deploy time (red status).
+    - Markdown and HTML are sanitized in the browser, whatever the message holds: scripts, event handlers
+      (`onclick`…), forms, frames and `<style>` are removed. Inline `style` attributes stay, kept inside the
+      card. Links open in a new tab. Images load from wherever they point.
+    - The template is not escaped: in `markdown` or `html`, a value with `*`, `<` or `|` changes the
+      formatting. Escape a value with `{{ payload | e }}` in `html`.
+    - Example (**Render as** `markdown`): `**{{ payload.name }}**  ·  {{ payload.size }} Go` shows the name in bold.
     """
 
     type = "ui-text"
@@ -237,6 +245,11 @@ class UiText(Node):
         group: str = page_field()
         label: str = Field(default="Status", title="Label")
         format: str = Field(default="{{ payload }}", title="Format", json_schema_extra={"format": "template"})
+        render: Literal["text", "markdown", "html"] = Field(
+            default="text",
+            title="Render as",
+            description="Markdown and HTML are sanitized: no scripts, forms or frames.",
+        )
 
     async def on_start(self) -> None:
         self._tpl = jinja2.Environment(autoescape=False, undefined=jinja2.ChainableUndefined).from_string(self.config.format)

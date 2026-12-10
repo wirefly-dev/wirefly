@@ -104,7 +104,7 @@
       label: t.label,
       hint: t.description,
       icon: t.icon,
-      color: `var(--cat-${t.category})`,
+      color: `var(--cat-${t.category}, var(--cat-pack))`,
       run: inEditor(() => canvas.addAtCenter(t.type)),
     })),
     ...flows.tabs.flatMap((tab) =>
@@ -118,7 +118,7 @@
             label: String(n.data.config.name || t.label),
             hint: `${t.label} · ${tab.label}`,
             icon: t.icon,
-            color: `var(--cat-${t.category})`,
+            color: `var(--cat-${t.category}, var(--cat-pack))`,
             run: inEditor(() => canvas.focusNode(n.id)),
           };
         }),
