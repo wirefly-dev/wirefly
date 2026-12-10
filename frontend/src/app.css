@@ -57,6 +57,7 @@
   --cat-servers: #06b6d4;
   --cat-voice: #d946ef;
   --cat-subflows: #ec4899;
+  --cat-pack: #0ea5e9; /* a category a pack brings (Docker…) */
 
   /* Light surfaces (default) */
   --bg: #f4f6fb;

@@ -24,6 +24,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 import logging
+import re
 import uuid
 from collections.abc import Awaitable, Callable, Coroutine
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
@@ -41,6 +42,8 @@ Msg = dict[str, Any]
 SendFn = Callable[..., Awaitable[None]]
 StatusColor = Literal["green", "blue", "yellow", "red", "grey"]
 Category = Literal["common", "function", "logic", "network", "home", "parser", "sequence", "dashboard", "storage", "desktop", "voice", "servers"]
+# a category of its own (a pack's, such as "docker"): lowercase words joined by "-", shown after the built-in ones
+CATEGORY_RE = re.compile(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
 
 log = logging.getLogger("wirefly.node")
 
@@ -159,7 +162,7 @@ class Node:
     # ---- metadata (override in subclasses) ----
     type: ClassVar[str] = ""
     label: ClassVar[str] = ""
-    category: ClassVar[Category] = "common"
+    category: ClassVar[Category | str] = "common"  # a built-in one, or a pack's own (CATEGORY_RE)
     icon: ClassVar[str] = "box"  # a lucide icon name, kebab-case
     description: ClassVar[str] = ""
     inputs: ClassVar[int] = 1
@@ -338,6 +341,8 @@ class Node:
     @classmethod
     def describe(cls) -> dict[str, Any]:
         """Metadata sent to the editor (palette + auto-generated config form)."""
+        if not isinstance(cls.category, str) or len(cls.category) > 32 or not CATEGORY_RE.match(cls.category):
+            raise ValueError(f"category {cls.category!r}: lowercase words joined by '-', such as 'docker' or 'home-lab'")
         return {
             "type": cls.type,
             "label": cls.label or cls.type,
@@ -373,7 +378,7 @@ class Server(Node):
     `on_start` / `on_stop`.
     """
 
-    category: ClassVar[Category] = "servers"
+    category: ClassVar[Category | str] = "servers"
     inputs = 0
     outputs = 0
     provides: ClassVar[str] = ""

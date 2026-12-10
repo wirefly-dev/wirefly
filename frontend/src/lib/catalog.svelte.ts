@@ -2,6 +2,7 @@
 // app mounts. Each entry is a Python Node class: metadata + the JSON Schema of
 // its Pydantic Config model, from which the Inspector builds its form.
 import type { Component } from 'svelte';
+import { categoriesFor, type Category } from './categories';
 import {
   Box,
   Zap,
@@ -67,20 +68,7 @@ import {
 } from '@lucide/svelte';
 import { api } from './api';
 
-export type Category =
-  | 'common'
-  | 'function'
-  | 'logic'
-  | 'network'
-  | 'home'
-  | 'parser'
-  | 'sequence'
-  | 'dashboard'
-  | 'storage'
-  | 'desktop'
-  | 'voice'
-  | 'servers'
-  | 'subflows';
+export type { BuiltinCategory, Category } from './categories';
 
 /** The subset of JSON Schema that Pydantic emits for our configs. */
 export interface JsonSchemaProp {
@@ -218,21 +206,11 @@ const icons: Record<string, Component> = {
   layers: Layers,
 };
 
-export const categories: { id: Category; label: string }[] = [
-  { id: 'common', label: 'Common' },
-  { id: 'function', label: 'Function' },
-  { id: 'logic', label: 'Logic' },
-  { id: 'network', label: 'Network' },
-  { id: 'home', label: 'Home' },
-  { id: 'parser', label: 'Parser' },
-  { id: 'sequence', label: 'Sequence' },
-  { id: 'dashboard', label: 'Dashboard' },
-  { id: 'storage', label: 'Storage' },
-  { id: 'desktop', label: 'Desktop' },
-  { id: 'voice', label: 'Voice' },
-  { id: 'servers', label: 'Servers' },
-  { id: 'subflows', label: 'Subflows' },
-];
+
+/** The palette's categories, built-in then those of the packs (see categories.ts). Reactive. */
+export function allCategories(): { id: Category; label: string }[] {
+  return categoriesFor(allTypes());
+}
 
 export const nodeTypes: NodeType[] = [];
 export const nodeTypeMap: Record<string, NodeType> = {};

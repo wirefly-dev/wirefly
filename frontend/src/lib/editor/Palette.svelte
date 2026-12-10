@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Search, ChevronDown, Package, Plus, Pencil, Link, PanelLeftClose, Copy } from '@lucide/svelte';
   import { slide } from 'svelte/transition';
-  import { categories, allTypes, typeOf, type NodeType } from '../catalog.svelte';
+  import { allCategories, allTypes, typeOf, type NodeType } from '../catalog.svelte';
   import { canvas } from './canvas';
   import { ui } from '../stores/ui.svelte';
   import { flows } from '../stores/flows.svelte';
@@ -18,7 +18,7 @@
   const shown = $derived(visibleTypes(allTypes(), ui.hiddenCategories));
 
   const groups = $derived(
-    categories
+    allCategories()
       .map((c) => ({
         ...c,
         items: shown.filter(
@@ -109,7 +109,7 @@
     {#each groups as g (g.id)}
       <section>
         <button class="cat" onclick={() => (collapsed[g.id] = !collapsed[g.id])}>
-          <span class="swatch" style="background: var(--cat-{g.id})"></span>
+          <span class="swatch" style="background: var(--cat-{g.id}, var(--cat-pack))"></span>
           <span class="label">{g.label}</span>
           <span class="count">{g.items.length}</span>
           <span class="chev" class:closed={collapsed[g.id] && !query}><ChevronDown size={14} /></span>
@@ -147,7 +147,7 @@
                 tabindex="0"
                 draggable="true"
                 title={t.description}
-                style="--cat: var(--cat-{t.category})"
+                style="--cat: var(--cat-{t.category}, var(--cat-pack))"
                 ondragstart={(e) => ondragstart(e, t)}
                 oncontextmenu={(e) => openMenu(e, t)}
                 ondblclick={() => canvas.addAtCenter(t.type)}
