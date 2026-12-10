@@ -6,6 +6,9 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
+
+from wirefly import server as server_mod
 
 from wirefly.auth.roles import allowed, visible
 
@@ -199,3 +202,94 @@ def test_unknown_role_in_file_grants_least(client: TestClient) -> None:
     assert auth.role_of("x99") == "admin"
     del auth.store.users["kitchen"]["role"]  # accounts made before roles
     assert auth.role_of("kitchen") == "admin"
+
+
+# ------------------------------------------- the live connection follows the account
+
+
+def signed_in_as(client: TestClient, name: str, role: str) -> TestClient:
+    """Another browser, signed in as a new account `name` of this role."""
+    r = client.post("/api/users", json={"name": name, "password": PASSWORD, "role": role})
+    assert r.status_code == 200, r.text
+    other = TestClient(client.app, headers={"origin": ORIGIN})
+    as_user(other, name)
+    return other
+
+
+def closed_with(ws, rt) -> int:  # noqa: ANN001 - a TestClient WebSocket session
+    """The close code the live connection gets at its next frame."""
+    rt.bus.emit({"t": "log", "entry": {"secret": "not for them"}})
+    with pytest.raises(WebSocketDisconnect) as exc:
+        ws.receive_json()
+    return exc.value.code
+
+
+def test_live_connection_of_a_demoted_admin_closes(client: TestClient) -> None:
+    rt = client.app.state.runtime
+    ops = signed_in_as(client, "ops", "admin")
+    with ops.websocket_connect("/api/ws") as ws:
+        ws.receive_json()
+        assert client.put("/api/users/ops/role", json={"role": "view"}).status_code == 200
+        assert closed_with(ws, rt) == 4403  # not one more debug entry
+    with ops.websocket_connect("/api/ws") as ws:  # back, as what it is now
+        assert ws.receive_json()["log"] == []
+
+
+def test_live_connection_of_a_promoted_account_closes_to_get_more(client: TestClient) -> None:
+    rt = client.app.state.runtime
+    guest = signed_in_as(client, "visitor", "view")
+    with guest.websocket_connect("/api/ws") as ws:
+        ws.receive_json()
+        assert client.put("/api/users/visitor/role", json={"role": "admin"}).status_code == 200
+        assert closed_with(ws, rt) == 4403
+
+
+def test_live_connection_of_a_removed_account_closes(client: TestClient) -> None:
+    rt = client.app.state.runtime
+    ops = signed_in_as(client, "ops", "admin")
+    with ops.websocket_connect("/api/ws") as ws:
+        ws.receive_json()
+        assert client.delete("/api/users/ops").status_code == 200
+        assert closed_with(ws, rt) == 4401
+
+
+def test_live_connection_closes_at_sign_out(client: TestClient) -> None:
+    rt = client.app.state.runtime
+    ops = signed_in_as(client, "ops", "admin")
+    with ops.websocket_connect("/api/ws") as ws:
+        ws.receive_json()
+        assert ops.post("/api/auth/logout").status_code == 200
+        assert closed_with(ws, rt) == 4401
+
+
+def test_live_connection_of_another_session_closes_when_the_password_changes(client: TestClient) -> None:
+    rt = client.app.state.runtime
+    intruder = signed_in_as(client, "ops", "admin")
+    owner = TestClient(client.app, headers={"origin": ORIGIN})
+    assert login(owner, "ops", PASSWORD + "!").status_code == 200
+    with intruder.websocket_connect("/api/ws") as ws:
+        ws.receive_json()
+        r = owner.put("/api/account/password", json={"current": PASSWORD + "!", "new": PASSWORD + "?"})
+        assert r.status_code == 200, r.text
+        assert closed_with(ws, rt) == 4401
+
+
+def test_an_idle_live_connection_is_checked_too(client: TestClient, monkeypatch) -> None:
+    monkeypatch.setattr(server_mod, "LIVE_RECHECK", 0.05)
+    ops = signed_in_as(client, "ops", "admin")
+    with ops.websocket_connect("/api/ws") as ws:
+        ws.receive_json()
+        assert client.put("/api/users/ops/role", json={"role": "dashboard"}).status_code == 200
+        with pytest.raises(WebSocketDisconnect) as exc:
+            ws.receive_json()  # no event at all: the periodic check closes it
+        assert exc.value.code == 4403
+
+
+def test_live_connection_of_an_unchanged_account_stays_open(client: TestClient, monkeypatch) -> None:
+    monkeypatch.setattr(server_mod, "LIVE_RECHECK", 0.05)
+    rt = client.app.state.runtime
+    with client.websocket_connect("/api/ws") as ws:
+        ws.receive_json()
+        assert client.put("/api/users/guest/role", json={"role": "dashboard"}).status_code == 200  # someone else
+        rt.bus.emit({"t": "log", "entry": {"x": 1}})
+        assert ws.receive_json()["events"][0]["t"] == "log"

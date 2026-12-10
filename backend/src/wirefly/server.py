@@ -39,7 +39,7 @@ from .nodes.http import BodyTooLarge, max_body, max_pending, read_body
 from .palette.routes import register as palette_register
 from .palette.updates import UpdateChecker
 from .auth import Auth, AuthConfig
-from .auth.middleware import AuthGate
+from .auth.middleware import AuthGate, identify
 from .auth.roles import visible as visible_to_dashboard
 from .auth.routes import register as auth_register
 from .palette.startup import ensure_deps, swap_pending, waiting_packs
@@ -66,6 +66,7 @@ log = logging.getLogger("wirefly.server")
 # Ids end up in file names (flows/<tab>.yaml, flows/<tab>/<node>.py): no dots, no slashes.
 ID = Annotated[str, Field(pattern=ID_PATTERN, max_length=80)]
 MAX_OUTPUTS = 64
+LIVE_RECHECK = 5.0  # seconds: the live connection checks its account at least this often (see ws())
 
 
 class ApiNode(BaseModel):
@@ -678,6 +679,20 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         await socket.accept()
         queue = runtime.bus.subscribe()
         admin = role(socket) == "admin"
+        who = socket.scope.get("wirefly.who") or {}
+
+        def revoked() -> int | None:
+            """The close code once the account behind this connection lost it (4401) or changed role (4403).
+
+            Checked before each frame and every LIVE_RECHECK seconds: a removed or demoted account, an ended
+            session or a password changed elsewhere stop the stream at once, not at the next reconnect.
+            """
+            if not auth_service.enabled or who.get("local") or who.get("user") is None:
+                return None
+            now = identify(auth_service, socket.scope)
+            if now["user"] != who["user"] or auth_service.store.users.get(now["user"], {}).get("must_change"):
+                return 4401
+            return 4403 if now["role"] != who["role"] else None
 
         def shown(event: dict[str, Any]) -> dict[str, Any] | None:
             return event if admin else visible_to_dashboard(event, widget_ids())
@@ -687,7 +702,16 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
             if first is not None:
                 await socket.send_text(event_json(first))
             while True:
-                event = await queue.get()
+                try:
+                    event = await asyncio.wait_for(queue.get(), LIVE_RECHECK)
+                except TimeoutError:
+                    event = None
+                code = revoked()
+                if code is not None:
+                    await socket.close(code=code)
+                    return
+                if event is None:
+                    continue
                 batch = [event]
                 # coalesce bursts into one frame
                 while not queue.empty() and len(batch) < 200:
