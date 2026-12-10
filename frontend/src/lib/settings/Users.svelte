@@ -1,18 +1,19 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { Users, UserPlus, Trash2, ShieldOff, Copy, Wand2 } from '@lucide/svelte';
-  import { auth, authApi, type UserInfo } from '../stores/auth.svelte';
+  import { auth, authApi, ROLES, type Role, type UserInfo } from '../stores/auth.svelte';
   import { live } from '../stores/live.svelte';
   import { checkedText } from '../stores/packupdates';
   import { firstPassword, protection } from './account';
 
-  /** Settings › Users: the accounts of this Wirefly. Every account has full access for now. */
+  /** Settings › Users: the accounts of this Wirefly and their roles (admin, dashboard, read only). */
 
   let users = $state<UserInfo[] | null>(null);
   let error = $state('');
   let busy = $state(false);
   let name = $state('');
   let password = $state('');
+  let role = $state<Role>('admin');
   let made = $state<{ name: string; password: string } | null>(null);
   /** `remove:<name>` or `reset:<name>`, asking a second click */
   let confirming = $state<string | null>(null);
@@ -44,9 +45,10 @@
   const add = (e: Event) => {
     e.preventDefault();
     run(async () => {
-      const r = await authApi.userAdd(name, password);
+      const r = await authApi.userAdd(name, password, role);
       made = { name: r.name, password };
       name = password = '';
+      role = 'admin';
       await load();
     });
   };
@@ -57,6 +59,19 @@
       confirming = null;
       live.toast(`Account ${n} removed`, 'success', 3);
       await load();
+    });
+
+  const admins = $derived(users?.filter((u) => u.role === 'admin').length ?? 0);
+
+  const changeRole = (u: UserInfo, to: Role) =>
+    run(async () => {
+      try {
+        await authApi.userRole(u.name, to);
+      } finally {
+        await load(); // refused: the select goes back to the role it has
+      }
+      if (u.name === auth.status?.user && to !== 'admin') location.reload(); // yourself: the app follows
+      else live.toast(`${u.name}: ${ROLES.find((r) => r.id === to)?.label}`, 'success', 2.5);
     });
 
   const reset = (n: string) =>
@@ -82,7 +97,7 @@
 {:else}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   <section>
-    <div class="where"><Users size={14} /> Accounts <span class="muted">every account has full access</span></div>
+    <div class="where"><Users size={14} /> Accounts</div>
     {#if users}
       <ul class="list">
         {#each users as u (u.name)}
@@ -105,6 +120,16 @@
               <button class="btn btn-danger btn-sm" disabled={busy} onclick={() => reset(u.name)}>Reset</button>
               <button class="btn btn-ghost btn-sm" onclick={() => (confirming = null)}>Cancel</button>
             {:else}
+              <select
+                class="input role"
+                aria-label="Role of {u.name}"
+                value={u.role}
+                disabled={busy || (u.role === 'admin' && admins === 1)}
+                title={u.role === 'admin' && admins === 1 ? 'The last admin stays admin' : ROLES.find((r) => r.id === u.role)?.hint}
+                onchange={(e) => changeRole(u, (e.currentTarget as HTMLSelectElement).value as Role)}
+              >
+                {#each ROLES as r (r.id)}<option value={r.id}>{r.label}</option>{/each}
+              </select>
               {#if u.two_factor.length}
                 <button class="btn btn-ghost btn-sm" title="For an account that lost its phone and its recovery codes" onclick={() => (confirming = `reset:${u.name}`)}
                   ><ShieldOff size={13} /> Reset 2FA</button
@@ -112,8 +137,8 @@
               {/if}
               <button
                 class="btn btn-ghost btn-sm"
-                disabled={users.length === 1}
-                title={users.length === 1 ? 'The last account cannot be removed' : `Remove ${u.name}`}
+                disabled={users.length === 1 || (u.role === 'admin' && admins === 1)}
+                title={users.length === 1 ? 'The last account cannot be removed' : u.role === 'admin' && admins === 1 ? 'The last admin cannot be removed' : `Remove ${u.name}`}
                 onclick={() => (confirming = `remove:${u.name}`)}><Trash2 size={13} /></button
               >
             {/if}
@@ -143,10 +168,16 @@
       <form class="row" onsubmit={add}>
         <input class="input" placeholder="Name" bind:value={name} autocapitalize="none" spellcheck="false" maxlength="32" required />
         <input class="input mono" placeholder="First password" bind:value={password} minlength="10" required />
+        <select class="input role" bind:value={role} aria-label="Role" title={ROLES.find((r) => r.id === role)?.hint}>
+          {#each ROLES as r (r.id)}<option value={r.id}>{r.label}</option>{/each}
+        </select>
         <button type="button" class="btn btn-ghost btn-sm" title="Make one up" onclick={() => (password = firstPassword())}><Wand2 size={13} /></button>
         <button class="btn btn-sm" disabled={busy}><UserPlus size={13} /> Add</button>
       </form>
       <p class="muted small">Names: lowercase letters, digits, '.', '_' or '-'. The new account replaces its first password at its first sign-in.</p>
+      <ul class="roles muted small">
+        {#each ROLES as r (r.id)}<li><strong>{r.label}</strong>: {r.hint}.</li>{/each}
+      </ul>
     {/if}
   </section>
 {/if}
@@ -213,6 +244,19 @@
   }
   .push {
     margin-left: auto;
+  }
+  .input.role,
+  .row .input.role {
+    flex: none;
+    width: auto;
+    min-width: 0;
+    height: 30px;
+    padding: 0 var(--space-2);
+    font-size: var(--text-xs);
+  }
+  .roles {
+    margin: var(--space-2) 0 0;
+    padding-left: var(--space-4);
   }
   .small {
     font-size: var(--text-xs);

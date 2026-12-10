@@ -10,6 +10,10 @@ from __future__ import annotations
 from build import BASE, BROKER, DIR, WIDGETS_PAGE, WS, Case, Family, N, Subflow
 from wirefly.subflows import SubflowParam
 
+# Checks measuring time gaps (through a feed) start this long after the deploy: the test project starts ~1300 nodes at
+# once, and the event loop busy with that burst would delay (and squeeze) the first messages measured.
+SETTLE = 1.0
+
 TIME_GAP = '''gaps = [b - a for a, b in zip(times, times[1:])]
 return got == EXPECTED and all(g >= {min} for g in gaps), (got, [round(g, 2) for g in gaps])'''
 
@@ -53,7 +57,7 @@ INJECT = Family(
             count=2,
             exact=False,
             expect=["tick", "tick"],
-            verdict=TIME_GAP.format(min=0.1),
+            verdict=TIME_GAP.format(min=0.1),  # the inject itself is measured: no feed, so no SETTLE
         ),
         Case("Debug finishes the message", [N("debug", {"output": "msg"}, id="dbg", to=[]), N("complete", {"nodes": ["@dbg"]})], send="seen", expect="seen"),
     ],
@@ -228,18 +232,22 @@ TIMING = Family(
             msgs=[{"payload": v} for v in [1, 2, 3]],
             count=3,
             expect=[1, 2, 3],
+            wait=SETTLE,
             verdict=TIME_GAP.format(min=0.12),
         ),
-        Case("Trigger then", [N("trigger", {"after": 0.2})], send="motion", count=2, expect=[1, 0], verdict=TIME_GAP.format(min=0.12)),
+        Case("Trigger then", [N("trigger", {"after": 0.2})], send="motion", count=2, expect=[1, 0], wait=SETTLE, verdict=TIME_GAP.format(min=0.12)),
         Case("Trigger JSON values", [N("trigger", {"first": "true", "then": "false", "after": 0.1})], send=0, count=2, expect=[True, False]),
         Case(
             "Trigger restarts its timer",
-            [N("trigger", {"after": 0.3})],
+            [N("trigger", {"after": 0.5})],
             msgs=[{"payload": "a"}, {"payload": "b"}],
-            gap=0.25,
+            gap=0.2,
             count=2,
             expect=[1, 0],
-            verdict=TIME_GAP.format(min=0.42),  # restarted: 0.55 s; not restarted, it would be 0.3 s
+            # restarted: 0.7 s; not restarted, it would be 0.5 s. "b" has 0.3 s of slack before the timer
+            # ends, so a busy machine delaying it does not turn the check red
+            wait=SETTLE,
+            verdict=TIME_GAP.format(min=0.6),
         ),
         Case("Trigger then uses the last message", [N("trigger", {"after": 0.1})], msgs=[{"topic": "first", "payload": 1}, {"topic": "last", "payload": 2}], pick="topic", count=2, expect=["first", "last"]),
         Case("Complete after a delay", [N("delay", {"seconds": 0.2}, id="slow", to=[[]]), N("complete", {"nodes": ["@slow"]})], send=5, expect=5),

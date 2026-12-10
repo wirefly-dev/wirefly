@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
+import os
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -19,6 +21,54 @@ from ..jsonutil import dumps
 from ..node import Msg, Node, SendFn
 
 RESPONSE_TIMEOUT = 30.0
+# HTTP in endpoints need no account: what one caller can make the server hold is bounded
+DEFAULT_MAX_BODY = 10 * 1024 * 1024  # bytes of request body (WIREFLY_HTTP_MAX_BODY)
+DEFAULT_MAX_PENDING = 256  # requests read or waiting for their answer at once (WIREFLY_HTTP_MAX_PENDING)
+
+log = logging.getLogger("wirefly.http")
+
+
+def _env_limit(name: str, default: int) -> int:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        value = 0
+    if value <= 0:
+        log.warning("%s=%r is not a positive whole number: using %d", name, raw, default)
+        return default
+    return value
+
+
+def max_body() -> int:
+    """Largest request body an HTTP in endpoint accepts, in bytes; larger ones get 413."""
+    return _env_limit("WIREFLY_HTTP_MAX_BODY", DEFAULT_MAX_BODY)
+
+
+def max_pending() -> int:
+    """Most requests HTTP in endpoints hold at once; more get 503."""
+    return _env_limit("WIREFLY_HTTP_MAX_PENDING", DEFAULT_MAX_PENDING)
+
+
+class BodyTooLarge(Exception):
+    """The request body exceeds max_body()."""
+
+
+async def read_body(request: Any, limit: int) -> bytes:
+    """Read a request body, refusing it as soon as it exceeds `limit` bytes (never held whole first)."""
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > limit:
+        raise BodyTooLarge
+    chunks: list[bytes] = []
+    size = 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > limit:
+            raise BodyTooLarge
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 @dataclass
@@ -34,6 +84,7 @@ class HttpTable:
     def __init__(self) -> None:
         self.routes: dict[tuple[str, str], HttpIn] = {}
         self.pending: dict[str, asyncio.Future[HttpReply]] = {}
+        self.busy = 0  # requests being read or waiting for their answer (bounded by max_pending())
 
     def match(self, method: str, path: str) -> HttpIn | None:
         return self.routes.get((method.upper(), path.rstrip("/") or "/"))
@@ -80,6 +131,9 @@ class HttpIn(Node):
     - If no **HTTP response** node answers within 30 seconds, the caller gets `504` with
       `{"error": "no HTTP response node answered in time"}`.
     - If a node fails while handling the request, the caller gets `500` with the error text and the node name.
+    - Limits, for every HTTP in endpoint together: a body over 10 MB gets `413`, and while 256 requests are
+      already waiting for their answer, a new one gets `503` with `Retry-After`. The environment variables
+      `WIREFLY_HTTP_MAX_BODY` (bytes) and `WIREFLY_HTTP_MAX_PENDING` change them.
     - Example: a `POST /hook` with the body `{"temp": 21.5}` gives this message:
 
     ```json

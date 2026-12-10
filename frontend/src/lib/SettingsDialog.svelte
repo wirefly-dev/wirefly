@@ -3,6 +3,7 @@
   import { fade, scale } from 'svelte/transition';
   import { Settings, X, SlidersHorizontal, UserRound, Users as UsersIcon } from '@lucide/svelte';
   import { ui } from './stores/ui.svelte';
+  import { auth } from './stores/auth.svelte';
   import General from './settings/General.svelte';
   import Account from './settings/Account.svelte';
   import Users from './settings/Users.svelte';
@@ -10,11 +11,14 @@
   let { onclose }: { onclose: () => void } = $props();
 
   let dialogEl: HTMLDivElement | undefined = $state();
-  const sections = [
+  const all = [
     { id: 'general', label: 'General', icon: SlidersHorizontal },
     { id: 'account', label: 'Account', icon: UserRound },
     { id: 'users', label: 'Users', icon: UsersIcon },
   ] as const;
+  // a dashboard account: its own account only
+  const sections = auth.admin ? all : all.filter((s) => s.id === 'account');
+  if (!auth.admin) ui.settingsSection = 'account';
 
   onMount(() => dialogEl?.focus());
 

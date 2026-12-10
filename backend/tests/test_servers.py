@@ -472,6 +472,21 @@ def test_password_is_in_secrets_yaml_not_in_the_flow_file(tmp_path: Path) -> Non
     assert loaded[0].nodes[0].config["password"] == "s3cret"
 
 
+@pytest.mark.skipif(os.name != "posix", reason="POSIX permission bits")
+def test_secrets_yaml_readable_by_others_is_restricted_even_when_unchanged(tmp_path: Path) -> None:
+    proj = Project(tmp_path, PROJECT_REG)
+    flows = [tab(broker_node("b", password="s3cret"))]
+    proj.save_flows(flows)
+    secrets = tmp_path / "secrets.yaml"
+    os.chmod(secrets, 0o644)  # e.g. copied, unpacked or cloned
+    before = secrets.read_text()
+
+    proj.save_flows(flows)  # same secrets: the file is not rewritten...
+
+    assert secrets.read_text() == before
+    assert stat.S_IMODE(os.stat(secrets).st_mode) == 0o600  # ...but no longer readable by others
+
+
 def test_secret_of_a_node_whose_type_is_not_loaded_stays_in_secrets_yaml(tmp_path: Path) -> None:
     """A pack still installing its dependencies (or failed): its types are unknown, its secrets must not leak."""
     proj = Project(tmp_path, PROJECT_REG)

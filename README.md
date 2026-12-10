@@ -34,7 +34,9 @@ cd backend && uv run wirefly run ~/my-home
 Or install the **desktop app** — Linux (AppImage), Windows (installer), macOS — from the
 [latest release](https://github.com/wirefly-dev/wirefly/releases/latest).
 
-Wirefly has no login yet: keep it on a network you trust
+Sign-in is on by default: at first start, Wirefly prints a one-time link to create the first
+account. Accounts can add TOTP or passkeys, and admin, dashboard and read-only dashboard roles
+keep viewers out of the editor
 ([Security and access](https://wirefly.dev/guides/security/)).
 
 ## Documentation
@@ -50,7 +52,7 @@ Wirefly has no login yet: keep it on a network you trust
 - [Node reference](https://wirefly.dev/reference/) — every built-in node, generated from the code
 - [Contributing](https://wirefly.dev/contributing/architecture/): architecture, tests, git flow
 
-The site's sources are in [`site/`](site/).
+The site has its own repository: [wirefly-dev/wirefly.dev](https://github.com/wirefly-dev/wirefly.dev).
 
 ## Contributing
 
@@ -60,6 +62,9 @@ Work happens on `feature/*` branches from `develop`; open pull requests against 
 cd backend && uv run pytest        # the runtime and every node
 cd frontend && npm run check       # type-check the UI
 ```
+
+Before pushing, `scripts/ci-local.sh` runs the CI's checks on the commit (in a clean worktree, add
+`--docker` to build the image too). To run it on every `git push`: `git config core.hooksPath .githooks`.
 
 More in [Running the tests](https://wirefly.dev/contributing/tests/).
 

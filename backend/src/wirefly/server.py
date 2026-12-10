@@ -35,10 +35,12 @@ from .events import sanitize
 from .fields import FieldError, validate_config
 from .importers.nodered import convert as convert_node_red
 from .jsonutil import jsonable
+from .nodes.http import BodyTooLarge, max_body, max_pending, read_body
 from .palette.routes import register as palette_register
 from .palette.updates import UpdateChecker
 from .auth import Auth, AuthConfig
-from .auth.middleware import AuthGate
+from .auth.middleware import AuthGate, identify
+from .auth.roles import visible as visible_to_dashboard
 from .auth.routes import register as auth_register
 from .palette.startup import ensure_deps, swap_pending, waiting_packs
 from .project import ID_PATTERN, Project
@@ -64,6 +66,7 @@ log = logging.getLogger("wirefly.server")
 # Ids end up in file names (flows/<tab>.yaml, flows/<tab>/<node>.py): no dots, no slashes.
 ID = Annotated[str, Field(pattern=ID_PATTERN, max_length=80)]
 MAX_OUTPUTS = 64
+LIVE_RECHECK = 5.0  # seconds: the live connection checks its account at least this often (see ws())
 
 
 class ApiNode(BaseModel):
@@ -458,7 +461,19 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         node = table.match(request.method, path) if table and not ours else None
         if node is None:
             return await call_next(request)
-        body = await request.body()
+        if table.busy >= max_pending():
+            return JSONResponse({"error": "too many requests waiting for an answer"}, 503, {"Retry-After": "5"})
+        table.busy += 1
+        try:
+            return await answer_http_in(request, node, path)
+        finally:
+            table.busy -= 1
+
+    async def answer_http_in(request: Request, node: Any, path: str) -> Response:
+        try:
+            body = await read_body(request, max_body())
+        except BodyTooLarge:
+            return JSONResponse({"error": f"request body larger than {max_body()} bytes"}, 413)
         ctype = request.headers.get("content-type", "")
         payload: Any
         if request.method == "GET":
@@ -508,10 +523,27 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
             raise HTTPException(404, f"unknown node type {type!r}")
         return {"errors": validate_config(cls, body.config, skip_placeholders=True)}
 
+    def role(conn: Request | WebSocket) -> str:
+        return (conn.scope.get("wirefly.who") or {}).get("role") or "admin"
+
+    def is_widget(type_: str) -> bool:
+        cls = registry.get(type_)
+        return cls is not None and getattr(cls, "widget", None) is not None
+
+    def widget_ids() -> set[str]:
+        """The running nodes that have a dashboard widget: what a dashboard account may see and use."""
+        return {node_id for node_id, node in runtime.nodes.items() if getattr(node, "widget", None) is not None}
+
     @app.get("/api/flows")
-    async def get_flows() -> ApiFlows:
+    async def get_flows(request: Request) -> ApiFlows:
         data = flows_to_api(runtime.flows, runtime.subflows)
         data.rev = runtime.rev
+        if role(request) != "admin":
+            # a dashboard account sees the widget nodes only: no wires, no other node, no subflow
+            for tab in data.tabs:
+                tab.nodes = [n for n in tab.nodes if is_widget(n.type)]
+                tab.edges = []
+            data.subflows = []
         return data
 
     deploying = asyncio.Lock()  # two editors deploying at once: what runs and what is saved must match
@@ -621,14 +653,20 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
             raise HTTPException(404, "node not running")
         return {"ok": True}
 
+    def dashboard_may_use(request: Request, node_id: str) -> None:
+        if role(request) != "admin" and node_id not in widget_ids():
+            raise HTTPException(403, "this account has access to the dashboard only")
+
     @app.post("/api/widgets/{node_id}/state")
-    async def widget_state(node_id: str, data: WidgetState) -> dict[str, Any]:
+    async def widget_state(node_id: str, data: WidgetState, request: Request) -> dict[str, Any]:
+        dashboard_may_use(request, node_id)
         if not await runtime.widget_set(node_id, data.topic, data.value):
             raise HTTPException(404, "node not running")
         return {"ok": True}
 
     @app.post("/api/widgets/{node_id}")
-    async def widget(node_id: str, data: WidgetInput) -> dict[str, Any]:
+    async def widget(node_id: str, data: WidgetInput, request: Request) -> dict[str, Any]:
+        dashboard_may_use(request, node_id)
         if not await runtime.widget_input(node_id, data.value):
             raise HTTPException(404, "node not running")
         return {"ok": True}
@@ -640,15 +678,47 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
             return
         await socket.accept()
         queue = runtime.bus.subscribe()
+        admin = role(socket) == "admin"
+        who = socket.scope.get("wirefly.who") or {}
+
+        def revoked() -> int | None:
+            """The close code once the account behind this connection lost it (4401) or changed role (4403).
+
+            Checked before each frame and every LIVE_RECHECK seconds: a removed or demoted account, an ended
+            session or a password changed elsewhere stop the stream at once, not at the next reconnect.
+            """
+            if not auth_service.enabled or who.get("local") or who.get("user") is None:
+                return None
+            now = identify(auth_service, socket.scope)
+            if now["user"] != who["user"] or auth_service.store.users.get(now["user"], {}).get("must_change"):
+                return 4401
+            return 4403 if now["role"] != who["role"] else None
+
+        def shown(event: dict[str, Any]) -> dict[str, Any] | None:
+            return event if admin else visible_to_dashboard(event, widget_ids())
+
         try:
-            await socket.send_text(event_json(runtime.snapshot()))
+            first = shown(runtime.snapshot())
+            if first is not None:
+                await socket.send_text(event_json(first))
             while True:
-                event = await queue.get()
+                try:
+                    event = await asyncio.wait_for(queue.get(), LIVE_RECHECK)
+                except TimeoutError:
+                    event = None
+                code = revoked()
+                if code is not None:
+                    await socket.close(code=code)
+                    return
+                if event is None:
+                    continue
                 batch = [event]
                 # coalesce bursts into one frame
                 while not queue.empty() and len(batch) < 200:
                     batch.append(queue.get_nowait())
-                await socket.send_text(event_json({"t": "batch", "events": batch}))
+                frame = shown({"t": "batch", "events": batch})
+                if frame is not None:
+                    await socket.send_text(event_json(frame))
         except (WebSocketDisconnect, RuntimeError):
             pass
         finally:

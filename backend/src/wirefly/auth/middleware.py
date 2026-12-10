@@ -2,7 +2,8 @@
 
 Pure ASGI, outermost: it runs before the HTTP-in endpoints (public: the flow decides) and the WebSocket
 routes. A request gets in with the session cookie, an access token (`Authorization: Bearer wfy_…`), the MCP
-token for /mcp, or, for the desktop app, from this computer. The account is put in the scope (`wirefly.user`).
+token for /mcp, or, for the desktop app, from this computer. The account and its role are put in the scope
+(`wirefly.who`); a dashboard account is held to what its role allows (see roles.py).
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ from typing import Any
 
 from starlette.requests import cookie_parser
 
+from .roles import allowed
 from .service import SESSION_COOKIE, Auth
 
 PUBLIC_API = ("/api/auth/", "/api/health")
@@ -32,17 +34,17 @@ def identify(auth: Auth, scope: dict[str, Any]) -> dict[str, Any]:
     headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers") or []}
     client = (scope.get("client") or ("", 0))[0]
     if auth.config.trust_loopback and client in LOOPBACK:
-        return {"user": None, "session": None, "local": True, "via": "local"}
+        return {"user": None, "session": None, "local": True, "via": "local", "role": "admin"}
     bearer = headers.get("authorization", "")
     if bearer.lower().startswith("bearer "):
         user = auth.from_token(bearer[7:].strip())
         if user:
-            return {"user": user, "session": None, "local": False, "via": "token"}
+            return {"user": user, "session": None, "local": False, "via": "token", "role": auth.role_of(user)}
     cookie = cookie_parser(headers.get("cookie", "")).get(SESSION_COOKIE)
     found = auth.from_session(cookie)
     if found:
-        return {"user": found[0], "session": cookie, "local": False, "via": "session"}
-    return {"user": None, "session": None, "local": False, "via": None}
+        return {"user": found[0], "session": cookie, "local": False, "via": "session", "role": auth.role_of(found[0])}
+    return {"user": None, "session": None, "local": False, "via": None, "role": None}
 
 
 class AuthGate:
@@ -57,16 +59,17 @@ class AuthGate:
             return
         path = scope.get("path", "")
         if not self.auth.enabled:
-            who = {"user": None, "session": None, "local": True, "via": "off"}
+            who = {"user": None, "session": None, "local": True, "via": "off", "role": "admin"}
         elif guarded(path) or path.startswith("/api/auth/"):
             who = identify(self.auth, scope)
         else:  # the UI's files, the flows' own endpoints: nobody is asked
-            who = {"user": None, "session": None, "local": False, "via": None}
+            who = {"user": None, "session": None, "local": False, "via": None, "role": None}
         scope["wirefly.who"] = who
         if not self.auth.enabled or not guarded(path) or who["local"]:
             await self.app(scope, receive, send)
             return
         if who["user"] is None and path.startswith("/mcp") and self.mcp_token and self._mcp_token_ok(scope):
+            who["role"] = "admin"
             await self.app(scope, receive, send)
             return
         if who["user"] is None:
@@ -74,6 +77,10 @@ class AuthGate:
             return
         if self.auth.store.users.get(who["user"], {}).get("must_change") and path not in FIRST_PASSWORD:
             await self._refuse(scope, receive, send, 403, {"detail": "change your first password before anything else", "must_change": True})
+            return
+        method = "WS" if scope["type"] == "websocket" else scope.get("method", "GET")
+        if not allowed(who["role"], method, path):
+            await self._refuse(scope, receive, send, 403, {"detail": "this account has access to the dashboard only", "role": who["role"]})
             return
         await self.app(scope, receive, send)
 

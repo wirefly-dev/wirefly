@@ -2,8 +2,8 @@
 
     uv run python scripts/node_reference.py <out_dir>
 
-`<out_dir>` is deleted and recreated. Run by the site build (site/package.json, `npm run reference`);
-the pages are not committed. The text comes from each node's help (its docstring or `help`), the
+`<out_dir>` is deleted and recreated. Run by the site's build, from its own repository (wirefly-dev/wirefly.dev,
+`npm run reference`) on a checkout of this one: keep this command line as it is. The pages are not committed. The text comes from each node's help (its docstring or `help`), the
 "At a glance" and "Settings" tables from its metadata and config schema.
 """
 
