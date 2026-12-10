@@ -19,7 +19,7 @@ def pick(msg):
 
 def verdict(got, times):
     gaps = [b - a for a, b in zip(times, times[1:])]
-    return got == EXPECTED and all(g >= 0.42 for g in gaps), (got, [round(g, 2) for g in gaps])
+    return got == EXPECTED and all(g >= 0.6 for g in gaps), (got, [round(g, 2) for g in gaps])
 
 
 def result(ok, shown):

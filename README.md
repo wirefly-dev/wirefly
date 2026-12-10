@@ -63,6 +63,9 @@ cd backend && uv run pytest        # the runtime and every node
 cd frontend && npm run check       # type-check the UI
 ```
 
+Before pushing, `scripts/ci-local.sh` runs the CI's checks on the commit (in a clean worktree, add
+`--docker` to build the image too). To run it on every `git push`: `git config core.hooksPath .githooks`.
+
 More in [Running the tests](https://wirefly.dev/contributing/tests/).
 
 ## License

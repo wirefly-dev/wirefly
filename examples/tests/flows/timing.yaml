@@ -242,7 +242,7 @@ nodes:
   x: 460
   y: 450
   config:
-    after: 0.3
+    after: 0.5
   wires: [[timing-trigger-restarts-its-timer-check]]
 - id: timing-trigger-restarts-its-timer-check
   type: function

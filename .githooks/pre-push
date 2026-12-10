@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Runs scripts/ci-local.sh on each commit being pushed; the push goes ahead only if it passes.
+#
+#   enable once:          git config core.hooksPath .githooks
+#   with the Docker build: WIREFLY_CI_DOCKER=1 git push   (or git config wirefly.ciDocker true)
+#   skip once:            git push --no-verify            (or WIREFLY_SKIP_CI=1 git push)
+#
+# A commit that already passed is not checked again (remembered in .git/ci-local-ok).
+set -euo pipefail
+
+[[ ${WIREFLY_SKIP_CI:-0} == 1 ]] && { echo "pre-push: local CI skipped (WIREFLY_SKIP_CI=1)"; exit 0; }
+
+root=$(git rev-parse --show-toplevel)
+ok_file=$(git rev-parse --git-common-dir)/ci-local-ok
+touch "$ok_file"
+if [[ ${WIREFLY_CI_DOCKER:-} == "" && $(git config --bool wirefly.ciDocker || true) == true ]]; then
+  export WIREFLY_CI_DOCKER=1
+fi
+mode=$([[ ${WIREFLY_CI_DOCKER:-0} == 1 ]] && echo docker || echo tests)
+
+zero=0000000000000000000000000000000000000000
+checked=()
+while read -r _ local_sha _ _; do  # <local ref> <local sha> <remote ref> <remote sha>
+  [[ $local_sha == "$zero" ]] && continue  # deleting a remote branch or tag: nothing to test
+  sha=$(git rev-parse "$local_sha^{commit}" 2>/dev/null) || continue
+  [[ " ${checked[*]} " == *" $sha "* ]] && continue
+  checked+=("$sha")
+  # "docker" also covers "tests"; "tests" does not cover a push that asks for the Docker build
+  if grep -qx "$sha docker" "$ok_file" || { [[ $mode == tests ]] && grep -qx "$sha tests" "$ok_file"; }; then
+    echo "pre-push: $(git rev-parse --short "$sha") already passed the local CI"
+    continue
+  fi
+  "$root/scripts/ci-local.sh" "$sha" </dev/null || {
+    echo "pre-push: push stopped. Fix it, or push anyway with: git push --no-verify" >&2
+    exit 1
+  }
+  echo "$sha $mode" >>"$ok_file"
+done
