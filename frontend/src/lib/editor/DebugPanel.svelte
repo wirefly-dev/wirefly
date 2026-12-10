@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { fly } from 'svelte/transition';
-  import { Trash2, Pause, Play, Search, Crosshair, ChevronDown, X, Bug, Filter, Check } from '@lucide/svelte';
+  import { Trash2, Pause, Play, Search, Crosshair, ChevronDown, X, Bug, Filter, Check, ArrowUpToLine, ArrowDownToLine } from '@lucide/svelte';
   import { live, type DebugEntry } from '../stores/live.svelte';
   import { flows } from '../stores/flows.svelte';
   import { consoleFilter as f } from '../stores/console.svelte';
@@ -16,20 +17,31 @@
   let list: HTMLDivElement | undefined = $state();
 
   const source = $derived(paused ? frozen : live.debug);
-  const entries = $derived(source.filter((d) => f.matches(d, flows.activeId)));
+  const entries = $derived(f.ordered(source.filter((d) => f.matches(d, flows.activeId))));
 
   function togglePause() {
     paused = !paused;
     if (paused) frozen = live.debug;
   }
 
-  // stick to bottom when new messages arrive (unless the user scrolled up)
+  // stick to the newest end when new messages arrive (unless the user scrolled away from it)
   $effect(() => {
     entries.length;
     if (!list) return;
+    if (f.newestFirst) {
+      if (list.scrollTop < 80) queueMicrotask(() => list && (list.scrollTop = 0));
+      return;
+    }
     const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
     if (nearBottom) queueMicrotask(() => list && (list.scrollTop = list.scrollHeight));
   });
+
+  // switching the order shows the newest message
+  async function toggleOrder() {
+    f.newestFirst = !f.newestFirst;
+    await tick();
+    if (list) list.scrollTop = f.newestFirst ? 0 : list.scrollHeight;
+  }
 
   const time = (d: Date) =>
     d.toLocaleTimeString('en-GB', { hour12: false }) + '.' + String(d.getMilliseconds()).padStart(3, '0');
@@ -76,6 +88,14 @@
     </div>
     <button class="icon-btn" class:on={f.currentFlowOnly} title="Current flow only" onclick={() => (f.currentFlowOnly = !f.currentFlowOnly)}>
       <Crosshair size={15} />
+    </button>
+    <button
+      class="icon-btn"
+      title={f.newestFirst ? 'Newest on top: show it at the bottom' : 'Newest at the bottom: show it on top'}
+      aria-label={f.newestFirst ? 'Newest messages on top' : 'Newest messages at the bottom'}
+      onclick={toggleOrder}
+    >
+      {#if f.newestFirst}<ArrowUpToLine size={15} />{:else}<ArrowDownToLine size={15} />{/if}
     </button>
     <button class="icon-btn" class:on={paused} title={paused ? 'Resume' : 'Pause'} onclick={togglePause}>
       {#if paused}<Play size={15} />{:else}<Pause size={15} />{/if}
