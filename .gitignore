@@ -22,7 +22,8 @@ examples/**/errors.log
 # agent workspaces
 .superpowers/
 
-# the specification (in French) stays on the author's machine
+# the specification and the to-do list (in French) stay on the author's machine
 docs/cahier-des-charges.md
+TODO.md
 # design notes and plans written while developing (stay on the author's machine)
 docs/superpowers/

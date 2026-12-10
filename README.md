@@ -52,7 +52,7 @@ keep viewers out of the editor
 - [Node reference](https://wirefly.dev/reference/) — every built-in node, generated from the code
 - [Contributing](https://wirefly.dev/contributing/architecture/): architecture, tests, git flow
 
-The site's sources are in [`site/`](site/).
+The site has its own repository: [wirefly-dev/wirefly.dev](https://github.com/wirefly-dev/wirefly.dev).
 
 ## Contributing
 
