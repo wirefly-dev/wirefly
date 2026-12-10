@@ -178,10 +178,56 @@ nodes:
     label: Dashboard widgets · Text shows the message
     property: ok
   wires: []
-- id: widgets-gauge-refuses-text-in
+- id: widgets-text-renders-markdown-in
   type: inject
   x: 0
   y: 360
+  config:
+    name: Text renders Markdown
+    once: true
+    payload: '"1.2.3.4"'
+  wires: [[widgets-text-renders-markdown-w]]
+- id: widgets-text-renders-markdown-w
+  type: ui-text
+  x: 230
+  y: 360
+  config:
+    group: Widgets
+    label: Test Markdown
+    render: markdown
+    format: '**IP** `{{ payload }}`'
+  wires: []
+- id: widgets-text-renders-markdown-n1
+  type: complete
+  x: 460
+  y: 360
+  config:
+    nodes:
+    - widgets-text-renders-markdown-w
+  wires: [[widgets-text-renders-markdown-check]]
+- id: widgets-text-renders-markdown-check
+  type: function
+  x: 1610
+  y: 360
+  config:
+    name: 'check: Text renders Markdown'
+    code:
+      $file: widgets/widgets-text-renders-markdown-check.py
+  wires: [[widgets-text-renders-markdown-light, widgets-results, widgets-report]]
+- id: widgets-text-renders-markdown-light
+  type: ui-light
+  x: 1840
+  y: 360
+  config:
+    name: Text renders Markdown
+    group: Tests
+    label: Dashboard widgets · Text renders Markdown
+    property: ok
+  wires: []
+- id: widgets-gauge-refuses-text-in
+  type: inject
+  x: 0
+  y: 450
   config:
     name: Gauge refuses text
     once: true
@@ -190,7 +236,7 @@ nodes:
 - id: widgets-gauge-refuses-text-w
   type: ui-gauge
   x: 230
-  y: 360
+  y: 450
   config:
     group: Widgets
     label: Test gauge
@@ -198,7 +244,7 @@ nodes:
 - id: widgets-gauge-refuses-text-n1
   type: status
   x: 460
-  y: 360
+  y: 450
   config:
     scope: selected nodes
     nodes:
@@ -207,7 +253,7 @@ nodes:
 - id: widgets-gauge-refuses-text-check
   type: function
   x: 1610
-  y: 360
+  y: 450
   config:
     name: 'check: Gauge refuses text'
     code:
@@ -216,7 +262,7 @@ nodes:
 - id: widgets-gauge-refuses-text-light
   type: ui-light
   x: 1840
-  y: 360
+  y: 450
   config:
     name: Gauge refuses text
     group: Tests
@@ -226,7 +272,7 @@ nodes:
 - id: widgets-gauge-takes-a-number-in
   type: inject
   x: 0
-  y: 450
+  y: 540
   config:
     name: Gauge takes a number
     once: true
@@ -235,7 +281,7 @@ nodes:
 - id: widgets-gauge-takes-a-number-w
   type: ui-gauge
   x: 230
-  y: 450
+  y: 540
   config:
     group: Widgets
     label: Test gauge 2
@@ -243,7 +289,7 @@ nodes:
 - id: widgets-gauge-takes-a-number-n1
   type: complete
   x: 460
-  y: 450
+  y: 540
   config:
     nodes:
     - widgets-gauge-takes-a-number-w
@@ -251,7 +297,7 @@ nodes:
 - id: widgets-gauge-takes-a-number-check
   type: function
   x: 1610
-  y: 450
+  y: 540
   config:
     name: 'check: Gauge takes a number'
     code:
@@ -260,7 +306,7 @@ nodes:
 - id: widgets-gauge-takes-a-number-light
   type: ui-light
   x: 1840
-  y: 450
+  y: 540
   config:
     name: Gauge takes a number
     group: Tests
@@ -270,7 +316,7 @@ nodes:
 - id: widgets-chart-ignores-text-in
   type: inject
   x: 0
-  y: 540
+  y: 630
   config:
     name: Chart ignores text
     once: true
@@ -279,7 +325,7 @@ nodes:
 - id: widgets-chart-ignores-text-w
   type: ui-chart
   x: 230
-  y: 540
+  y: 630
   config:
     group: Widgets
     label: Test chart
@@ -287,7 +333,7 @@ nodes:
 - id: widgets-chart-ignores-text-n1
   type: status
   x: 460
-  y: 540
+  y: 630
   config:
     scope: selected nodes
     nodes:
@@ -296,7 +342,7 @@ nodes:
 - id: widgets-chart-ignores-text-check
   type: function
   x: 1610
-  y: 540
+  y: 630
   config:
     name: 'check: Chart ignores text'
     code:
@@ -305,7 +351,7 @@ nodes:
 - id: widgets-chart-ignores-text-light
   type: ui-light
   x: 1840
-  y: 540
+  y: 630
   config:
     name: Chart ignores text
     group: Tests
@@ -315,7 +361,7 @@ nodes:
 - id: widgets-notification-in
   type: inject
   x: 0
-  y: 630
+  y: 720
   config:
     name: Notification
     once: true
@@ -324,7 +370,7 @@ nodes:
 - id: widgets-notification-w
   type: ui-notification
   x: 230
-  y: 630
+  y: 720
   config:
     level: success
     duration: 1
@@ -332,7 +378,7 @@ nodes:
 - id: widgets-notification-n1
   type: complete
   x: 460
-  y: 630
+  y: 720
   config:
     nodes:
     - widgets-notification-w
@@ -340,7 +386,7 @@ nodes:
 - id: widgets-notification-check
   type: function
   x: 1610
-  y: 630
+  y: 720
   config:
     name: 'check: Notification'
     code:
@@ -349,7 +395,7 @@ nodes:
 - id: widgets-notification-light
   type: ui-light
   x: 1840
-  y: 630
+  y: 720
   config:
     name: Notification
     group: Tests
