@@ -33,7 +33,14 @@
   let accountOpen = $state(false);
 
   let project = $state('');
-  api.get<{ name: string }>('/api/info').then((i) => (project = i.name)).catch(() => {});
+  let version = $state('');
+  api
+    .get<{ name: string; version: string }>('/api/info')
+    .then((i) => {
+      project = i.name;
+      version = i.version;
+    })
+    .catch(() => {});
 
   let deployed = $state(false);
   async function deploy() {
@@ -95,6 +102,7 @@
     <div class="brand">
       <img src="/logo.svg" alt="" width="26" height="26" />
       <span class="name">Wirefly</span>
+      {#if version}<span class="version" title="Wirefly {version}">v{version}</span>{/if}
       {#if project}<span class="project">{project}</span>{/if}
     </div>
 
@@ -236,6 +244,14 @@
     font-weight: 700;
     font-size: 15px;
     letter-spacing: -0.01em;
+  }
+  .version {
+    align-self: flex-end;
+    margin-bottom: 3px;
+    color: var(--text-3);
+    font-size: var(--text-xs);
+    font-family: var(--font-mono);
+    white-space: nowrap;
   }
   .project {
     margin-left: var(--space-2);

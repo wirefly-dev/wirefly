@@ -1994,7 +1994,9 @@ def test_four_thousand_tabs_of_ten_nodes_convert_in_time():
         nodes += [{"id": f"t{t}n{i}", "type": "debug", "z": f"t{t}", "x": i, "y": t} for i in range(10)]
     started = time.perf_counter()
     r = convert(nodes)
-    assert time.perf_counter() - started < 2
+    # ~0.2 s on a workstation, 2.3 s seen on a busy GitHub runner: the bound only has to catch work that grows
+    # with the square of the 40,000 nodes (grouping tab members again for each node), which takes minutes
+    assert time.perf_counter() - started < 10
     assert len(r["tabs"]) == 4000
 
 
