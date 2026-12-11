@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { MousePointer2, LayoutDashboard, Copy, Trash2, ScrollText, BookOpen, Boxes, Pencil } from '@lucide/svelte';
+  import { MousePointer2, LayoutDashboard, Copy, Trash2, ScrollText, BookOpen, Boxes, Pencil, Play } from '@lucide/svelte';
+  import { live } from '../stores/live.svelte';
   import { consoleFilter } from '../stores/console.svelte';
   import { flows } from '../stores/flows.svelte';
   import { ui } from '../stores/ui.svelte';
@@ -45,8 +46,14 @@
     <button class="tool" title="Show this node's messages" onclick={() => consoleFilter.only(node.id)}>
       <ScrollText size={14} /> Messages
     </button>
-    <button class="tool" title="Duplicate" onclick={duplicate}><Copy size={14} /> Duplicate</button>
-    <button class="tool danger" title="Delete" aria-label="Delete" onclick={remove}><Trash2 size={14} /></button>
+    {#if node.data.type === 'inject'}
+      <button class="tool" title="Inject now" onclick={() => live.inject(node.id)}><Play size={14} /> Inject now</button>
+    {/if}
+    <!-- a phone adjusts the settings; adding and removing nodes is for a wider screen -->
+    {#if !ui.phone}
+      <button class="tool" title="Duplicate" onclick={duplicate}><Copy size={14} /> Duplicate</button>
+      <button class="tool danger" title="Delete" aria-label="Delete" onclick={remove}><Trash2 size={14} /></button>
+    {/if}
   </div>
   {#if t.description}
     <!-- eslint-disable-next-line svelte/no-at-html-tags -- inlineMd escapes the text first -->
@@ -69,7 +76,7 @@
     </button>
   {/if}
 
-  {#if selectedCount > 1}
+  {#if selectedCount > 1 && !ui.phone}
     <button class="widget-link sub" onclick={() => flows.selectionToSubflow()}>
       <Boxes size={15} />
       <span>{selectedCount} nodes selected</span>
@@ -95,7 +102,7 @@
   <div class="none">
     <MousePointer2 size={28} strokeWidth={1.5} />
     <p class="t">No node selected</p>
-    <p>Select a node on the canvas to edit its configuration.</p>
+    <p>{ui.phone ? 'Tap a node' : 'Select a node on the canvas'} to edit its configuration.</p>
   </div>
 {/if}
 

@@ -33,7 +33,7 @@
   import EdgePeek from './EdgePeek.svelte';
   import { peek } from './peek.svelte';
 
-  let { onselect }: { onselect: () => void } = $props();
+  let { onselect, onpaneclick }: { onselect: () => void; onpaneclick?: () => void } = $props();
   const selectionChanged = selectionTracker();
 
   /** the kind of service a node provides: its own, or (a shortcut) its server's */
@@ -219,6 +219,17 @@
     else live.toast('Select the nodes to group first', 'info', 2);
   };
 
+  /** A phone: the tapped node in the middle of what the sheet leaves of the canvas (its top 38 %). */
+  function revealAboveSheet(n: Node) {
+    const r = wrapper.getBoundingClientRect();
+    const zoom = Math.max(currentZoom(), 1);
+    const visibleMiddle = (r.top + window.innerHeight * 0.38) / 2;
+    const shift = (r.top + r.height / 2 - visibleMiddle) / zoom;
+    const w = n.measured?.width ?? 180;
+    const h = n.measured?.height ?? 48;
+    setCenter(n.position.x + w / 2, n.position.y + h / 2 + shift, { zoom, duration: 300 });
+  }
+
   function ondrop(e: DragEvent) {
     e.preventDefault();
     dragOver = false;
@@ -279,7 +290,26 @@
   <DeleteFlowDialog id={flows.deletingId} onclose={() => (flows.deletingId = null)} />
 {/if}
 
-<div class="canvas-wrap">
+<div class="canvas-wrap" class:phone={ui.phone}>
+  {#if ui.phone}
+    <!-- a phone: the flows in a menu; no new flow, no import (the structure is edited on a wider screen) -->
+    <div class="tabs pick">
+      <select
+        class="input"
+        aria-label="Flow"
+        value={flows.activeId}
+        onchange={(e) => ((flows.activeId = e.currentTarget.value), (flows.selectedId = null), (peek.edgeId = null))}
+      >
+        {#each flows.tabs as tab (tab.id)}
+          <option value={tab.id}>{tab.label} · {tab.nodes.length}</option>
+        {/each}
+        {#each flows.openSubflows as sid (sid)}
+          {@const sf = flows.subflow(sid)}
+          {#if sf}<option value={sf.id}>Subflow: {sf.label}</option>{/if}
+        {/each}
+      </select>
+    </div>
+  {:else}
   <div class="tabs">
     {#each flows.tabs as tab (tab.id)}
       {#if flows.renamingId === tab.id}
@@ -343,6 +373,7 @@
       {/if}
     {/each}
   </div>
+  {/if}
 
   <div
     class="canvas"
@@ -369,7 +400,11 @@
         snapGrid={[GRID, GRID]}
         minZoom={0.2}
         maxZoom={2.5}
-        deleteKey={['Backspace', 'Delete']}
+        deleteKey={ui.phone ? null : ['Backspace', 'Delete']}
+        nodesDraggable={!ui.phone}
+        nodesConnectable={!ui.phone}
+        edgesFocusable={!ui.phone}
+        onpaneclick={() => onpaneclick?.()}
         multiSelectionKey={['Shift', 'Control', 'Meta']}
         proOptions={{ hideAttribution: true }}
         {isValidConnection}
@@ -404,12 +439,13 @@
           if (!selectionChanged(nodes)) return; // the same selection, sent again because the nodes changed
           flows.selectedId = nodes[0]?.id ?? null;
           if (nodes.length) onselect();
+          if (ui.phone && nodes.length === 1) revealAboveSheet(nodes[0]);
         }}
       >
         <CanvasApi register={registerFlow} unregister={unregisterFlow} />
         <LinkLines />
         <Background variant={BackgroundVariant.Dots} gap={22} size={1.6} />
-        {#if showMinimap}
+        {#if showMinimap && !ui.phone}
           <MiniMap
             nodeClass={minimapClass}
             nodeBorderRadius={6}
@@ -425,6 +461,7 @@
             <button onclick={() => zoomIn({ duration: 200 })} title="Zoom in"><ZoomIn size={15} /></button>
             <button onclick={() => zoomOut({ duration: 200 })} title="Zoom out"><ZoomOut size={15} /></button>
             <button onclick={() => canvas.fitView()} title="Fit view"><Maximize size={15} /></button>
+            {#if !ui.phone}
             <span class="sep"></span>
             <button onclick={() => canvas.autoLayout()} title="Auto-arrange"><Wand2 size={15} /></button>
             <button onclick={() => canvas.groupSelection()} title="Group selection into a subflow (Ctrl+Shift+G)"><Boxes size={15} /></button>
@@ -434,6 +471,7 @@
             <button class:on={showMinimap} onclick={() => (showMinimap = !showMinimap)} title="Minimap">
               <MapIcon size={15} />
             </button>
+            {/if}
           </div>
         </Panel>
       </SvelteFlow>
@@ -450,7 +488,11 @@
     {#if flows.active.nodes.length === 0}
       <div class="empty">
         <p class="title">This flow is empty</p>
-        <p>Drag a node from the palette, or press <span class="kbd">Ctrl K</span> to add one.</p>
+        {#if ui.phone}
+          <p>Add nodes on a wider screen.</p>
+        {:else}
+          <p>Drag a node from the palette, or press <span class="kbd">Ctrl K</span> to add one.</p>
+        {/if}
       </div>
     {/if}
   </div>
@@ -473,6 +515,18 @@
     border-bottom: 1px solid var(--border);
     background: var(--surface);
     overflow-x: auto;
+  }
+  .tabs.pick {
+    align-items: center;
+    padding: 0 var(--space-2);
+  }
+  .tabs.pick select {
+    width: 100%;
+    height: 32px;
+  }
+  .phone .toolbar button {
+    width: 40px;
+    height: 40px;
   }
   .tab {
     position: relative;

@@ -60,8 +60,12 @@ function readView(): View {
   return 'editor';
 }
 
+/** a phone, or a window as narrow: the editor becomes a viewer with light adjustments */
+const PHONE = '(max-width: 720px)';
+
 class UI {
   theme = $state<Theme>(readTheme());
+  phone = $state(window.matchMedia(PHONE).matches);
   view = $state<View>(readView());
   /** a dashboard account: the dashboard is the only view */
   dashboardOnly = $state(false);
@@ -157,3 +161,4 @@ class UI {
 }
 
 export const ui = new UI();
+window.matchMedia(PHONE).addEventListener?.('change', (e) => (ui.phone = e.matches));
