@@ -355,6 +355,7 @@
     border-bottom: 0;
     border-radius: 16px 16px 0 0;
     box-shadow: 0 -10px 30px rgb(0 0 0 / 0.18);
+    padding-bottom: env(safe-area-inset-bottom); /* above the home bar */
     animation: rise 220ms var(--ease);
   }
   .editor.phone.tall .side {
@@ -379,8 +380,8 @@
   }
   .editor.phone .edge.right {
     top: auto;
-    bottom: 12px;
-    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    right: calc(12px + env(safe-area-inset-right));
     translate: none;
     flex-direction: row;
     border: 1px solid var(--border);

@@ -24,7 +24,7 @@
   .toasts {
     position: fixed;
     right: var(--space-4);
-    bottom: var(--space-4);
+    bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
     display: flex;
     flex-direction: column;
     gap: var(--space-2);

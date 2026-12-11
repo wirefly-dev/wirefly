@@ -524,6 +524,9 @@
     width: 100%;
     height: 32px;
   }
+  .phone :global(.svelte-flow__panel.bottom) {
+    margin-bottom: calc(15px + env(safe-area-inset-bottom));
+  }
   .phone .toolbar button {
     width: 40px;
     height: 40px;

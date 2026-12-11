@@ -357,7 +357,8 @@
     padding: var(--space-5);
   }
   .kiosk .scroll {
-    padding: 8px;
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
     overflow-x: hidden; /* rows fit the height; a page with too many rows still scrolls */
   }
   .kiosk .frame {
@@ -478,7 +479,8 @@
       padding: var(--space-3) var(--space-3) 0;
     }
     .scroll {
-      padding: var(--space-3);
+      padding: var(--space-3) calc(var(--space-3) + env(safe-area-inset-right))
+        calc(var(--space-3) + env(safe-area-inset-bottom)) calc(var(--space-3) + env(safe-area-inset-left));
     }
     .pages {
       scrollbar-width: none;
