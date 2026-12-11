@@ -119,6 +119,13 @@ body,
   height: 100%;
   margin: 0;
 }
+/* the page itself never scrolls (its panels do): an iPhone turned back from landscape would otherwise
+   keep the document scrolled, the top bar pushed under the status bar */
+html,
+body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
 
 body {
   font-family: var(--font-sans);
