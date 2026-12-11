@@ -113,6 +113,15 @@ class PushSubscription(BaseModel):
     name: str = Field(default="", max_length=80)
 
 
+class PushAnswer(BaseModel):
+    """A tap on a notification's button: the notification, its token, the button, the device."""
+
+    id: str = Field(max_length=40)
+    token: str = Field(max_length=100)
+    action: int = Field(ge=0, le=10)
+    endpoint: str = Field(default="", max_length=2000)
+
+
 class ApiGroup(BaseModel):
     """A titled frame around some nodes of a tab (for the eye: the runtime ignores it)."""
 
@@ -981,6 +990,27 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     async def push_devices(request: Request) -> dict[str, Any]:
         user, admin = _who(request)
         return {"devices": [d.public() for d in push_service(runtime).devices if admin or d.user == user]}
+
+    @app.get("/api/account/push/sent")
+    async def push_sent(request: Request) -> dict[str, Any]:
+        """The notifications sent to this account's devices (an admin, or no sign-in: all of them)."""
+        user, admin = _who(request)
+        return {"notifications": push_service(runtime).sent_to(user, admin)}
+
+    @app.post("/api/account/push/answer")
+    async def push_answer(body: PushAnswer, request: Request) -> dict[str, Any]:
+        """A tap on a notification's button, sent by the service worker with the notification's token."""
+        user, _ = _who(request)
+        try:
+            record, answer = push_service(runtime).answer(body.id, body.token, body.action, user, body.endpoint)
+        except (KeyError, IndexError) as exc:
+            raise HTTPException(404, "no such notification or button") from exc
+        node = runtime.nodes.get(record.get("node", ""))
+        handler = getattr(node, "on_answer", None)
+        if handler is not None:
+            await handler(record, answer)
+        runtime.bus.emit({"t": "notified", "id": record["id"]})
+        return {"ok": True, "delivered": handler is not None}
 
     @app.post("/api/account/push/key")
     async def push_key() -> dict[str, Any]:

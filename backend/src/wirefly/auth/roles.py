@@ -26,7 +26,7 @@ _ACCOUNT = re.compile(r"^/api/account(/(?!tokens(/|$)).*)?$")
 _ACT = re.compile(r"^/api/widgets/[^/]+(/state)?$")
 
 # live events a dashboard account gets; those naming a node, only for widget nodes
-_EVENTS = {"value", "series", "point", "status", "dashboard", "widget-file", "deployed", "catalog", "toast"}
+_EVENTS = {"value", "series", "point", "status", "dashboard", "widget-file", "deployed", "catalog", "toast", "notified"}
 _NODE_EVENTS = {"value", "series", "point", "status"}
 
 
