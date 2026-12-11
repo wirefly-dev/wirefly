@@ -16,6 +16,7 @@ W = "/api/html-widgets"
 # navigating, with no Origin header). A new GET route fails this test until someone reads it and adds it.
 SAFE_GETS = {
     "/api/info",
+    "/api/account/push",  # the devices, read from push/devices.json if it exists
     "/api/node-types",
     "/api/flows",
     "/api/html-widgets",

@@ -52,6 +52,7 @@ def _pos(item: dict[str, Any], dx: float = NODE_W / 2, dy: float = NODE_H / 2) -
     return round(num(item.get("x")) * SCALE_X - dx), round(num(item.get("y")) * SCALE_Y - dy)
 
 MAX_FN_OUTPUTS = 10  # Function node limit
+_HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 DISSOLVED = {"junction"}
 CONFIG_TYPES = {
     "mqtt-broker", "ui_group", "ui_tab", "ui_base", "ui_spacer", "tls-config", "http proxy",
@@ -367,6 +368,9 @@ class Converter:
             out = {"id": self.nid(tab["id"]), "label": str(tab.get("label") or "Flow")[:200], "nodes": nodes, "edges": edges}
             if tab.get("disabled"):
                 out["disabled"] = True  # imported as it was: kept, not started
+            groups = self.groups(str(tab["id"]), {n["id"] for n in nodes})
+            if groups:
+                out["groups"] = groups
             out_tabs.append(out)
         out_subflows = []
         for sf in subflows:
@@ -409,6 +413,37 @@ class Converter:
                 if new.type == BROKER_TYPE:
                     config.update(self.broker_options.get(result.groups.get(new.id, ""), {}))
                 g["nodes"].append({"id": new.id, "type": new.type, "x": new.x, "y": new.y, "config": config})
+
+    def groups(self, z: str, ids: set[str]) -> list[dict[str, Any]]:
+        """The groups of a tab: a frame around their nodes, those of the groups inside them included."""
+
+        def inside(g: dict[str, Any], seen: set[str]) -> list[str]:
+            found: list[str] = []
+            for old in _items(g.get("nodes")):
+                item = self.by_id.get(str(old))
+                if item is None or str(old) in seen:
+                    continue
+                seen.add(str(old))
+                if item["type"] == "group":
+                    found += inside(item, seen)
+                else:
+                    found.append(self.nid(old))
+                    if item["type"] == "link out" and not _is_return(item):
+                        found += [new for new, _ in self._link_plan(item)[1:]]
+            return found
+
+        out = []
+        for g in (i for i in self.items if i["type"] == "group" and str(i.get("z")) == z):
+            nodes = [n for n in dict.fromkeys(inside(g, {str(g["id"])})) if n in ids]
+            if not nodes:
+                continue
+            style = g.get("style") if isinstance(g.get("style"), dict) else {}
+            color = next(
+                (c for c in (style.get("fill"), style.get("stroke")) if isinstance(c, str) and _HEX.match(c) and c.lower() != "#999999"),
+                "",
+            )
+            out.append({"id": self.nid(g["id"]), "label": str(g.get("name") or "")[:200], "color": color.lower(), "nodes": nodes})
+        return out
 
     def members(self, z: str) -> list[dict[str, Any]]:
         if self._by_z is None:  # once for all tabs: a per-tab scan of every item is quadratic

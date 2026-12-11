@@ -1,12 +1,13 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { fade, scale } from 'svelte/transition';
-  import { Settings, X, SlidersHorizontal, UserRound, Users as UsersIcon } from '@lucide/svelte';
+  import { Settings, X, SlidersHorizontal, UserRound, Users as UsersIcon, BellRing } from '@lucide/svelte';
   import { ui } from './stores/ui.svelte';
   import { auth } from './stores/auth.svelte';
   import General from './settings/General.svelte';
   import Account from './settings/Account.svelte';
   import Users from './settings/Users.svelte';
+  import Notifications from './settings/Notifications.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -14,10 +15,11 @@
   const all = [
     { id: 'general', label: 'General', icon: SlidersHorizontal },
     { id: 'account', label: 'Account', icon: UserRound },
+    { id: 'notifications', label: 'Notifications', icon: BellRing },
     { id: 'users', label: 'Users', icon: UsersIcon },
   ] as const;
   // a dashboard account: its own account only
-  const sections = auth.admin ? all : all.filter((s) => s.id === 'account');
+  const sections = auth.admin ? all : all.filter((s) => s.id === 'account' || s.id === 'notifications');
   if (!auth.admin) ui.settingsSection = 'account';
 
   onMount(() => dialogEl?.focus());
@@ -60,6 +62,8 @@
         <General onclose={close} />
       {:else if ui.settingsSection === 'account'}
         <Account />
+      {:else if ui.settingsSection === 'notifications'}
+        <Notifications />
       {:else}
         <Users />
       {/if}
@@ -254,14 +258,30 @@
   }
   @media (max-width: 640px) {
     .main {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       grid-template-rows: auto 1fr;
     }
+    /* a tab bar: the sections share the width, the icon above the label */
     nav {
       flex-direction: row;
+      padding: var(--space-2);
       border-right: 0;
       border-bottom: 1px solid var(--border);
       border-radius: 0;
+      overflow-x: auto;
+    }
+    nav button {
+      flex: 1 1 0;
+      min-width: 0;
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+      padding: 6px 4px;
+      font-size: 11px;
+      text-align: center;
+    }
+    .content {
+      padding: var(--space-4);
     }
   }
 </style>

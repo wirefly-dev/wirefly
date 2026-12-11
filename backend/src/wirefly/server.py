@@ -45,7 +45,8 @@ from .auth.routes import register as auth_register
 from .palette.startup import ensure_deps, swap_pending, waiting_packs
 from .project import ID_PATTERN, Project
 from .registry import Registry, default_registry
-from .runtime import ENV_SLOT, FlowDef, NodeDef, Runtime
+from .push import service as push_service
+from .runtime import ENV_SLOT, FlowDef, GroupDef, NodeDef, Runtime
 from .servers import migrate_defs
 from .settings import UPDATE_EVERY
 from .settings import merge as merge_settings
@@ -85,13 +86,38 @@ class ApiEdge(BaseModel):
     target: ID
     # a service wire: from a server node to the target's service port `service` (e.g. "broker")
     service: str | None = Field(default=None, min_length=1, max_length=40, pattern=r"^[a-z][a-z0-9_]*$")
+    disabled: bool = False  # a message wire kept but cut: nothing is sent on it
 
     @model_serializer(mode="wrap")
     def _drop_empty_service(self, handler: Any) -> dict[str, Any]:
         data = handler(self)
         if data.get("service") is None:
             data.pop("service", None)  # message wires keep their usual shape
+        if not data.get("disabled"):
+            data.pop("disabled", None)
         return data
+
+
+class PushKeys(BaseModel):
+    p256dh: str = Field(max_length=200)
+    auth: str = Field(max_length=100)
+
+
+class PushSubscription(BaseModel):
+    """What a browser's PushManager.subscribe() gives, and a name for the device."""
+
+    endpoint: str = Field(max_length=2000)
+    keys: PushKeys
+    name: str = Field(default="", max_length=80)
+
+
+class ApiGroup(BaseModel):
+    """A titled frame around some nodes of a tab (for the eye: the runtime ignores it)."""
+
+    id: ID
+    label: str = Field(default="", max_length=200)
+    color: str = Field(default="", pattern=r"^(#[0-9a-fA-F]{6})?$")
+    nodes: list[ID] = Field(default_factory=list, max_length=5000)
 
 
 class ApiTab(BaseModel):
@@ -101,6 +127,7 @@ class ApiTab(BaseModel):
     disabled: bool = False  # none of its nodes start (a subflow ignores it)
     nodes: list[ApiNode] = Field(default_factory=list, max_length=5000)
     edges: list[ApiEdge] = Field(default_factory=list, max_length=20000)
+    groups: list[ApiGroup] = Field(default_factory=list, max_length=1000)
 
 
 class ApiParam(BaseModel):
@@ -255,7 +282,12 @@ def _graph_api(defs: list[NodeDef]) -> tuple[list[ApiNode], list[ApiEdge]]:
         ApiNode(id=n.id, type=n.type, x=n.position[0], y=n.position[1], config=n.config, disabled=n.disabled)
         for n in defs
     ]
-    edges = [ApiEdge(source=n.id, output=i, target=t) for n in defs for i, targets in enumerate(n.wires) for t in targets]
+    edges = [
+        ApiEdge(source=n.id, output=i, target=t, disabled=i < len(n.wires_off) and t in n.wires_off[i])
+        for n in defs
+        for i, targets in enumerate(n.wires)
+        for t in targets
+    ]
     edges += [ApiEdge(source=sid, target=n.id, service=slot) for n in defs for slot, sid in n.uses.items()]
     edges += [ApiEdge(source=eid, target=n.id, service=ENV_SLOT) for n in defs for eid in n.env_from]
     return nodes, edges
@@ -265,7 +297,10 @@ def flows_to_api(flows: list[FlowDef], subflows: list[SubflowDef] | None = None)
     tabs = []
     for f in flows:
         nodes, edges = _graph_api(f.nodes)
-        tabs.append(ApiTab(id=f.id, label=f.label, owner=f.owner, disabled=f.disabled, nodes=nodes, edges=edges))
+        groups = [ApiGroup(id=g.id, label=g.label, color=g.color, nodes=g.nodes) for g in f.groups]
+        tabs.append(
+            ApiTab(id=f.id, label=f.label, owner=f.owner, disabled=f.disabled, nodes=nodes, edges=edges, groups=groups)
+        )
     subs = []
     for sf in subflows or []:
         nodes, edges = _graph_api(sf.nodes)
@@ -291,6 +326,7 @@ def _graph_defs(tab: ApiTab, registry: Registry | None) -> list[NodeDef]:
         n_out = int(n.config.get("outputs", 0)) if cls and "outputs" in cls.Config.model_fields else 0
         n_out = max(n_out, cls.outputs if cls else 0)
         wires: list[list[str]] = [[] for _ in range(n_out)]
+        off: list[list[str]] = []
         mine = [e for e in tab.edges if e.service and e.target == n.id and e.source in ids]
         uses = {e.service: e.source for e in mine if e.service != ENV_SLOT}
         env_from = list(dict.fromkeys(e.source for e in mine if e.service == ENV_SLOT))
@@ -302,10 +338,15 @@ def _graph_defs(tab: ApiTab, registry: Registry | None) -> list[NodeDef]:
                     wires.append([])
                 if e.target not in wires[e.output]:
                     wires[e.output].append(e.target)
+                if e.disabled:
+                    while len(off) <= e.output:
+                        off.append([])
+                    if e.target not in off[e.output]:
+                        off[e.output].append(e.target)
         defs.append(
             NodeDef(
                 id=n.id, type=n.type, flow_id=tab.id, config=n.config, position=(n.x, n.y), wires=wires, uses=uses,
-                env_from=env_from, disabled=n.disabled,
+                env_from=env_from, disabled=n.disabled, wires_off=off,
             )
         )
     return defs
@@ -313,7 +354,14 @@ def _graph_defs(tab: ApiTab, registry: Registry | None) -> list[NodeDef]:
 
 def api_to_flows(data: ApiFlows, registry: Registry) -> list[FlowDef]:
     return [
-        FlowDef(id=tab.id, label=tab.label, nodes=_graph_defs(tab, registry), owner=tab.owner, disabled=tab.disabled)
+        FlowDef(
+            id=tab.id,
+            label=tab.label,
+            nodes=_graph_defs(tab, registry),
+            owner=tab.owner,
+            disabled=tab.disabled,
+            groups=[GroupDef(id=g.id, label=g.label, color=g.color, nodes=list(g.nodes)) for g in tab.groups],
+        )
         for tab in data.tabs
     ]
 
@@ -877,6 +925,53 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
             return {"rev": runtime.rev, "errors": res.errors}, result
 
     palette_register(app, studio, registry, redeploy, TestImports(), updates)
+
+    # ---- Notifications: the devices subscribed to push --------------------------
+    # under /api/account: every account, a dashboard one too, subscribes its own phone
+    def _who(request: Request) -> tuple[str | None, bool]:
+        who = request.scope.get("wirefly.who") or {}
+        return who.get("user"), (who.get("role") or "admin") == "admin"
+
+    def _mine(request: Request, device_id: str) -> Any:
+        user, admin = _who(request)
+        d = push_service(runtime).find(device_id)
+        if d is None or not (admin or d.user == user):
+            raise HTTPException(404, "no such device")
+        return d
+
+    @app.get("/api/account/push")
+    async def push_devices(request: Request) -> dict[str, Any]:
+        user, admin = _who(request)
+        return {"devices": [d.public() for d in push_service(runtime).devices if admin or d.user == user]}
+
+    @app.post("/api/account/push/key")
+    async def push_key() -> dict[str, Any]:
+        """The project's public key, for a browser to subscribe with (made the first time)."""
+        return {"key": push_service(runtime).public_key()}
+
+    @app.post("/api/account/push")
+    async def push_subscribe(sub: PushSubscription, request: Request) -> dict[str, Any]:
+        user, _ = _who(request)
+        try:
+            d = push_service(runtime).subscribe(sub.endpoint, sub.keys.p256dh, sub.keys.auth, sub.name, user)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return d.public()
+
+    @app.delete("/api/account/push/{device_id}")
+    async def push_unsubscribe(device_id: str, request: Request) -> dict[str, Any]:
+        push_service(runtime).remove(_mine(request, device_id).id)
+        return {"ok": True}
+
+    @app.post("/api/account/push/{device_id}/test")
+    async def push_test(device_id: str, request: Request) -> dict[str, Any]:
+        d = _mine(request, device_id)
+        sent = await push_service(runtime).send(
+            {"title": "Wirefly", "body": "Notifications work on this device.", "url": "/", "tag": "wirefly-test"}, [d]
+        )
+        if not sent.sent:
+            raise HTTPException(502, "the device's push service did not take it" + (": it has unsubscribed" if sent.removed else ""))
+        return {"ok": True}
 
     # ---- Settings: the project's (wirefly.yaml) ------------------------------
     @app.get("/api/settings")

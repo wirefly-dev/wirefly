@@ -22,6 +22,8 @@
     Package,
     Power,
     PowerOff,
+    Group,
+    Ungroup,
   } from '@lucide/svelte';
   import { allTypes, typeOf } from '../catalog.svelte';
   import { flows } from '../stores/flows.svelte';
@@ -50,6 +52,7 @@
 
   // the nodes selected when the palette opened (it is rebuilt at each opening)
   const selectedIds = flows.active?.nodes.filter((n) => n.selected).map((n) => n.id) ?? [];
+  const selectedWires = flows.active?.edges.filter((e) => e.selected && e.type === 'pulse').map((e) => e.id) ?? [];
   const commands: Cmd[] = [
     { id: 'deploy', group: 'Actions', label: 'Deploy changes', hint: 'Ctrl D', icon: Rocket, run: () => ondeploy() },
     { id: 'theme', group: 'Actions', label: 'Toggle light / dark theme', icon: SunMoon, run: () => ui.toggleTheme() },
@@ -74,6 +77,20 @@
       ? ([
           { id: 'disablenodes', group: 'Actions', label: `Disable selected node${selectedIds.length > 1 ? 's' : ''}`, icon: PowerOff, run: inEditor(() => flows.setDisabled(selectedIds, true)) },
           { id: 'enablenodes', group: 'Actions', label: `Enable selected node${selectedIds.length > 1 ? 's' : ''}`, icon: Power, run: inEditor(() => flows.setDisabled(selectedIds, false)) },
+        ] satisfies Cmd[])
+      : []),
+    ...(selectedIds.length && flows.active?.kind === 'flow'
+      ? ([
+          { id: 'groupnodes', group: 'Actions', label: 'Group selected nodes', hint: 'Ctrl G', icon: Group, run: inEditor(() => flows.groupSelection()) },
+          ...(flows.active.groups.some((g) => g.nodes.some((n) => selectedIds.includes(n)))
+            ? ([{ id: 'leavegroup', group: 'Actions', label: 'Remove selected nodes from their group', icon: Ungroup, run: inEditor(() => flows.removeFromGroups(selectedIds)) }] satisfies Cmd[])
+            : []),
+        ] satisfies Cmd[])
+      : []),
+    ...(selectedWires.length
+      ? ([
+          { id: 'disablewires', group: 'Actions', label: `Disable selected wire${selectedWires.length > 1 ? 's' : ''}`, icon: PowerOff, run: inEditor(() => flows.setEdgesDisabled(selectedWires, true)) },
+          { id: 'enablewires', group: 'Actions', label: `Enable selected wire${selectedWires.length > 1 ? 's' : ''}`, icon: Power, run: inEditor(() => flows.setEdgesDisabled(selectedWires, false)) },
         ] satisfies Cmd[])
       : []),
     {
