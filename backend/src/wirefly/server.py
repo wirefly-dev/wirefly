@@ -942,11 +942,12 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     @app.get("/api/account/push")
     async def push_devices(request: Request) -> dict[str, Any]:
         user, admin = _who(request)
-        push = push_service(runtime)
-        return {
-            "key": push.public_key(),
-            "devices": [d.public() for d in push.devices if admin or d.user == user],
-        }
+        return {"devices": [d.public() for d in push_service(runtime).devices if admin or d.user == user]}
+
+    @app.post("/api/account/push/key")
+    async def push_key() -> dict[str, Any]:
+        """The project's public key, for a browser to subscribe with (made the first time)."""
+        return {"key": push_service(runtime).public_key()}
 
     @app.post("/api/account/push")
     async def push_subscribe(sub: PushSubscription, request: Request) -> dict[str, Any]:

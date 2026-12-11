@@ -7,7 +7,6 @@
 
   /** Settings › Notifications: this device's push notifications, and the subscribed devices. */
 
-  let key = $state('');
   let devices = $state<PushDevice[]>([]);
   let mine = $state<string | null>(thisDevice());
   let name = $state(deviceName());
@@ -20,9 +19,7 @@
 
   async function load() {
     try {
-      const got = await pushApi.list();
-      key = got.key;
-      devices = got.devices;
+      devices = (await pushApi.list()).devices;
     } catch (e) {
       error = msg(e);
     }
@@ -43,7 +40,7 @@
     }
   }
 
-  const enable = () => run(() => subscribe(key, name.trim() || deviceName()));
+  const enable = () => run(() => subscribe(name.trim() || deviceName()));
   const disable = () => run(unsubscribe);
   const test = (id: string) =>
     run(async () => {
@@ -71,7 +68,7 @@
   {:else}
     <div class="row">
       <input class="input" aria-label="Device name" placeholder="Device name" maxlength="80" bind:value={name} />
-      <button class="btn btn-primary btn-sm" disabled={busy || !key} onclick={enable}><BellRing size={13} /> Turn on notifications</button>
+      <button class="btn btn-primary btn-sm" disabled={busy} onclick={enable}><BellRing size={13} /> Turn on notifications</button>
     </div>
     <p class="muted small">The browser asks for the permission. Notify nodes can send to this device by its name{auth.status?.user ? ' or your account' : ''}.</p>
   {/if}

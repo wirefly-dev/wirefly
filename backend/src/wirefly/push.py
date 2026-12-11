@@ -115,7 +115,8 @@ class PushService:
     """The project's key and devices, and the sending. One per Wirefly (runtime.services["push"])."""
 
     def __init__(self, root: Path, transport: httpx.AsyncBaseTransport | None = None) -> None:
-        self.folder = data_dir(root, "push")
+        self.root = root
+        self.folder = root / "push"  # made (and kept out of git) at the first write: reading changes nothing
         self._lock = threading.Lock()
         self._key: ec.EllipticCurvePrivateKey | None = None
         self._transport = transport
@@ -133,6 +134,7 @@ class PushService:
                     raise ValueError(f"{pem}: not an EC private key")
                 self._key = loaded
             else:
+                data_dir(self.root, "push")
                 self._key = ec.generate_private_key(ec.SECP256R1())
                 data = self._key.private_bytes(
                     serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
@@ -156,6 +158,7 @@ class PushService:
             return []
 
     def _save(self) -> None:
+        data_dir(self.root, "push")
         path = self.folder / "devices.json"
         write_file(path, json.dumps([asdict(d) for d in self.devices], indent=2), mode=0o600)
 

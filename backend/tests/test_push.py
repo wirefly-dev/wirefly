@@ -164,8 +164,9 @@ def test_the_api_subscribes_lists_tests_and_removes_a_device(tmp_path: Path):
     phone = Phone()
     with TestClient(app) as c:
         app.state.runtime.services["push"] = PushService(tmp_path, transport=recorder({}, seen))
-        got = c.get("/api/account/push").json()
-        assert len(unb64u(got["key"])) == 65 and got["devices"] == []
+        assert c.get("/api/account/push").json() == {"devices": []}
+        key = c.post("/api/account/push/key").json()["key"]
+        assert len(unb64u(key)) == 65 and c.post("/api/account/push/key").json()["key"] == key
         r = c.post("/api/account/push", json={"endpoint": phone.endpoint, "keys": phone.keys, "name": "My phone"})
         assert r.status_code == 200, r.text
         device = r.json()
@@ -177,6 +178,13 @@ def test_the_api_subscribes_lists_tests_and_removes_a_device(tmp_path: Path):
         assert c.delete(f"/api/account/push/{device['id']}").status_code == 404
         bad = c.post("/api/account/push", json={"endpoint": phone.endpoint, "keys": {"p256dh": "x", "auth": "y"}})
         assert bad.status_code == 422
+
+
+def test_reading_the_devices_writes_nothing(tmp_path: Path):
+    with TestClient(create_app(tmp_path)) as c:
+        before = sorted(p.name for p in tmp_path.rglob("*"))
+        assert c.get("/api/account/push").json() == {"devices": []}
+        assert sorted(p.name for p in tmp_path.rglob("*")) == before
 
 
 def test_a_test_notification_to_a_gone_device_says_so(tmp_path: Path):

@@ -52,7 +52,8 @@ export function keyBytes(key: string): Uint8Array<ArrayBuffer> {
 }
 
 export const pushApi = {
-  list: () => api.get<{ key: string; devices: PushDevice[] }>('/api/account/push'),
+  list: () => api.get<{ devices: PushDevice[] }>('/api/account/push'),
+  key: () => api.post<{ key: string }>('/api/account/push/key'),
   remove: (id: string) => api.del(`/api/account/push/${id}`),
   test: (id: string) => api.post(`/api/account/push/${id}/test`),
 };
@@ -66,11 +67,11 @@ async function registration(): Promise<ServiceWorkerRegistration> {
 }
 
 /** Ask for the permission, subscribe this browser with the project's key, and tell Wirefly. */
-export async function subscribe(key: string, name: string): Promise<PushDevice> {
+export async function subscribe(name: string): Promise<PushDevice> {
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') throw new Error('Notifications are blocked for this site: allow them in the browser’s settings.');
   const reg = await registration();
-  const want = keyBytes(key);
+  const want = keyBytes((await pushApi.key()).key);
   let sub = await reg.pushManager.getSubscription();
   const sameKey = (s: PushSubscription) => {
     const k = s.options.applicationServerKey;
