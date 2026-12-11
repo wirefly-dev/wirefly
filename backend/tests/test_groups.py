@@ -74,3 +74,24 @@ def test_the_api_carries_groups_and_the_runtime_ignores_them(tmp_path: Path) -> 
         assert got["groups"] == tab["groups"]
         bad = c.put("/api/flows", json={"tabs": [{**tab, "groups": [{"id": "g1", "color": "red"}]}]})
         assert bad.status_code == 422
+
+
+def test_a_subflow_keeps_its_groups_in_its_file_and_through_the_api(tmp_path: Path) -> None:
+    from wirefly.subflows import SubflowDef
+
+    sf = SubflowDef(
+        id="sf",
+        label="Sub",
+        nodes=[NodeDef(id="a", type="debug", flow_id="sf")],
+        groups=[GroupDef(id="g", label="Inside", nodes=["a", "gone"])],
+    )
+    Project(tmp_path, REG).save_subflows([sf])
+    (back,) = Project(tmp_path, REG).load_subflows()
+    assert [(g.label, g.nodes) for g in back.groups] == [("Inside", ["a"])]
+    with TestClient(create_app(tmp_path)) as c:
+        got = c.get("/api/flows").json()["subflows"][0]
+        assert got["groups"] == [{"id": "g", "label": "Inside", "color": "", "nodes": ["a"]}]
+        got["groups"][0]["label"] = "Renamed"
+        r = c.put("/api/flows", json={"tabs": [], "subflows": [got]})
+        assert r.status_code == 200, r.text
+        assert c.get("/api/flows").json()["subflows"][0]["groups"][0]["label"] == "Renamed"

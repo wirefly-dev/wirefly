@@ -144,6 +144,8 @@ export interface ClipboardData {
   wirefly: 1;
   nodes: { id: string; type: string; x: number; y: number; config: Record<string, unknown>; disabled?: boolean }[];
   edges: ApiEdge[];
+  /** the groups of the copied nodes, cut down to them */
+  groups?: ApiGroup[];
 }
 
 const clean = (nodes: BNNode[]): BNNode[] =>
@@ -180,8 +182,8 @@ function fromApi(t: ApiTab, kind: 'flow' | 'subflow' = 'flow'): FlowTab {
   if (kind === 'flow') {
     tab.owner = t.owner === 'ai' ? 'ai' : '';
     tab.disabled = t.disabled === true;
-    tab.groups = (t.groups ?? []).map((g) => ({ ...g, nodes: [...g.nodes] }));
   }
+  tab.groups = (t.groups ?? []).map((g) => ({ ...g, nodes: [...g.nodes] }));
   if (kind === 'subflow') {
     const sf = t as ApiSubflow;
     tab.description = sf.description ?? '';
@@ -215,7 +217,7 @@ function toApi(tab: FlowTab): ApiTab {
       ...(n.data.disabled ? { disabled: true } : {}),
     })),
     edges: tab.edges.map(edgeToApi),
-    ...(tab.kind === 'flow' && liveGroups(tab).length ? { groups: liveGroups(tab) } : {}),
+    ...(liveGroups(tab).length ? { groups: liveGroups(tab) } : {}),
   };
 }
 
@@ -234,6 +236,10 @@ export interface ImportResult {
   report: { level: 'info' | 'warning'; node: string; type: string; message: string }[];
   stats: { tabs: number; subflows: number; nodes: number; warnings: number };
 }
+
+/** A group's frame around its nodes, in flow units (GroupFrames draws it the same). */
+export const GROUP_PAD = 18;
+export const GROUP_TITLE = 26;
 
 const outputOf = (e: BNEdge) => Number(String(e.sourceHandle ?? 'out-0').replace('out-', '')) || 0;
 
@@ -688,6 +694,9 @@ class FlowStore {
         ...(n.data.disabled ? { disabled: true } : {}),
       })),
       edges: this.active.edges.filter((e) => ids.has(e.source) && ids.has(e.target)).map(edgeToApi),
+      groups: this.active.groups
+        .map((g) => ({ ...g, nodes: g.nodes.filter((n) => ids.has(n)) }))
+        .filter((g) => g.nodes.length),
     };
   }
 
@@ -734,6 +743,10 @@ class FlowStore {
       .map((e) => edgeFromApi({ ...e, source: ids.get(e.source)!, target: ids.get(e.target)! }));
     this.active.nodes = [...this.active.nodes.map((n) => ({ ...n, selected: false })), ...pasted];
     this.active.edges = [...this.active.edges, ...edges];
+    const groups = (data.groups ?? [])
+      .map((g) => ({ id: uid('group'), label: String(g.label ?? ''), color: /^#[0-9a-f]{6}$/i.test(g.color ?? '') ? g.color : '', nodes: (g.nodes ?? []).map((n) => ids.get(n)).filter((n) => !!n) as string[] }))
+      .filter((g) => g.nodes.length);
+    if (groups.length) this.active.groups = [...this.active.groups, ...groups];
     for (const n of pasted) this.changed.add(n.id);
     this.selectedId = pasted.length === 1 ? pasted[0].id : null;
     return pasted.length;
@@ -859,9 +872,8 @@ class FlowStore {
   /** Disable or enable a whole flow tab: none of its nodes start. Saved at the next deploy. */
   // ------------------------------------------------------------ groups
 
-  /** A frame around the selected nodes (of a flow tab). Its id, or null with nothing selected. */
+  /** A frame around the selected nodes. Its id, or null with nothing selected. */
   groupSelection(label = 'Group'): string | null {
-    if (this.active.kind !== 'flow') return null;
     const nodes = this.active.nodes.filter((n) => n.selected).map((n) => n.id);
     if (!nodes.length) return null;
     this.checkpoint();
@@ -908,6 +920,56 @@ class FlowStore {
     if (!g) return;
     const ids = new Set(g.nodes);
     this.active.nodes = this.active.nodes.map((n) => ({ ...n, selected: ids.has(n.id) }));
+  }
+
+  /**
+   * After a drag: a moved node dropped inside another group's frame joins it; one dragged out of its
+   * group's frame (measured without the moved nodes) leaves it. A whole group moved together stays.
+   */
+  regroup(moved: string[]): boolean {
+    const M = new Set(moved);
+    const byId = new Map(this.active.nodes.map((n) => [n.id, n]));
+    const box = (ids: string[]) => {
+      const ns = ids.map((id) => byId.get(id)).filter((n) => !!n);
+      if (!ns.length) return null;
+      return {
+        x0: Math.min(...ns.map((n) => n.position.x)) - GROUP_PAD,
+        y0: Math.min(...ns.map((n) => n.position.y)) - GROUP_PAD - GROUP_TITLE,
+        x1: Math.max(...ns.map((n) => n.position.x + (n.measured?.width ?? 180))) + GROUP_PAD,
+        y1: Math.max(...ns.map((n) => n.position.y + (n.measured?.height ?? 48))) + GROUP_PAD,
+      };
+    };
+    const frames = new Map(this.active.groups.map((g) => [g.id, box(g.nodes.filter((n) => !M.has(n)))]));
+    let groups = this.active.groups.map((g) => ({ ...g, nodes: [...g.nodes] }));
+    let changed = false;
+    for (const id of M) {
+      const n = byId.get(id);
+      if (!n) continue;
+      const cx = n.position.x + (n.measured?.width ?? 180) / 2;
+      const cy = n.position.y + (n.measured?.height ?? 48) / 2;
+      const inside = (f: ReturnType<typeof box>) => !!f && cx >= f.x0 && cx <= f.x1 && cy >= f.y0 && cy <= f.y1;
+      for (const g of groups) {
+        const f = frames.get(g.id);
+        if (g.nodes.includes(id) && f && !inside(f)) {
+          g.nodes = g.nodes.filter((x) => x !== id);
+          changed = true;
+        }
+      }
+      if (groups.some((g) => g.nodes.includes(id))) continue;
+      const area = (f: NonNullable<ReturnType<typeof box>>) => (f.x1 - f.x0) * (f.y1 - f.y0);
+      const target = groups
+        .filter((g) => inside(frames.get(g.id) ?? null))
+        .sort((a, b) => area(frames.get(a.id)!) - area(frames.get(b.id)!))[0];
+      if (target) {
+        target.nodes.push(id);
+        changed = true;
+      }
+    }
+    if (!changed) return false;
+    groups = groups.filter((g) => g.nodes.length);
+    this.active.groups = groups;
+    this.structureDirty = true;
+    return true;
   }
 
   /** Move a group's nodes by (dx, dy), the whole gesture one undo step (see begin / commit). */

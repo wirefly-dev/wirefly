@@ -2,7 +2,7 @@
   // The frames of the active tab's groups, behind the wires and nodes: each one fits its nodes.
   // Its title bar moves the whole group, a double-click renames it, a right-click opens its menu.
   import { ViewportPortal, useSvelteFlow } from '@xyflow/svelte';
-  import { flows } from '../stores/flows.svelte';
+  import { flows, GROUP_PAD, GROUP_TITLE } from '../stores/flows.svelte';
   import { ui } from '../stores/ui.svelte';
 
   let {
@@ -11,8 +11,8 @@
   }: { onmenu: (id: string, x: number, y: number) => void; renaming?: string | null } = $props();
 
   const { getViewport } = useSvelteFlow();
-  const PAD = 18;
-  const TITLE = 26;
+  const PAD = GROUP_PAD;
+  const TITLE = GROUP_TITLE;
 
   const frames = $derived.by(() => {
     const byId = new Map(flows.active.nodes.map((n) => [n.id, n]));

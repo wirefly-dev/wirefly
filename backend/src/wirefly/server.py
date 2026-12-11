@@ -313,6 +313,7 @@ def flows_to_api(flows: list[FlowDef], subflows: list[SubflowDef] | None = None)
                 params=[ApiParam(name=p.name, label=p.label, type=p.type, default=p.default) for p in sf.params],
                 nodes=nodes,
                 edges=edges,
+                groups=[ApiGroup(id=g.id, label=g.label, color=g.color, nodes=g.nodes) for g in sf.groups],
             )
         )
     return ApiFlows(tabs=tabs, subflows=subs)
@@ -375,6 +376,7 @@ def api_to_subflows(data: ApiFlows, registry: Registry) -> list[SubflowDef]:
             icon=s.icon,
             params=[SubflowParam(p.name, p.label, p.type, p.default) for p in s.params],
             nodes=_graph_defs(s, registry),
+            groups=[GroupDef(id=g.id, label=g.label, color=g.color, nodes=list(g.nodes)) for g in s.groups],
         )
         for s in data.subflows
     ]

@@ -32,7 +32,7 @@ from pydantic import Field, create_model
 from .node import Msg, Node, SendFn
 from .registry import Registry
 from .envlayers import ENV, Vars, groups, is_server, layer, linked_envs, scope_of, tab_vars, without_secrets
-from .runtime import FlowDef, NodeDef, expand_env
+from .runtime import FlowDef, GroupDef, NodeDef, expand_env
 
 log = logging.getLogger("wirefly.subflows")
 
@@ -63,6 +63,7 @@ class SubflowDef:
     icon: str = "boxes"
     params: list[SubflowParam] = field(default_factory=list)
     nodes: list[NodeDef] = field(default_factory=list)
+    groups: list[GroupDef] = field(default_factory=list)  # frames in the subflow's editor (for the eye)
 
     @property
     def type(self) -> str:

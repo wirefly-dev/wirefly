@@ -79,10 +79,10 @@
           { id: 'enablenodes', group: 'Actions', label: `Enable selected node${selectedIds.length > 1 ? 's' : ''}`, icon: Power, run: inEditor(() => flows.setDisabled(selectedIds, false)) },
         ] satisfies Cmd[])
       : []),
-    ...(selectedIds.length && flows.active?.kind === 'flow'
+    ...(selectedIds.length
       ? ([
           { id: 'groupnodes', group: 'Actions', label: 'Group selected nodes', hint: 'Ctrl G', icon: Group, run: inEditor(() => flows.groupSelection()) },
-          ...(flows.active.groups.some((g) => g.nodes.some((n) => selectedIds.includes(n)))
+          ...(flows.active!.groups.some((g) => g.nodes.some((n) => selectedIds.includes(n)))
             ? ([{ id: 'leavegroup', group: 'Actions', label: 'Remove selected nodes from their group', icon: Ungroup, run: inEditor(() => flows.removeFromGroups(selectedIds)) }] satisfies Cmd[])
             : []),
         ] satisfies Cmd[])
