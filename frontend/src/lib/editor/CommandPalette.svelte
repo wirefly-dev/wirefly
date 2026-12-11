@@ -24,6 +24,7 @@
     PowerOff,
     Group,
     Ungroup,
+    History,
   } from '@lucide/svelte';
   import { allTypes, typeOf } from '../catalog.svelte';
   import { searchConfigs } from './configsearch';
@@ -102,6 +103,16 @@
       run: () => {
         ui.setView('editor');
         ui.importOpen = true;
+      },
+    },
+    {
+      id: 'history',
+      group: 'Actions',
+      label: 'Deploy history…',
+      icon: History,
+      run: () => {
+        ui.setView('editor');
+        ui.historyOpen = true;
       },
     },
     {

@@ -320,6 +320,11 @@ class FlowStore {
   private checkTimer: ReturnType<typeof setTimeout> | undefined;
   private checkAbort: AbortController | undefined;
 
+  /** Every tab and subflow as the runtime API takes them (what a deploy sends). */
+  toApi(): { tabs: ApiTab[]; subflows: ApiSubflow[] } {
+    return { tabs: this.tabs.map(toApi), subflows: this.subflows.map(subflowToApi) };
+  }
+
   /** Send every tab to the runtime. Returns the runtime's report. */
   async deploy(): Promise<DeployReport> {
     this.deploying = true;
@@ -327,7 +332,7 @@ class FlowStore {
     clearTimeout(this.checkTimer);
     this.checkAbort?.abort();
     try {
-      const payload = { tabs: this.tabs.map(toApi), subflows: this.subflows.map(subflowToApi) };
+      const payload = this.toApi();
       const sentStructure = this.structureRev;
       const sent = new Map(
         [...payload.tabs, ...payload.subflows].flatMap((g) => g.nodes.map((n) => [n.id, JSON.stringify(n)] as const)),

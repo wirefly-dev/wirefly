@@ -17,6 +17,8 @@ W = "/api/html-widgets"
 SAFE_GETS = {
     "/api/info",
     "/api/account/push",  # the devices, read from push/devices.json if it exists
+    "/api/history",  # the kept deploys, read from history/ if it exists
+    "/api/history/{entry_id}",
     "/api/node-types",
     "/api/flows",
     "/api/html-widgets",

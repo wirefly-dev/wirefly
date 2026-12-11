@@ -9,6 +9,7 @@ import logging
 import math
 import os
 import secrets
+import time
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 from dataclasses import asdict
@@ -45,6 +46,7 @@ from .auth.routes import register as auth_register
 from .palette.startup import ensure_deps, swap_pending, waiting_packs
 from .project import ID_PATTERN, Project
 from .registry import Registry, default_registry
+from .history import DeployHistory
 from .push import service as push_service
 from .runtime import ENV_SLOT, FlowDef, GroupDef, NodeDef, Runtime
 from .servers import migrate_defs
@@ -448,6 +450,7 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     runtime = Runtime(registry)
     runtime.project_root = project_dir
     project = Project(project_dir, registry)
+    history = DeployHistory(project_dir)
     studio = Studio(project_dir, registry, runtime.bus)
     widgets = WidgetStore(project_dir, studio.packs_dir)
     runtime.widget_exists = widgets.exists
@@ -474,6 +477,7 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
             log.info("flows migrated to MQTT broker nodes and saved")
         sync_types(registry, subflows)
         await runtime.deploy(flows, subflows)
+        await keep_in_history("", "as Wirefly started")  # the files may have been changed by hand meanwhile
         await watchdog.start()
         # packs whose dependencies are not installed for this machine: install them, then start their nodes
         installing = asyncio.create_task(install_waiting(waiting_packs(studio)))
@@ -619,8 +623,8 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
             except Exception:  # one pack must not keep the others from installing
                 log.exception("pack %s: dependencies or redeploy failed", pack)
 
-    async def deploy_locked(data: ApiFlows) -> dict[str, Any]:
-        """Deploy and save. The caller holds `deploying`."""
+    async def deploy_locked(data: ApiFlows, by: str = "", note: str = "") -> dict[str, Any]:
+        """Deploy, save, and keep in the history. The caller holds `deploying`."""
         subflows = api_to_subflows(data, registry)
         # instance node types follow their subflow (palette, outputs, parameter form)
         if sync_types(registry, subflows):
@@ -628,6 +632,7 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         flows = api_to_flows(data, registry)
         res = await runtime.deploy(flows, subflows)
         await asyncio.to_thread(project.save_flows, flows, subflows)
+        await keep_in_history(by, note)
         return {
             "rev": runtime.rev,
             "started": res.started,
@@ -642,8 +647,14 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     def current_flows() -> ApiFlows:
         return flows_to_api(runtime.flows, runtime.subflows)
 
+    async def keep_in_history(by: str, note: str = "") -> None:
+        try:
+            await asyncio.to_thread(history.record, current_flows().model_dump(mode="json"), by, runtime.rev, note)
+        except OSError as exc:  # the deploy is done: a full disk must not turn it into an error
+            log.warning("deploy history not kept: %s", exc)
+
     # the same lock as the editor's deploy: an AI change reads what is deployed and applies it in one go
-    ai = AiWorkspace(current=current_flows, apply=deploy_locked, bus=runtime.bus, lock=deploying)
+    ai = AiWorkspace(current=current_flows, apply=lambda data: deploy_locked(data, "AI"), bus=runtime.bus, lock=deploying)
     app.state.ai = ai
 
     # the MCP server, at /mcp: an AI client builds and runs flows in its own tabs through the workspace
@@ -665,12 +676,37 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     app.mount("/mcp", mcp_endpoint)
 
     @app.put("/api/flows")
-    async def deploy(data: ApiFlows, base: int | None = None) -> dict[str, Any]:
+    async def deploy(data: ApiFlows, request: Request, base: int | None = None) -> dict[str, Any]:
         """Deploy. `base`: the deploy the editor started from — refused (409) if another editor deployed since."""
         async with deploying:
             if base is not None and base != runtime.rev:
                 raise HTTPException(409, f"the flows were deployed from another editor (rev {runtime.rev}, yours {base})")
-            return await deploy_locked(data)
+            return await deploy_locked(data, (request.scope.get("wirefly.who") or {}).get("user") or "")
+
+    # ---- Deploy history: the last deploys, to compare or deploy again -------------
+    @app.get("/api/history")
+    async def history_list() -> dict[str, Any]:
+        return {"entries": await asyncio.to_thread(history.entries)}
+
+    @app.get("/api/history/{entry_id}")
+    async def history_get(entry_id: str) -> dict[str, Any]:
+        found = await asyncio.to_thread(history.get, entry_id)
+        if found is None:
+            raise HTTPException(404, "no such deploy in the history")
+        return found
+
+    @app.post("/api/history/{entry_id}/restore")
+    async def history_restore(entry_id: str, request: Request) -> dict[str, Any]:
+        found = await asyncio.to_thread(history.get, entry_id)
+        if found is None:
+            raise HTTPException(404, "no such deploy in the history")
+        try:
+            data = ApiFlows.model_validate(found["flows"])
+        except ValidationError as exc:
+            raise HTTPException(422, f"this deploy can no longer be read: {exc.error_count()} problem(s)") from exc
+        when = time.strftime("%Y-%m-%d %H:%M", time.localtime(found["meta"]["time"]))
+        async with deploying:
+            return await deploy_locked(data, (request.scope.get("wirefly.who") or {}).get("user") or "", f"restored the deploy of {when}")
 
     @app.post("/api/ai/undo/{change_id}")
     async def ai_undo(change_id: str) -> dict[str, int]:
