@@ -4,8 +4,9 @@
   import { selfLoopPath } from './selfloop';
   import { live } from '../stores/live.svelte';
 
-  let { id, source, target, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, selected }: EdgeProps =
+  let { id, source, target, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, selected, data }: EdgeProps =
     $props();
+  const off = $derived(!!data?.disabled);
 
   // a wire from a node to itself goes around it, not behind it
   const path = $derived(
@@ -57,7 +58,7 @@
 <path bind:this={measure} d={path} fill="none" stroke="none" />
 <BaseEdge
   {path}
-  class={['bn-edge', active && 'active', selected && 'selected', hover && 'hover']}
+  class={['bn-edge', active && 'active', selected && 'selected', hover && 'hover', off && 'off']}
   interactionWidth={18}
   onpointerenter={track}
   onpointermove={track}
@@ -73,6 +74,11 @@
     stroke: var(--border-strong) !important;
     stroke-width: 2 !important;
     transition: stroke 300ms var(--ease);
+  }
+  /* a cut wire: kept, nothing sent on it */
+  :global(.bn-edge.off) {
+    stroke-dasharray: 3 6;
+    opacity: 0.55;
   }
   :global(.bn-edge.active) {
     stroke: color-mix(in srgb, var(--accent) 70%, var(--border-strong)) !important;

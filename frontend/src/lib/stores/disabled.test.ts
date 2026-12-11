@@ -110,3 +110,35 @@ describe('disabled nodes and flows', () => {
     expect(pasted?.data.disabled).toBe(true);
   });
 });
+
+describe('cut wires', () => {
+  beforeAll(() => import('./flows.svelte'), 30_000);
+  beforeEach(() => localStorage.clear());
+
+  type Wire = { source: string; target: string; disabled?: boolean };
+  const lastWires = () => (sent.at(-1) as { tabs: { edges: Wire[] }[] }).tabs[0].edges;
+
+  test('a wire is cut and mended, each one undo step, and sent as such', async () => {
+    const flows = await fresh();
+    const id = flows.active.edges[0].id;
+    expect(flows.setEdgesDisabled([id], true)).toBe(1);
+    expect(flows.setEdgesDisabled([id], true)).toBe(0); // already
+    expect(flows.dirty).toBe(true);
+    await flows.deploy();
+    expect(lastWires()).toEqual([{ source: 'inj', output: 0, target: 'dbg', disabled: true }]);
+    flows.undo();
+    expect(flows.active.edges[0].data?.disabled).toBeFalsy();
+    expect(flows.setEdgesDisabled([id], true)).toBe(1);
+    expect(flows.setEdgesDisabled([id], false)).toBe(1);
+    expect('disabled' in (flows.active.edges[0].data ?? {})).toBe(false);
+    await flows.deploy();
+    expect(lastWires()[0].disabled).toBeUndefined(); // only said when true
+  });
+
+  test('a cut wire comes back cut from the API', async () => {
+    const { edgeFromApi, edgeToApi } = await import('../types');
+    const e = edgeFromApi({ source: 'a', output: 1, target: 'b', disabled: true });
+    expect(e.data?.disabled).toBe(true);
+    expect(edgeToApi(e)).toEqual({ source: 'a', output: 1, target: 'b', disabled: true });
+  });
+});

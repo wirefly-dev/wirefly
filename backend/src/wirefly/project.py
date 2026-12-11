@@ -29,7 +29,7 @@ import yaml
 
 from .legacy import adopt_project_file
 from .registry import Registry
-from .runtime import FlowDef, NodeDef
+from .runtime import FlowDef, GroupDef, NodeDef
 from .subflows import SubflowDef, SubflowParam
 
 log = logging.getLogger("wirefly.project")
@@ -155,6 +155,7 @@ class Project:
             disabled=data.get("disabled") is True,
         )
         flow.nodes = self._load_nodes(data, flow.id, self.flows_dir)
+        flow.groups = _load_groups(data.get("groups"), {n.id for n in flow.nodes})
         return flow
 
     def _load_nodes(self, data: dict[str, Any], graph_id: str, base: Path) -> list[NodeDef]:
@@ -173,6 +174,7 @@ class Project:
                 uses={str(k): str(v) for k, v in (n.get("uses") or {}).items()},
                 env_from=[str(x) for x in (n.get("env_from") or [])],
                 disabled=n.get("disabled") is True,
+                wires_off=[[str(t) for t in out] for out in (n.get("wires_off") or [])],
             )
             for n in data.get("nodes") or []
         ]
@@ -205,7 +207,8 @@ class Project:
                     **({"owner": flow.owner} if flow.owner else {}),
                     **({"disabled": True} if flow.disabled else {}),
                 }
-                write_file(path, _dump({**head, "nodes": nodes}))
+                groups = _dump_groups(flow.groups, {n.id for n in flow.nodes})
+                write_file(path, _dump({**head, **({"groups": groups} if groups else {}), "nodes": nodes}))
                 keep.add(path)
             self._prune(self.flows_dir, keep)
             if subflows is not None:
@@ -258,6 +261,8 @@ class Project:
                 "config": config,
                 "wires": _Inline(n.wires),
             }
+            if any(n.wires_off):
+                entry["wires_off"] = _Inline(n.wires_off)  # cut wires, also listed in wires
             if n.uses:
                 entry["uses"] = dict(n.uses)  # service wires: slot -> server node
             if n.env_from:
@@ -490,3 +495,28 @@ def _with_row_secrets(config: dict[str, Any], node_secrets: dict[str, str]) -> d
             {**r, "value": rows[r["name"]]} if isinstance(r, dict) and r.get("name") in rows else r for r in out["vars"]
         ]
     return out
+
+
+def _load_groups(raw: Any, ids: set[str]) -> list[GroupDef]:
+    """The groups of a flow file; a node that is not in the flow is left out, an empty group too."""
+    out = []
+    for g in raw if isinstance(raw, list) else []:
+        if not isinstance(g, dict) or not g.get("id"):
+            continue
+        nodes = [str(n) for n in g.get("nodes") or [] if str(n) in ids]
+        color = str(g.get("color") or "")
+        if nodes:
+            out.append(GroupDef(id=str(g["id"]), label=str(g.get("label") or ""), color=color if _COLOR.match(color) else "", nodes=nodes))
+    return out
+
+
+def _dump_groups(groups: list[GroupDef], ids: set[str]) -> list[dict[str, Any]]:
+    out = []
+    for g in groups:
+        nodes = [n for n in dict.fromkeys(g.nodes) if n in ids]
+        if nodes:
+            out.append({"id": g.id, "label": g.label, **({"color": g.color} if g.color else {}), "nodes": _Inline(nodes)})
+    return out
+
+
+_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")

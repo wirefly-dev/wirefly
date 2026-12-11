@@ -23,6 +23,7 @@ import {
   edgeToApi,
   isServiceEdge,
   type ApiEdge,
+  type ApiGroup,
   type ApiParam,
   type ApiSubflow,
   type ApiTab,
@@ -56,6 +57,8 @@ export class FlowTab {
   disabled = $state(false);
   nodes = $state.raw<BNNode[]>([]);
   edges = $state.raw<BNEdge[]>([]);
+  /** frames around some nodes (flow tabs only) */
+  groups = $state.raw<ApiGroup[]>([]);
   // subflows only
   description = $state('');
   icon = $state('boxes');
@@ -128,6 +131,7 @@ function pageDefaults(t: NodeType): Record<string, unknown> {
 interface Snapshot {
   nodes: BNNode[];
   edges: BNEdge[];
+  groups: ApiGroup[];
 }
 interface History {
   past: Snapshot[];
@@ -176,6 +180,7 @@ function fromApi(t: ApiTab, kind: 'flow' | 'subflow' = 'flow'): FlowTab {
   if (kind === 'flow') {
     tab.owner = t.owner === 'ai' ? 'ai' : '';
     tab.disabled = t.disabled === true;
+    tab.groups = (t.groups ?? []).map((g) => ({ ...g, nodes: [...g.nodes] }));
   }
   if (kind === 'subflow') {
     const sf = t as ApiSubflow;
@@ -210,7 +215,16 @@ function toApi(tab: FlowTab): ApiTab {
       ...(n.data.disabled ? { disabled: true } : {}),
     })),
     edges: tab.edges.map(edgeToApi),
+    ...(tab.kind === 'flow' && liveGroups(tab).length ? { groups: liveGroups(tab) } : {}),
   };
+}
+
+/** The groups of a tab with only the nodes still in it; a group left empty is gone. */
+export function liveGroups(tab: FlowTab): ApiGroup[] {
+  const ids = new Set(tab.nodes.map((n) => n.id));
+  return tab.groups
+    .map((g) => ({ ...g, nodes: g.nodes.filter((id) => ids.has(id)) }))
+    .filter((g) => g.nodes.length);
 }
 
 /** What POST /api/import/node-red returns. */
@@ -584,7 +598,11 @@ class FlowStore {
   }
 
   private snapshot(): Snapshot {
-    return { nodes: clean(this.active.nodes), edges: this.active.edges.map((e) => ({ ...e })) };
+    return {
+      nodes: clean(this.active.nodes),
+      edges: this.active.edges.map((e) => ({ ...e })),
+      groups: this.active.groups.map((g) => ({ ...g, nodes: [...g.nodes] })),
+    };
   }
 
   /** A snapshot to commit later with `commit()` (gestures that may turn out to change nothing). */
@@ -627,6 +645,7 @@ class FlowStore {
     const changed = changedConfigIds(this.active.nodes, s.nodes);
     this.active.nodes = s.nodes;
     this.active.edges = s.edges;
+    this.active.groups = s.groups;
     if (this.selectedId && !s.nodes.some((n) => n.id === this.selectedId)) this.selectedId = null;
     // a live error is for the config it was checked with: a node whose config the history changed loses it
     // (the selected one is checked again, below); deploy-sourced errors stay until the next deploy
@@ -838,6 +857,85 @@ class FlowStore {
   }
 
   /** Disable or enable a whole flow tab: none of its nodes start. Saved at the next deploy. */
+  // ------------------------------------------------------------ groups
+
+  /** A frame around the selected nodes (of a flow tab). Its id, or null with nothing selected. */
+  groupSelection(label = 'Group'): string | null {
+    if (this.active.kind !== 'flow') return null;
+    const nodes = this.active.nodes.filter((n) => n.selected).map((n) => n.id);
+    if (!nodes.length) return null;
+    this.checkpoint();
+    const id = uid('group');
+    this.active.groups = [...this.active.groups, { id, label, color: '', nodes }];
+    this.structureDirty = true;
+    return id;
+  }
+
+  /** Rename or recolour a group: one undo step. */
+  editGroup(id: string, patch: Partial<Pick<ApiGroup, 'label' | 'color'>>): void {
+    const g = this.active.groups.find((x) => x.id === id);
+    if (!g || Object.entries(patch).every(([k, v]) => g[k as 'label' | 'color'] === v)) return;
+    this.checkpoint();
+    this.active.groups = this.active.groups.map((x) => (x.id === id ? { ...x, ...patch } : x));
+    this.structureDirty = true;
+  }
+
+  /** Remove a group's frame; its nodes stay. */
+  ungroup(id: string): void {
+    if (!this.active.groups.some((g) => g.id === id)) return;
+    this.checkpoint();
+    this.active.groups = this.active.groups.filter((g) => g.id !== id);
+    this.structureDirty = true;
+  }
+
+  /** Take nodes out of every group they are in. How many groups changed. */
+  removeFromGroups(ids: string[]): number {
+    const out = new Set(ids);
+    const hit = this.active.groups.filter((g) => g.nodes.some((n) => out.has(n)));
+    if (!hit.length) return 0;
+    this.checkpoint();
+    const here = new Set(this.active.nodes.map((n) => n.id));
+    this.active.groups = this.active.groups
+      .map((g) => ({ ...g, nodes: g.nodes.filter((n) => !out.has(n) && here.has(n)) }))
+      .filter((g) => g.nodes.length);
+    this.structureDirty = true;
+    return hit.length;
+  }
+
+  /** Select the nodes of a group, and only them. */
+  selectGroup(id: string): void {
+    const g = this.active.groups.find((x) => x.id === id);
+    if (!g) return;
+    const ids = new Set(g.nodes);
+    this.active.nodes = this.active.nodes.map((n) => ({ ...n, selected: ids.has(n.id) }));
+  }
+
+  /** Move a group's nodes by (dx, dy), the whole gesture one undo step (see begin / commit). */
+  moveGroup(id: string, dx: number, dy: number): void {
+    const g = this.active.groups.find((x) => x.id === id);
+    if (!g || (!dx && !dy)) return;
+    const ids = new Set(g.nodes);
+    this.active.nodes = this.active.nodes.map((n) =>
+      ids.has(n.id) ? { ...n, position: { x: n.position.x + dx, y: n.position.y + dy } } : n,
+    );
+  }
+
+  /** Cut message wires (kept, nothing sent on them) or mend them: one undo step. How many changed. */
+  setEdgesDisabled(ids: string[], disabled: boolean): number {
+    const want = new Set(ids);
+    const hit = this.active.edges.filter((e) => want.has(e.id) && e.type === 'pulse' && !!e.data?.disabled !== disabled);
+    if (!hit.length) return 0;
+    this.checkpoint();
+    const changed = new Set(hit.map((e) => e.id));
+    this.active.edges = this.active.edges.map((e) => {
+      if (!changed.has(e.id)) return e;
+      const { disabled: _, ...rest } = e.data ?? {};
+      return { ...e, data: disabled ? { ...rest, disabled: true } : rest };
+    });
+    this.structureDirty = true;
+    return hit.length;
+  }
+
   setTabDisabled(id: string, disabled: boolean): boolean {
     const tab = this.tabs.find((t) => t.id === id);
     if (!tab || tab.disabled === disabled) return false;

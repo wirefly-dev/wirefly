@@ -425,6 +425,15 @@ def params_env(sf: SubflowDef, config: dict[str, Any], parent_env: dict[str, str
     return env
 
 
+def _cut(n: NodeDef) -> NodeDef:
+    """The node without its cut wires (they are kept in the project, not used)."""
+    if not any(n.wires_off):
+        return n
+    off = [set(o) for o in n.wires_off]
+    wires = [[t for t in out if not (i < len(off) and t in off[i])] for i, out in enumerate(n.wires)]
+    return dataclasses.replace(n, wires=wires, wires_off=[])
+
+
 def expand(flows: list[FlowDef], subflows: list[SubflowDef], registry: Registry | None = None) -> Expansion:
     """Replace every subflow instance by its inner nodes, recursively."""
     # what is disabled is left out: never started, and a wire to it leads nowhere, so a message stops there
@@ -433,6 +442,8 @@ def expand(flows: list[FlowDef], subflows: list[SubflowDef], registry: Registry 
         for f in flows
     ]
     subflows = [dataclasses.replace(s, nodes=[n for n in s.nodes if not n.disabled]) for s in subflows]
+    flows = [dataclasses.replace(f, nodes=[_cut(n) for n in f.nodes]) for f in flows]
+    subflows = [dataclasses.replace(s, nodes=[_cut(n) for n in s.nodes]) for s in subflows]
     ex = _Expander(subflows, registry)
     ex.top = {n.id: n for f in flows for n in f.nodes}
     ex.env_tab = {n.id: f.id for f in flows for n in f.nodes}
