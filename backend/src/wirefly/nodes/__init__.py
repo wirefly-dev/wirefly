@@ -9,7 +9,7 @@ from ..node import Node
 
 log = logging.getLogger("wirefly.nodes")
 
-_MODULES = ["common", "link", "function", "template", "logic", "mqtt", "http", "websocket", "ping", "parser", "csvparse", "html", "sequence", "sort", "batch", "dashboard", "widgets", "storage", "execute", "watch", "servers", "env"]
+_MODULES = ["common", "link", "function", "template", "logic", "mqtt", "http", "websocket", "ping", "parser", "csvparse", "html", "sequence", "sort", "batch", "dashboard", "widgets", "storage", "execute", "watch", "servers", "env", "notify"]
 
 
 def load() -> list[type[Node]]:

@@ -45,6 +45,7 @@ from .auth.routes import register as auth_register
 from .palette.startup import ensure_deps, swap_pending, waiting_packs
 from .project import ID_PATTERN, Project
 from .registry import Registry, default_registry
+from .push import service as push_service
 from .runtime import ENV_SLOT, FlowDef, GroupDef, NodeDef, Runtime
 from .servers import migrate_defs
 from .settings import UPDATE_EVERY
@@ -95,6 +96,19 @@ class ApiEdge(BaseModel):
         if not data.get("disabled"):
             data.pop("disabled", None)
         return data
+
+
+class PushKeys(BaseModel):
+    p256dh: str = Field(max_length=200)
+    auth: str = Field(max_length=100)
+
+
+class PushSubscription(BaseModel):
+    """What a browser's PushManager.subscribe() gives, and a name for the device."""
+
+    endpoint: str = Field(max_length=2000)
+    keys: PushKeys
+    name: str = Field(default="", max_length=80)
 
 
 class ApiGroup(BaseModel):
@@ -911,6 +925,52 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
             return {"rev": runtime.rev, "errors": res.errors}, result
 
     palette_register(app, studio, registry, redeploy, TestImports(), updates)
+
+    # ---- Notifications: the devices subscribed to push --------------------------
+    # under /api/account: every account, a dashboard one too, subscribes its own phone
+    def _who(request: Request) -> tuple[str | None, bool]:
+        who = request.scope.get("wirefly.who") or {}
+        return who.get("user"), (who.get("role") or "admin") == "admin"
+
+    def _mine(request: Request, device_id: str) -> Any:
+        user, admin = _who(request)
+        d = push_service(runtime).find(device_id)
+        if d is None or not (admin or d.user == user):
+            raise HTTPException(404, "no such device")
+        return d
+
+    @app.get("/api/account/push")
+    async def push_devices(request: Request) -> dict[str, Any]:
+        user, admin = _who(request)
+        push = push_service(runtime)
+        return {
+            "key": push.public_key(),
+            "devices": [d.public() for d in push.devices if admin or d.user == user],
+        }
+
+    @app.post("/api/account/push")
+    async def push_subscribe(sub: PushSubscription, request: Request) -> dict[str, Any]:
+        user, _ = _who(request)
+        try:
+            d = push_service(runtime).subscribe(sub.endpoint, sub.keys.p256dh, sub.keys.auth, sub.name, user)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return d.public()
+
+    @app.delete("/api/account/push/{device_id}")
+    async def push_unsubscribe(device_id: str, request: Request) -> dict[str, Any]:
+        push_service(runtime).remove(_mine(request, device_id).id)
+        return {"ok": True}
+
+    @app.post("/api/account/push/{device_id}/test")
+    async def push_test(device_id: str, request: Request) -> dict[str, Any]:
+        d = _mine(request, device_id)
+        sent = await push_service(runtime).send(
+            {"title": "Wirefly", "body": "Notifications work on this device.", "url": "/", "tag": "wirefly-test"}, [d]
+        )
+        if not sent.sent:
+            raise HTTPException(502, "the device's push service did not take it" + (": it has unsubscribed" if sent.removed else ""))
+        return {"ok": True}
 
     # ---- Settings: the project's (wirefly.yaml) ------------------------------
     @app.get("/api/settings")
