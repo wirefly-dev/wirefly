@@ -2223,3 +2223,41 @@ def test_link_and_complete_junk_values_convert_to_their_own_type(node, type_):
     assert by_id(r)["n1"]["type"] == type_
     for n in tab_of(r, "Test")["nodes"]:
         valid(n)
+
+
+# ------------------------------------------------------------------ groups
+
+
+def test_groups_become_wirefly_groups_with_their_name_and_colour():
+    r = convert_nodes(
+        N("debug", "a", g="g1"),
+        N("debug", "b", g="g1"),
+        N("debug", "c"),
+        {"id": "g1", "type": "group", "z": "t1", "name": "Lights", "style": {"fill": "#FFBFBF", "stroke": "#999999"}, "nodes": ["a", "b"]},
+    )
+    assert tab_of(r, "Test")["groups"] == [{"id": "g1", "label": "Lights", "color": "#ffbfbf", "nodes": ["a", "b"]}]
+    assert warnings(r) == []
+
+
+def test_a_group_inside_a_group_is_kept_and_the_outer_one_frames_its_nodes_too():
+    r = convert_nodes(
+        N("debug", "a"),
+        N("debug", "b"),
+        N("junction", "j"),
+        {"id": "inner", "type": "group", "z": "t1", "name": "In", "style": {"stroke": "#3f93cf"}, "nodes": ["b"]},
+        {"id": "outer", "type": "group", "z": "t1", "nodes": ["a", "inner", "j", "missing"]},
+    )
+    groups = {g["id"]: g for g in tab_of(r, "Test")["groups"]}
+    assert groups["outer"]["nodes"] == ["a", "b"]  # a junction is dissolved, an unknown id left out
+    assert groups["inner"] == {"id": "inner", "label": "In", "color": "#3f93cf", "nodes": ["b"]}
+    assert groups["outer"]["color"] == ""
+
+
+def test_an_empty_group_is_left_out_and_a_tab_without_groups_has_no_key():
+    r = convert_nodes(N("debug", "a"), {"id": "g", "type": "group", "z": "t1", "nodes": []})
+    assert "groups" not in tab_of(r, "Test")
+
+
+def test_imported_groups_are_accepted_by_the_api():
+    r = convert_nodes(N("debug", "a"), {"id": "g", "type": "group", "z": "t1", "name": "G", "nodes": ["a"]})
+    ApiFlows.model_validate({"tabs": r["tabs"]})

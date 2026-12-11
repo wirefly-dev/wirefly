@@ -9,7 +9,7 @@
     type EdgeTypes,
     type Node,
   } from '@xyflow/svelte';
-  import { Plus, ZoomIn, ZoomOut, Maximize, Wand2, Map as MapIcon, Undo2, Redo2, Boxes, X, FileUp, Pencil, Trash2, UserCheck, Power, PowerOff } from '@lucide/svelte';
+  import { Plus, ZoomIn, ZoomOut, Maximize, Wand2, Map as MapIcon, Undo2, Redo2, Boxes, X, FileUp, Pencil, Trash2, UserCheck, Power, PowerOff, MousePointer2, Ungroup } from '@lucide/svelte';
   import { live } from '../stores/live.svelte';
   import type { ClipboardData } from '../stores/flows.svelte';
   import Wirefly from './Wirefly.svelte';
@@ -31,6 +31,7 @@
   import { canvas } from './canvas';
   import { autoLayout } from './layout';
   import EdgePeek from './EdgePeek.svelte';
+  import GroupFrames from './GroupFrames.svelte';
   import { peek } from './peek.svelte';
 
   let { onselect, onpaneclick }: { onselect: () => void; onpaneclick?: () => void } = $props();
@@ -100,6 +101,19 @@
 
   /** The right-click menu of a flow tab (Rename / Delete…), at the mouse. */
   let tabMenu = $state<{ id: string; x: number; y: number } | null>(null);
+  /** The right-click menu of a group's title (Rename / colour / Select / Ungroup), at the mouse. */
+  let groupMenu = $state<{ id: string; x: number; y: number } | null>(null);
+  let renamingGroup = $state<string | null>(null);
+  const GROUP_COLORS = ['', '#3f93cf', '#3fadb5', '#5fb35f', '#e0a526', '#e5604f', '#a377e0'];
+
+  /** The right-click menu of a message wire (Disable / Delete), at the mouse. */
+  let edgeMenu = $state<{ id: string; x: number; y: number } | null>(null);
+
+  function deleteEdge(id: string) {
+    flows.checkpoint();
+    flows.active.edges = flows.active.edges.filter((e) => e.id !== id);
+    flows.markStructureChanged();
+  }
 
   /** The tab's name field gets the focus with its text selected: typing replaces the name. */
   function focusSelect(el: HTMLInputElement) {
@@ -108,8 +122,10 @@
   }
 
   function onkeydown(e: KeyboardEvent) {
-    if (e.key === 'Escape' && tabMenu) {
+    if (e.key === 'Escape' && (tabMenu || edgeMenu || groupMenu)) {
       tabMenu = null;
+      edgeMenu = null;
+      groupMenu = null;
       return;
     }
     if (typingIn(e.target) || !(e.ctrlKey || e.metaKey)) return;
@@ -123,6 +139,9 @@
     } else if (k === 'g' && e.shiftKey) {
       e.preventDefault();
       canvas.groupSelection();
+    } else if (k === 'g' && !ui.phone) {
+      e.preventDefault();
+      if (!flows.groupSelection()) live.toast('Select the nodes to frame first', 'info', 2);
     } else if (k === 'a') {
       e.preventDefault();
       flows.active.nodes = flows.active.nodes.map((n) => ({ ...n, selected: true }));
@@ -295,6 +314,41 @@
     </button>
   </div>
 {/if}
+{#if groupMenu}
+  {@const menu = groupMenu}
+  {@const group = flows.active.groups.find((g) => g.id === menu.id)}
+  <div class="menu-catcher" role="presentation" onclick={() => (groupMenu = null)} oncontextmenu={(e) => (e.preventDefault(), (groupMenu = null))}></div>
+  <div class="tab-menu" role="menu" style:left="{menu.x}px" style:top="{menu.y}px">
+    <button role="menuitem" onclick={() => ((renamingGroup = menu.id), (groupMenu = null))}><Pencil size={14} /> Rename</button>
+    <div class="swatches" role="group" aria-label="Colour">
+      {#each GROUP_COLORS as c (c)}
+        <button
+          class="swatch"
+          class:on={(group?.color ?? '') === c}
+          style:--c={c || 'var(--text-3)'}
+          title={c || 'Default colour'}
+          aria-label={c || 'Default colour'}
+          onclick={() => (flows.editGroup(menu.id, { color: c }), (groupMenu = null))}
+        ></button>
+      {/each}
+    </div>
+    <button role="menuitem" onclick={() => (flows.selectGroup(menu.id), (groupMenu = null))}><MousePointer2 size={14} /> Select its nodes</button>
+    <button role="menuitem" class="danger" onclick={() => (flows.ungroup(menu.id), (groupMenu = null))}><Ungroup size={14} /> Ungroup</button>
+  </div>
+{/if}
+{#if edgeMenu}
+  {@const menu = edgeMenu}
+  {@const off = !!flows.active.edges.find((e) => e.id === menu.id)?.data?.disabled}
+  <div class="menu-catcher" role="presentation" onclick={() => (edgeMenu = null)} oncontextmenu={(e) => (e.preventDefault(), (edgeMenu = null))}></div>
+  <div class="tab-menu" role="menu" style:left="{menu.x}px" style:top="{menu.y}px">
+    <button role="menuitem" onclick={() => (flows.setEdgesDisabled([menu.id], !off), (edgeMenu = null))}>
+      {#if off}<Power size={14} /> Enable wire{:else}<PowerOff size={14} /> Disable wire{/if}
+    </button>
+    <button role="menuitem" class="danger" onclick={() => (deleteEdge(menu.id), (edgeMenu = null))}>
+      <Trash2 size={14} /> Delete wire
+    </button>
+  </div>
+{/if}
 {#if flows.deletingId}
   <DeleteFlowDialog id={flows.deletingId} onclose={() => (flows.deletingId = null)} />
 {/if}
@@ -439,6 +493,11 @@
         }}
         onnodedragstart={() => (dragBefore = flows.begin())}
         onconnect={() => flows.markStructureChanged()}
+        onedgecontextmenu={({ edge, event }) => {
+          if (ui.phone || edge.type !== 'pulse') return;
+          event.preventDefault();
+          edgeMenu = { id: edge.id, x: Math.min(event.clientX, window.innerWidth - 200), y: Math.min(event.clientY, window.innerHeight - 100) };
+        }}
         ondelete={() => flows.markStructureChanged()}
         onnodedragstop={({ nodes }) => {
           const moved = dragBefore ? flows.commit(dragBefore) : true;
@@ -453,6 +512,7 @@
         }}
       >
         <CanvasApi register={registerFlow} unregister={unregisterFlow} />
+        <GroupFrames bind:renaming={renamingGroup} onmenu={(id, x, y) => (groupMenu = { id, x: Math.min(x, window.innerWidth - 240), y: Math.min(y, window.innerHeight - 200) })} />
         <LinkLines />
         <Background variant={BackgroundVariant.Dots} gap={22} size={1.6} />
         {#if showMinimap && !ui.phone}
@@ -599,6 +659,28 @@
   }
   .tab-menu button.danger {
     color: var(--danger);
+  }
+  .swatches {
+    display: flex;
+    gap: 6px;
+    padding: 6px 10px;
+  }
+  .tab-menu .swatch {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: 50%;
+    background: var(--c);
+    cursor: pointer;
+  }
+  .tab-menu .swatch:hover {
+    background: var(--c);
+    transform: scale(1.15);
+  }
+  .tab-menu .swatch.on {
+    border-color: var(--surface);
+    outline: 2px solid var(--c);
   }
   .tab.rename {
     width: 16ch;

@@ -79,7 +79,7 @@ class UI {
   manageTab = $state<'nodes' | 'install' | 'packs' | 'categories' | null>(null);
   settingsOpen = $state(false);
   /** the section the Settings dialog opens on */
-  settingsSection = $state<'general' | 'account' | 'users'>('general');
+  settingsSection = $state<'general' | 'account' | 'notifications' | 'users'>('general');
   sideTab = $state<'inspector' | 'debug' | 'help'>('debug');
   /** node type shown in the Help tab when picked from the palette (null = follow the selection) */
   helpType = $state<string | null>(null);

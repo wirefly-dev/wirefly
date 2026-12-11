@@ -24,6 +24,8 @@ export interface ApiEdge {
   target: string;
   /** a service wire: from a server node to the target's service port of that name (e.g. "broker") */
   service?: string;
+  /** a message wire kept but cut: nothing is sent on it (only said when true) */
+  disabled?: boolean;
 }
 export interface ApiTab {
   id: string;
@@ -34,6 +36,17 @@ export interface ApiTab {
   disabled?: boolean;
   nodes: ApiNode[];
   edges: ApiEdge[];
+  /** titled frames around some nodes (a flow tab; for the eye only) */
+  groups?: ApiGroup[];
+}
+
+/** A titled frame around some nodes of a flow tab. */
+export interface ApiGroup {
+  id: string;
+  label: string;
+  /** "#rrggbb", or "" for the default */
+  color: string;
+  nodes: string[];
 }
 
 export interface ApiParam {
@@ -75,6 +88,7 @@ export function edgeFromApi(e: ApiEdge): BNEdge {
     sourceHandle: `out-${e.output}`,
     targetHandle: 'in',
     type: 'pulse',
+    ...(e.disabled ? { data: { disabled: true } } : {}),
   };
 }
 
@@ -85,5 +99,6 @@ export function edgeToApi(e: BNEdge): ApiEdge {
     source: e.source,
     output: Number(String(e.sourceHandle ?? 'out-0').replace('out-', '')) || 0,
     target: e.target,
+    ...(e.data?.disabled ? { disabled: true } : {}),
   };
 }

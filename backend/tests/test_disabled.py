@@ -188,3 +188,77 @@ def test_the_api_carries_the_flags_and_the_deploy_honours_them(tmp_path: Path) -
     assert {n["id"]: n["disabled"] for n in on["nodes"]} == {"inj": False, "dbg": True}
     assert [(e["source"], e["target"]) for e in on["edges"]] == [("inj", "dbg")]  # the wire is kept
     assert off["disabled"] is True and not on["disabled"]
+
+
+# ------------------------------------------------------------------ cut wires
+
+
+def fork(cut: bool) -> list[NodeDef]:
+    """inject → debug a, and → debug b (that wire cut or not)"""
+    inj = nd("inj", "inject", [["a", "b"]], payload="1")
+    if cut:
+        inj = replace(inj, wires_off=[["b"]])
+    return [inj, nd("a", "debug"), nd("b", "debug")]
+
+
+def debugged_by(rt: Runtime) -> list:
+    return sorted(e["nodeId"] for e in rt.debug_log if e["kind"] == "debug")
+
+
+@pytest.mark.parametrize("cut", [False, True])
+async def test_a_cut_wire_sends_nothing_and_the_others_still_do(cut: bool) -> None:
+    rt = Runtime(REG)
+    res = await rt.deploy([FlowDef(id="f1", label="F", nodes=fork(cut))])
+    assert res.started == 3  # both ends of a cut wire still run
+    rt.inject("inj")
+    await settle()
+    assert debugged_by(rt) == (["a"] if cut else ["a", "b"])
+    await rt.stop()
+
+
+async def test_mending_a_cut_wire_needs_no_restart() -> None:
+    rt = Runtime(REG)
+    await rt.deploy([FlowDef(id="f1", label="F", nodes=fork(cut=True))])
+    res = await rt.deploy([FlowDef(id="f1", label="F", nodes=fork(cut=False))])
+    assert res.started == 0 and res.stopped == 0
+    rt.inject("inj")
+    await settle()
+    assert debugged_by(rt) == ["a", "b"]
+    await rt.stop()
+
+
+def test_a_cut_wire_inside_a_subflow_is_cut_in_every_instance() -> None:
+    sf = SubflowDef(
+        id="sf",
+        label="Sub",
+        nodes=[
+            NodeDef(id="in", type=IN, flow_id="sf", wires=[["fn"]], wires_off=[["fn"]]),
+            NodeDef(id="fn", type="function", flow_id="sf", config={"code": DOUBLE}, wires=[["out"]]),
+            NodeDef(id="out", type=OUT, flow_id="sf"),
+        ],
+    )
+    flows = [FlowDef(id="f1", label="F", nodes=[nd("i1", "subflow:sf"), nd("i2", "subflow:sf")])]
+    ex = expand(flows, [sf], REG)
+    wired = {t for f in ex.flows for n in f.nodes for out in n.wires for t in out}
+    assert not any(t.endswith("fn") for t in wired)
+
+
+def test_the_project_and_the_api_keep_a_cut_wire(tmp_path: Path) -> None:
+    proj = Project(tmp_path, REG)
+    proj.save_flows([FlowDef(id="f1", label="F", nodes=fork(cut=True))])
+    text = (tmp_path / "flows" / "f1.yaml").read_text()
+    assert "wires_off: [[b]]" in text and text.count("wires_off") == 1
+    (f1,) = Project(tmp_path, REG).load_flows()
+    assert {n.id: n.wires_off for n in f1.nodes} == {"inj": [["b"]], "a": [], "b": []}
+
+    app = create_app(tmp_path)
+    with TestClient(app) as c:
+        got = c.get("/api/flows").json()["tabs"][0]["edges"]
+        assert sorted((e["target"], e.get("disabled", False)) for e in got) == [("a", False), ("b", True)]
+        assert "disabled" not in next(e for e in got if e["target"] == "a")  # only said when true
+        r = c.put("/api/flows", json={"tabs": [{"id": "f1", "label": "F", "nodes": [
+            {"id": "inj", "type": "inject"}, {"id": "a", "type": "debug"}, {"id": "b", "type": "debug"}],
+            "edges": [{"source": "inj", "target": "a", "disabled": True}, {"source": "inj", "target": "b"}]}]})
+        assert r.status_code == 200, r.text
+        again = c.get("/api/flows").json()["tabs"][0]["edges"]
+    assert sorted((e["target"], e.get("disabled", False)) for e in again) == [("a", True), ("b", False)]

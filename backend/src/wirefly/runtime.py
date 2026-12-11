@@ -93,6 +93,7 @@ class NodeDef:
     uses: dict[str, str] = field(default_factory=dict)  # service slot -> server node id (service wires)
     env_from: list[str] = field(default_factory=list)  # Env nodes linked to this node (service wires, slot env)
     disabled: bool = False  # kept in the flow, never started: a message sent to it stops there
+    wires_off: list[list[str]] = field(default_factory=list)  # per output, wires kept but cut: nothing is sent on them
 
     def same_instance(self, other: NodeDef, registry: Registry) -> bool:
         """True if `other` can keep the running instance (only position/wires changed).
@@ -119,12 +120,23 @@ def _effective(d: NodeDef, registry: Registry) -> Any:
 
 
 @dataclass
+class GroupDef:
+    """A titled frame around some nodes of a flow: for the eye only, the runtime ignores it."""
+
+    id: str
+    label: str = ""
+    color: str = ""  # "#rrggbb", or "" for the default
+    nodes: list[str] = field(default_factory=list)
+
+
+@dataclass
 class FlowDef:
     id: str
     label: str
     nodes: list[NodeDef] = field(default_factory=list)
     owner: str = ""  # "" the user's tab, "ai" a tab an AI client made (it may only change those)
     disabled: bool = False  # none of its nodes start
+    groups: list[GroupDef] = field(default_factory=list)
 
 
 @dataclass
