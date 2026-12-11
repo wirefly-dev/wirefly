@@ -137,14 +137,17 @@ def payloads(rt: Runtime, node_id: str) -> list[Any]:
 # ------------------------------------------------------------------ fixture, end to end
 
 
-def test_fixture_keeps_enabled_tabs_and_reports_the_disabled_one():
+def test_fixture_imports_the_disabled_tab_as_disabled():
     r = convert(fixture())
-    assert [t["label"] for t in r["tabs"]] == ["Climate", "Lights"]
+    assert [(t["label"], t.get("disabled", False)) for t in r["tabs"]] == [
+        ("Climate", False),
+        ("Lights", False),
+        ("Old stuff", True),
+    ]
     assert [s["label"] for s in r["subflows"]] == ["Smooth"]
-    assert any(i["level"] == "info" and "Old stuff" in i["message"] for i in r["report"])
-    assert not any("Old stuff" in t["label"] for t in r["tabs"])
-    # 24 converted nodes + the link out and link in (kept now) + the MQTT broker node (first tab) + its shortcut (second tab)
-    assert r["stats"] == {"tabs": 2, "subflows": 1, "nodes": 28, "warnings": 3}
+    # 24 converted nodes + the link out and link in + the MQTT broker node (first tab) + its shortcut (second
+    # tab) + the inject of the disabled tab
+    assert r["stats"] == {"tabs": 3, "subflows": 1, "nodes": 29, "warnings": 3}
 
 
 def test_fixture_node_types_per_tab():
@@ -210,9 +213,9 @@ def test_fixture_junction_disappears_and_its_targets_are_wired_directly():
     assert targets(lights, "e1e1e1e1e1e1e1e1") == ["e3e3e3e3e3e3e3e3", "e4e4e4e4e4e4e4e4"]
 
 
-def test_fixture_nodes_of_the_disabled_tab_are_not_converted():
+def test_fixture_nodes_of_the_disabled_tab_are_converted():
     r = convert(fixture())
-    assert "ffff000000000001" not in {n["id"] for t in r["tabs"] for n in t["nodes"]}
+    assert [n["id"] for n in tab_of(r, "Old stuff")["nodes"]] == ["ffff000000000001"]
 
 
 def test_fixture_result_is_accepted_by_the_api_model_and_every_config_is_valid():
@@ -1375,7 +1378,7 @@ def test_api_import_converts_the_fixture_and_deploys_nothing(tmp_path):
         r = c.post("/api/import/node-red", json={"flows": fixture(), "taken": []})
         assert r.status_code == 200
         body = r.json()
-        assert [t["label"] for t in body["tabs"]] == ["Climate", "Lights"]
+        assert [t["label"] for t in body["tabs"]] == ["Climate", "Lights", "Old stuff"]
         assert body["stats"]["subflows"] == 1
         assert app.state.runtime.defs == {}  # the editor adds the result; nothing is deployed
 
@@ -2121,17 +2124,25 @@ def test_link_out_without_any_link_in_has_an_empty_channel_and_a_warning():
     assert any("gone" in w for w in warnings(r))
 
 
-def test_link_out_to_a_link_in_on_a_disabled_tab_has_no_target():
+def test_link_out_to_a_link_in_on_a_disabled_tab_keeps_its_channel():
     r = convert([TAB, OFF_TAB, N("link out", "lo", links=["li"]), N("link in", "li", z="t3", name="alerts")])
     [lo] = tab_of(r, "Test")["nodes"]
-    assert lo["config"]["channel"] == ""
-    assert any("'li'" in w and "not imported" in w for w in warnings(r))
+    assert lo["config"]["channel"] == "alerts"  # the tab is disabled, not gone: enabled again, the link works
+    assert warnings(r) == []
 
 
-def test_wire_to_a_node_of_a_disabled_tab_is_dropped_with_a_warning():
-    r = convert([TAB, OFF_TAB, N("inject", "src", payloadType="str", payload="x", wires=[["dbg"]]), N("debug", "dbg", z="t3")])
-    assert targets(tab_of(r, "Test"), "src") == []
-    assert any("not imported" in w for w in warnings(r))
+def test_disabled_nodes_are_imported_disabled_with_their_wires():
+    r = convert_nodes(
+        N("inject", "src", payloadType="str", payload="x", wires=[["dbg"]]),
+        N("debug", "dbg", d=True),
+        N("link out", "lo", links=["li"], d=True),
+        N("link in", "li", name="alerts"),
+    )
+    nodes = by_id(r)
+    assert nodes["dbg"].get("disabled") is True and nodes["src"].get("disabled") is None
+    assert nodes["lo"].get("disabled") is True
+    assert targets(tab_of(r, "Test"), "src") == ["dbg"]  # the wire is kept: enabled again, it carries messages
+    assert warnings(r) == []
 
 
 @pytest.mark.parametrize("timeout, expected", [("5", 5.0), ("0.5", 0.5), (None, 30.0), ("", 30.0)])

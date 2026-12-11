@@ -93,6 +93,7 @@
     class:flash
     class:instance={sub}
     class:port={data.type === 'subflow-in' || data.type === 'subflow-out'}
+    class:off={data.disabled}
     style="--cat: var(--cat-{t.category}, var(--cat-pack))"
     role="presentation"
     ondblclick={() => sub && flows.openSubflow(sub.id)}
@@ -189,7 +190,11 @@
       />
     {/if}
 
-    {#if status}
+    {#if data.disabled}
+      <div class="status">
+        <span class="dot grey"></span>disabled
+      </div>
+    {:else if status}
       <div class="status">
         <span class="dot {status.color}"></span>{status.text}
       </div>
@@ -436,4 +441,12 @@
     color: var(--danger, #ef4444);
   }
   :global(.svelte-flow__handle.env:not(.shown)) { opacity: 0; pointer-events: none; }
+  /* disabled: kept, not started */
+  .node.off {
+    opacity: 0.5;
+    border-style: dashed;
+  }
+  .node.off .icon {
+    filter: grayscale(1);
+  }
 </style>

@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { MousePointer2, LayoutDashboard, Copy, Trash2, ScrollText, BookOpen, Boxes, Pencil, Play } from '@lucide/svelte';
+  import { MousePointer2, LayoutDashboard, Copy, Trash2, ScrollText, BookOpen, Boxes, Pencil, Play, Power, PowerOff } from '@lucide/svelte';
   import { live } from '../stores/live.svelte';
   import { consoleFilter } from '../stores/console.svelte';
-  import { flows } from '../stores/flows.svelte';
+  import { flows, canDisable } from '../stores/flows.svelte';
   import { ui } from '../stores/ui.svelte';
   import { typeOf } from '../catalog.svelte';
   import SchemaForm from './SchemaForm.svelte';
@@ -46,8 +46,19 @@
     <button class="tool" title="Show this node's messages" onclick={() => consoleFilter.only(node.id)}>
       <ScrollText size={14} /> Messages
     </button>
-    {#if node.data.type === 'inject'}
+    {#if node.data.type === 'inject' && !node.data.disabled}
       <button class="tool" title="Inject now" onclick={() => live.inject(node.id)}><Play size={14} /> Inject now</button>
+    {/if}
+    {#if canDisable(node.data.type)}
+      {#if node.data.disabled}
+        <button class="tool on" title="Enable: started at the next deploy" onclick={() => flows.setDisabled([node.id], false)}>
+          <Power size={14} /> Enable
+        </button>
+      {:else}
+        <button class="tool" title="Disable: kept, not started; a message sent to it stops there" onclick={() => flows.setDisabled([node.id], true)}>
+          <PowerOff size={14} /> Disable
+        </button>
+      {/if}
     {/if}
     <!-- a phone adjusts the settings; adding and removing nodes is for a wider screen -->
     {#if !ui.phone}
@@ -55,6 +66,11 @@
       <button class="tool danger" title="Delete" aria-label="Delete" onclick={remove}><Trash2 size={14} /></button>
     {/if}
   </div>
+  {#if node.data.disabled}
+    <p class="off-note">
+      <PowerOff size={14} /> Disabled: kept in the flow, not started. A message sent to it stops here.
+    </p>
+  {/if}
   {#if t.description}
     <!-- eslint-disable-next-line svelte/no-at-html-tags -- inlineMd escapes the text first -->
     <p class="desc">{@html inlineMd(t.description)}</p>
@@ -167,6 +183,7 @@
   }
   .toolbar {
     display: flex;
+    flex-wrap: wrap;
     gap: 4px;
     margin-top: var(--space-3);
   }
@@ -266,5 +283,20 @@
     color: var(--text-2);
     font-weight: 600;
     font-size: var(--text-md);
+  }
+  .tool.on {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .off-note {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: var(--space-3) 0 0;
+    padding: 8px 10px;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-sm);
+    color: var(--text-2);
+    font-size: var(--text-sm);
   }
 </style>
