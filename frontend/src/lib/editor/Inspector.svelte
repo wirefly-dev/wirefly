@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { MousePointer2, LayoutDashboard, Copy, Trash2, ScrollText, BookOpen, Boxes, Pencil, Play } from '@lucide/svelte';
+  import { MousePointer2, LayoutDashboard, Copy, Trash2, ScrollText, BookOpen, Boxes, Pencil, Play, Plus, Power, PowerOff } from '@lucide/svelte';
   import { live } from '../stores/live.svelte';
   import { consoleFilter } from '../stores/console.svelte';
-  import { flows } from '../stores/flows.svelte';
+  import { flows, canDisable } from '../stores/flows.svelte';
   import { ui } from '../stores/ui.svelte';
-  import { typeOf } from '../catalog.svelte';
+  import { outputCount, typeOf } from '../catalog.svelte';
+  import AddAfter from './AddAfter.svelte';
   import SchemaForm from './SchemaForm.svelte';
   import SubflowPanel from './SubflowPanel.svelte';
   import { inlineMd } from './inlinemd';
@@ -12,6 +13,8 @@
   const node = $derived(flows.selected);
   const t = $derived(node ? typeOf(node.data.type) : null);
   const sub = $derived(node ? flows.subflowOfType(node.data.type) : undefined);
+  /** the node whose "Add after" list is open (a phone) */
+  let addingFrom = $state<string | null>(null);
   const selectedCount = $derived(flows.active?.nodes.filter((n) => n.selected).length ?? 0);
 
   function remove() {
@@ -46,15 +49,37 @@
     <button class="tool" title="Show this node's messages" onclick={() => consoleFilter.only(node.id)}>
       <ScrollText size={14} /> Messages
     </button>
-    {#if node.data.type === 'inject'}
+    {#if node.data.type === 'inject' && !node.data.disabled}
       <button class="tool" title="Inject now" onclick={() => live.inject(node.id)}><Play size={14} /> Inject now</button>
     {/if}
-    <!-- a phone adjusts the settings; adding and removing nodes is for a wider screen -->
+    {#if canDisable(node.data.type)}
+      {#if node.data.disabled}
+        <button class="tool on" title="Enable: started at the next deploy" onclick={() => flows.setDisabled([node.id], false)}>
+          <Power size={14} /> Enable
+        </button>
+      {:else}
+        <button class="tool" title="Disable: kept, not started; a message sent to it stops there" onclick={() => flows.setDisabled([node.id], true)}>
+          <PowerOff size={14} /> Disable
+        </button>
+      {/if}
+    {/if}
+    <!-- a phone adjusts the settings, and can add a node after this one; the rest is for a wider screen -->
+    {#if ui.phone && outputCount(t, node.data.config) > 0 && addingFrom !== node.id}
+      <button class="tool" title="Add a node after this one" onclick={() => (addingFrom = node.id)}><Plus size={14} /> Add after</button>
+    {/if}
     {#if !ui.phone}
       <button class="tool" title="Duplicate" onclick={duplicate}><Copy size={14} /> Duplicate</button>
       <button class="tool danger" title="Delete" aria-label="Delete" onclick={remove}><Trash2 size={14} /></button>
     {/if}
   </div>
+  {#if ui.phone && addingFrom === node.id}
+    <AddAfter from={node.id} onclose={() => (addingFrom = null)} />
+  {/if}
+  {#if node.data.disabled}
+    <p class="off-note">
+      <PowerOff size={14} /> Disabled: kept in the flow, not started. A message sent to it stops here.
+    </p>
+  {/if}
   {#if t.description}
     <!-- eslint-disable-next-line svelte/no-at-html-tags -- inlineMd escapes the text first -->
     <p class="desc">{@html inlineMd(t.description)}</p>
@@ -167,6 +192,7 @@
   }
   .toolbar {
     display: flex;
+    flex-wrap: wrap;
     gap: 4px;
     margin-top: var(--space-3);
   }
@@ -266,5 +292,20 @@
     color: var(--text-2);
     font-weight: 600;
     font-size: var(--text-md);
+  }
+  .tool.on {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .off-note {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: var(--space-3) 0 0;
+    padding: 8px 10px;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-sm);
+    color: var(--text-2);
+    font-size: var(--text-sm);
   }
 </style>

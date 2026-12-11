@@ -76,6 +76,7 @@ class ApiNode(BaseModel):
     x: float = Field(default=0, ge=-1e7, le=1e7)
     y: float = Field(default=0, ge=-1e7, le=1e7)
     config: dict[str, FiniteJson] = Field(default_factory=dict)
+    disabled: bool = False  # kept in the flow, not started
 
 
 class ApiEdge(BaseModel):
@@ -97,6 +98,7 @@ class ApiTab(BaseModel):
     id: ID
     label: str = Field(max_length=200)
     owner: Literal["", "ai"] = ""  # "ai": a tab an AI client made through /mcp
+    disabled: bool = False  # none of its nodes start (a subflow ignores it)
     nodes: list[ApiNode] = Field(default_factory=list, max_length=5000)
     edges: list[ApiEdge] = Field(default_factory=list, max_length=20000)
 
@@ -249,7 +251,10 @@ class StudioCases(BaseModel):
 
 
 def _graph_api(defs: list[NodeDef]) -> tuple[list[ApiNode], list[ApiEdge]]:
-    nodes = [ApiNode(id=n.id, type=n.type, x=n.position[0], y=n.position[1], config=n.config) for n in defs]
+    nodes = [
+        ApiNode(id=n.id, type=n.type, x=n.position[0], y=n.position[1], config=n.config, disabled=n.disabled)
+        for n in defs
+    ]
     edges = [ApiEdge(source=n.id, output=i, target=t) for n in defs for i, targets in enumerate(n.wires) for t in targets]
     edges += [ApiEdge(source=sid, target=n.id, service=slot) for n in defs for slot, sid in n.uses.items()]
     edges += [ApiEdge(source=eid, target=n.id, service=ENV_SLOT) for n in defs for eid in n.env_from]
@@ -260,7 +265,7 @@ def flows_to_api(flows: list[FlowDef], subflows: list[SubflowDef] | None = None)
     tabs = []
     for f in flows:
         nodes, edges = _graph_api(f.nodes)
-        tabs.append(ApiTab(id=f.id, label=f.label, owner=f.owner, nodes=nodes, edges=edges))
+        tabs.append(ApiTab(id=f.id, label=f.label, owner=f.owner, disabled=f.disabled, nodes=nodes, edges=edges))
     subs = []
     for sf in subflows or []:
         nodes, edges = _graph_api(sf.nodes)
@@ -300,14 +305,17 @@ def _graph_defs(tab: ApiTab, registry: Registry | None) -> list[NodeDef]:
         defs.append(
             NodeDef(
                 id=n.id, type=n.type, flow_id=tab.id, config=n.config, position=(n.x, n.y), wires=wires, uses=uses,
-                env_from=env_from,
+                env_from=env_from, disabled=n.disabled,
             )
         )
     return defs
 
 
 def api_to_flows(data: ApiFlows, registry: Registry) -> list[FlowDef]:
-    return [FlowDef(id=tab.id, label=tab.label, nodes=_graph_defs(tab, registry), owner=tab.owner) for tab in data.tabs]
+    return [
+        FlowDef(id=tab.id, label=tab.label, nodes=_graph_defs(tab, registry), owner=tab.owner, disabled=tab.disabled)
+        for tab in data.tabs
+    ]
 
 
 def api_to_subflows(data: ApiFlows, registry: Registry) -> list[SubflowDef]:

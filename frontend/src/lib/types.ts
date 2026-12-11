@@ -3,6 +3,8 @@ import type { Edge, Node } from '@xyflow/svelte';
 export interface BNData extends Record<string, unknown> {
   type: string;
   config: Record<string, unknown>;
+  /** kept in the flow, not started: a message sent to it stops there */
+  disabled?: boolean;
 }
 export type BNNode = Node<BNData, 'bn'>;
 export type BNEdge = Edge<Record<string, unknown>, 'pulse' | 'service'>;
@@ -14,6 +16,7 @@ export interface ApiNode {
   x: number;
   y: number;
   config: Record<string, unknown>;
+  disabled?: boolean;
 }
 export interface ApiEdge {
   source: string;
@@ -27,6 +30,8 @@ export interface ApiTab {
   label: string;
   /** 'ai': a tab an AI client made through /mcp (it may only change those) */
   owner?: '' | 'ai';
+  /** a flow tab none of whose nodes start */
+  disabled?: boolean;
   nodes: ApiNode[];
   edges: ApiEdge[];
 }

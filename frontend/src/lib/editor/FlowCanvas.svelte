@@ -9,7 +9,7 @@
     type EdgeTypes,
     type Node,
   } from '@xyflow/svelte';
-  import { Plus, ZoomIn, ZoomOut, Maximize, Wand2, Map as MapIcon, Undo2, Redo2, Boxes, X, FileUp, Pencil, Trash2, UserCheck } from '@lucide/svelte';
+  import { Plus, ZoomIn, ZoomOut, Maximize, Wand2, Map as MapIcon, Undo2, Redo2, Boxes, X, FileUp, Pencil, Trash2, UserCheck, Power, PowerOff } from '@lucide/svelte';
   import { live } from '../stores/live.svelte';
   import type { ClipboardData } from '../stores/flows.svelte';
   import Wirefly from './Wirefly.svelte';
@@ -281,6 +281,15 @@
         <UserCheck size={14} /> Keep as my flow
       </button>
     {/if}
+    {#if flows.tabs.find((t) => t.id === menu.id)?.disabled}
+      <button role="menuitem" onclick={() => (flows.setTabDisabled(menu.id, false), (tabMenu = null))}>
+        <Power size={14} /> Enable flow
+      </button>
+    {:else}
+      <button role="menuitem" onclick={() => (flows.setTabDisabled(menu.id, true), (tabMenu = null))}>
+        <PowerOff size={14} /> Disable flow
+      </button>
+    {/if}
     <button role="menuitem" class="danger" onclick={() => ((flows.deletingId = menu.id), (tabMenu = null))}>
       <Trash2 size={14} /> Delete…
     </button>
@@ -301,7 +310,7 @@
         onchange={(e) => ((flows.activeId = e.currentTarget.value), (flows.selectedId = null), (peek.edgeId = null))}
       >
         {#each flows.tabs as tab (tab.id)}
-          <option value={tab.id}>{tab.label} · {tab.nodes.length}</option>
+          <option value={tab.id}>{tab.label} · {tab.nodes.length}{tab.disabled ? ' · disabled' : ''}</option>
         {/each}
         {#each flows.openSubflows as sid (sid)}
           {@const sf = flows.subflow(sid)}
@@ -334,7 +343,8 @@
         <button
           class="tab"
           class:active={tab.id === flows.activeId}
-          title="Double-click to rename"
+          class:off={tab.disabled}
+          title={tab.disabled ? 'Disabled: none of its nodes run · double-click to rename' : 'Double-click to rename'}
           onclick={() => ((flows.activeId = tab.id), (peek.edgeId = null))}
           ondblclick={() => ((flows.activeId = tab.id), (flows.renamingId = tab.id))}
           oncontextmenu={(e) => {
@@ -479,6 +489,12 @@
 
     <EdgePeek />
 
+    {#if flows.active.kind === 'flow' && flows.active.disabled}
+      <div class="off-banner">
+        <PowerOff size={13} /> This flow is disabled: none of its nodes run
+        <button onclick={() => flows.setTabDisabled(flows.activeId, false)}>Enable</button>
+      </div>
+    {/if}
     {#if flows.active.kind === 'subflow'}
       <div class="subflow-banner">
         <Boxes size={13} /> Editing subflow <b>{flows.active.label}</b> — changes apply to all its instances
@@ -596,6 +612,36 @@
   }
   .tab.active {
     color: var(--text);
+  }
+  .tab.off {
+    text-decoration: line-through;
+    opacity: 0.6;
+  }
+  .off-banner {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 4px 4px 12px;
+    border: 1px dashed var(--border-strong);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text-2);
+    font-size: var(--text-xs);
+    white-space: nowrap;
+  }
+  .off-banner button {
+    padding: 3px 10px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-contrast);
+    font-size: var(--text-xs);
+    font-weight: 600;
   }
   .tab.active::after {
     content: '';

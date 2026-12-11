@@ -2,6 +2,7 @@ import { SvelteSet } from 'svelte/reactivity';
 import { api } from '../api';
 import {
   defaultConfig,
+  outputCount,
   typeOf,
   setLocalTypes,
   resolveIcon,
@@ -51,6 +52,8 @@ export class FlowTab {
   label = $state('');
   /** 'ai': made by an AI client through /mcp; '' the user's (Keep as my flow) */
   owner = $state<'' | 'ai'>('');
+  /** a flow tab none of whose nodes start (not for subflows) */
+  disabled = $state(false);
   nodes = $state.raw<BNNode[]>([]);
   edges = $state.raw<BNEdge[]>([]);
   // subflows only
@@ -135,7 +138,7 @@ const HISTORY_LIMIT = 100;
 /** What Ctrl+C puts in the clipboard (also as JSON text, so it can go to another tab or window). */
 export interface ClipboardData {
   wirefly: 1;
-  nodes: { id: string; type: string; x: number; y: number; config: Record<string, unknown> }[];
+  nodes: { id: string; type: string; x: number; y: number; config: Record<string, unknown>; disabled?: boolean }[];
   edges: ApiEdge[];
 }
 
@@ -153,17 +156,27 @@ let counter = 0;
 const uid = (prefix: string) =>
   `${prefix.replace(/[^A-Za-z0-9_-]/g, '-').replace(/^[^A-Za-z0-9]+/, '') || 'node'}-${Date.now().toString(36)}${(counter++).toString(36)}`;
 
+/** A subflow's ports carry messages in and out of every instance: they cannot be disabled. */
+export const canDisable = (type: string) => type !== SUBFLOW_IN && type !== SUBFLOW_OUT && type !== 'comment';
+
 function fromApi(t: ApiTab, kind: 'flow' | 'subflow' = 'flow'): FlowTab {
   const nodes: BNNode[] = t.nodes.map((n) => ({
     id: n.id,
     type: 'bn',
     position: { x: n.x, y: n.y },
     // fill in fields added to the node type since the flow was saved
-    data: { type: n.type, config: { ...defaultConfig(typeOf(n.type)), ...n.config } },
+    data: {
+      type: n.type,
+      config: { ...defaultConfig(typeOf(n.type)), ...n.config },
+      ...(n.disabled ? { disabled: true } : {}),
+    },
   }));
   const edges: BNEdge[] = t.edges.map(edgeFromApi);
   const tab = new FlowTab(t.id, t.label, nodes, edges, kind);
-  if (kind === 'flow') tab.owner = t.owner === 'ai' ? 'ai' : '';
+  if (kind === 'flow') {
+    tab.owner = t.owner === 'ai' ? 'ai' : '';
+    tab.disabled = t.disabled === true;
+  }
   if (kind === 'subflow') {
     const sf = t as ApiSubflow;
     tab.description = sf.description ?? '';
@@ -187,12 +200,14 @@ function toApi(tab: FlowTab): ApiTab {
     id: tab.id,
     label: tab.label,
     ...(tab.kind === 'flow' ? { owner: tab.owner } : {}),
+    ...(tab.kind === 'flow' && tab.disabled ? { disabled: true } : {}),
     nodes: tab.nodes.map((n) => ({
       id: n.id,
       type: n.data.type,
       x: Math.round(n.position.x),
       y: Math.round(n.position.y),
       config: n.data.config,
+      ...(n.data.disabled ? { disabled: true } : {}),
     })),
     edges: tab.edges.map(edgeToApi),
   };
@@ -651,6 +666,7 @@ class FlowStore {
         x: n.position.x,
         y: n.position.y,
         config: structuredClone($state.snapshot(n.data.config)) as Record<string, unknown>,
+        ...(n.data.disabled ? { disabled: true } : {}),
       })),
       edges: this.active.edges.filter((e) => ids.has(e.source) && ids.has(e.target)).map(edgeToApi),
     };
@@ -679,7 +695,11 @@ class FlowStore {
       id: ids.get(n.id)!,
       type: 'bn',
       position: { x: n.x + dx, y: n.y + dy },
-      data: { type: n.type, config: { ...defaultConfig(typeOf(n.type)), ...n.config } },
+      data: {
+        type: n.type,
+        config: { ...defaultConfig(typeOf(n.type)), ...n.config },
+        ...(n.disabled ? { disabled: true } : {}),
+      },
       selected: true,
     }));
     // node-list fields pointing at copied nodes follow the copies
@@ -715,6 +735,35 @@ class FlowStore {
     this.active.nodes = [...this.active.nodes.map((n) => ({ ...n, selected: false })), { ...node, selected: true }];
     this.selectedId = id;
     this.changed.add(id);
+    return id;
+  }
+
+  /**
+   * A new node to the right of `fromId`, wired from its first output: on a phone there is
+   * no drag to place or wire one. Below any node already there. Null when it cannot be placed.
+   */
+  addAfter(fromId: string, type: string): string | null {
+    const from = this.active.nodes.find((n) => n.id === fromId);
+    if (!from) return null;
+    const sf = this.subflowOfType(type);
+    if (sf && !this.canPlace(sf.id)) return null;
+    const x = Math.round((from.position.x + (from.measured?.width ?? 180) + 60) / 10) * 10;
+    // a free spot: no node box (with a margin) over the new one's (about 200 × 60)
+    const clash = (y: number) =>
+      this.active.nodes.some(
+        (n) =>
+          n.position.x < x + 220 &&
+          n.position.x + (n.measured?.width ?? 180) + 20 > x &&
+          n.position.y < y + 70 &&
+          n.position.y + (n.measured?.height ?? 48) + 10 > y,
+      );
+    let y = from.position.y;
+    for (let i = 0; i < 50 && clash(y); i++) y += 20;
+    const id = this.addNode(type, { x, y });
+    const fromType = typeOf(from.data.type);
+    if (outputCount(fromType, from.data.config) > 0 && typeOf(type).inputs > 0)
+      this.active.edges = [...this.active.edges, edge(fromId, 0, id)];
+    this.structureDirty = true;
     return id;
   }
 
@@ -766,6 +815,33 @@ class FlowStore {
     const label = tab ? cleanTabLabel(raw, tab.label) : null;
     if (!tab || label === null) return false;
     tab.label = label;
+    this.structureDirty = true;
+    return true;
+  }
+
+  /** Disable or enable nodes of the open tab (a subflow's ports stay enabled). Saved at the next deploy. */
+  setDisabled(ids: string[], disabled: boolean): number {
+    const wanted = new Set(
+      this.active.nodes
+        .filter((n) => ids.includes(n.id) && canDisable(n.data.type) && !!n.data.disabled !== disabled)
+        .map((n) => n.id),
+    );
+    if (!wanted.size) return 0;
+    this.checkpoint();
+    this.active.nodes = this.active.nodes.map((n) => {
+      if (!wanted.has(n.id)) return n;
+      const { disabled: _, ...data } = n.data;
+      return { ...n, data: disabled ? { ...data, disabled: true } : data };
+    });
+    for (const id of wanted) this.changed.add(id);
+    return wanted.size;
+  }
+
+  /** Disable or enable a whole flow tab: none of its nodes start. Saved at the next deploy. */
+  setTabDisabled(id: string, disabled: boolean): boolean {
+    const tab = this.tabs.find((t) => t.id === id);
+    if (!tab || tab.disabled === disabled) return false;
+    tab.disabled = disabled;
     this.structureDirty = true;
     return true;
   }

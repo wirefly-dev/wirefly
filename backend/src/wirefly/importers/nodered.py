@@ -363,11 +363,11 @@ class Converter:
         subflows = [i for i in self.items if i["type"] == "subflow"]
         out_tabs = []
         for tab in tabs:
-            if tab.get("disabled"):
-                self.report.add("info", tab, f"disabled flow tab “{tab.get('label')}” skipped")
-                continue
             nodes, edges = self.graph(str(tab["id"]))
-            out_tabs.append({"id": self.nid(tab["id"]), "label": str(tab.get("label") or "Flow")[:200], "nodes": nodes, "edges": edges})
+            out = {"id": self.nid(tab["id"]), "label": str(tab.get("label") or "Flow")[:200], "nodes": nodes, "edges": edges}
+            if tab.get("disabled"):
+                out["disabled"] = True  # imported as it was: kept, not started
+            out_tabs.append(out)
         out_subflows = []
         for sf in subflows:
             try:
@@ -425,15 +425,16 @@ class Converter:
         for m in members:
             if m["type"] in DISSOLVED:
                 continue
-            if m.get("d"):
-                self.report.add("info", m, "disabled node skipped")
-                continue
             converted = self.node(m)
             if converted is None:
                 continue
-            nodes.append(converted)
+            added = [converted]
             if m["type"] == "link out" and not _is_return(m):
-                nodes += self._link_copies(m, converted)
+                added += self._link_copies(m, converted)
+            if m.get("d"):
+                for n in added:
+                    n["disabled"] = True  # imported as it was: kept, not started
+            nodes += added
             wires = [list(_items(w)) for w in _items(m.get("wires"))]
             for out, extra in (extra_wires or {}).get(str(m["id"]), {}).items():
                 while len(wires) <= out:
@@ -468,10 +469,10 @@ class Converter:
                 out.append(t[len("@port:") :])
                 continue
             node = self.by_id.get(t)
-            if node is None or node.get("d"):
+            if node is None:
                 continue
             if not self._live(node):
-                self.report.add("warning", src, "a wire to a node that is not imported (disabled tab, or no flow): dropped")
+                self.report.add("warning", src, "a wire to a node that is not imported (no flow): dropped")
                 continue
             if node["type"] == "junction":
                 stack += [str(x) for x in reversed(_first(node.get("wires")))]
@@ -482,8 +483,8 @@ class Converter:
         return out
 
     def _live(self, node: dict[str, Any]) -> bool:
-        """True when the node is converted: enabled, not a configuration node, in an imported tab or subflow."""
-        return not node.get("d") and node["type"] not in CONFIG_TYPES and node["type"] != "tab" and str(node.get("z")) in self._containers
+        """True when the node is converted: not a configuration node, in a tab or subflow (disabled ones too)."""
+        return node["type"] not in CONFIG_TYPES and node["type"] != "tab" and str(node.get("z")) in self._containers
 
     def _index_links(self) -> None:
         """The imported tabs and subflows, and the channel of each link in that is imported.
@@ -491,8 +492,7 @@ class Converter:
         Channels follow export order: a name is kept as it is by its first link in, the other ones with the
         same name get `name-2`, `name-3`…; unnamed link ins get `link-1`, `link-2`… Taken names are skipped.
         """
-        disabled = {str(i["id"]) for i in self.items if i["type"] == "tab" and i.get("disabled")}
-        self._containers = {str(i["id"]) for i in self.items if i["type"] in ("tab", "subflow")} - disabled
+        self._containers = {str(i["id"]) for i in self.items if i["type"] in ("tab", "subflow")}
         names = [
             (str(i["id"]), i.get("name").strip() if isinstance(i.get("name"), str) else "")
             for i in self.items
@@ -533,7 +533,7 @@ class Converter:
                 continue
             node = self.by_id.get(t)
             if node is not None and node["type"] == "link in":
-                self.report.add("warning", m, f"{what} to {t!r} ignored: that link in is not imported (disabled tab or node)")
+                self.report.add("warning", m, f"{what} to {t!r} ignored: that link in is not imported")
             else:
                 self.report.add("warning", m, f"{what} to {t!r} ignored: it is not a link in of this project")
         return found

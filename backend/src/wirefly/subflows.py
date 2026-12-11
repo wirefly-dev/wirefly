@@ -19,6 +19,7 @@ Catch nodes watching the instance in the parent flow.
 
 from __future__ import annotations
 
+import dataclasses
 import keyword
 import logging
 import re
@@ -426,6 +427,12 @@ def params_env(sf: SubflowDef, config: dict[str, Any], parent_env: dict[str, str
 
 def expand(flows: list[FlowDef], subflows: list[SubflowDef], registry: Registry | None = None) -> Expansion:
     """Replace every subflow instance by its inner nodes, recursively."""
+    # what is disabled is left out: never started, and a wire to it leads nowhere, so a message stops there
+    flows = [
+        FlowDef(id=f.id, label=f.label, owner=f.owner, nodes=[] if f.disabled else [n for n in f.nodes if not n.disabled])
+        for f in flows
+    ]
+    subflows = [dataclasses.replace(s, nodes=[n for n in s.nodes if not n.disabled]) for s in subflows]
     ex = _Expander(subflows, registry)
     ex.top = {n.id: n for f in flows for n in f.nodes}
     ex.env_tab = {n.id: f.id for f in flows for n in f.nodes}
