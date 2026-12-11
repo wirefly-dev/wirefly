@@ -2,8 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover: the page reaches under a phone's notch and home bar; the safe-area insets keep its content clear of them -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <!-- the home screen: iOS takes a square PNG (it rounds the corners itself), Android the manifest -->
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-title" content="Wirefly" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <title>Wirefly</title>
   </head>
   <body>

@@ -23,6 +23,8 @@
 
   $effect(() => {
     document.documentElement.dataset.theme = ui.theme;
+    // the phone's status bar takes the top bar's colour
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', ui.theme === 'dark' ? '#141925' : '#ffffff');
   });
 
   preloadMonaco();
@@ -213,7 +215,8 @@
 <style>
   .shell {
     display: grid;
-    grid-template-rows: 52px 1fr;
+    /* a phone's notch or status bar above the top bar (0 elsewhere) */
+    grid-template-rows: calc(52px + env(safe-area-inset-top)) 1fr;
     grid-template-columns: minmax(0, 1fr); /* the page never grows wider than the screen */
     height: 100%;
   }
@@ -230,7 +233,8 @@
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
     gap: var(--space-4);
-    padding: 0 var(--space-3) 0 var(--space-4);
+    padding: env(safe-area-inset-top) calc(var(--space-3) + env(safe-area-inset-right)) 0
+      calc(var(--space-4) + env(safe-area-inset-left));
     background: var(--surface);
     border-bottom: 1px solid var(--border);
     z-index: 10;
@@ -427,7 +431,8 @@
   @media (max-width: 560px) {
     .topbar {
       gap: var(--space-2);
-      padding: 0 var(--space-2) 0 var(--space-3);
+      padding: env(safe-area-inset-top) calc(var(--space-2) + env(safe-area-inset-right)) 0
+        calc(var(--space-3) + env(safe-area-inset-left));
     }
     .version,
     .search,
