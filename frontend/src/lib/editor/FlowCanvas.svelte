@@ -500,6 +500,7 @@
         }}
         ondelete={() => flows.markStructureChanged()}
         onnodedragstop={({ nodes }) => {
+          flows.regroup(nodes.map((n) => n.id)); // before the commit: the same undo step
           const moved = dragBefore ? flows.commit(dragBefore) : true;
           dragBefore = null;
           if (moved) nodes.forEach((n) => flows.changed.add(n.id));

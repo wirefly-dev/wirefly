@@ -7,6 +7,7 @@
   import { dashboard, COLS, type Placement } from '../stores/dashboard.svelte';
   import { typeOf } from '../catalog.svelte';
   import WidgetCard from './WidgetCard.svelte';
+  import NotesBell from './NotesBell.svelte';
   import { mobileLayout } from './mobile';
 
   const KIOSK_PAD = 8;
@@ -174,6 +175,7 @@
           <Pencil size={14} /> Edit layout
         </button>
       {/if}
+      <NotesBell />
       <button
         class="btn btn-ghost btn-icon"
         title="Full screen for a wall or rack screen (Escape to leave)"
@@ -279,6 +281,8 @@
     justify-content: space-between;
     gap: var(--space-3);
     padding: var(--space-4) var(--space-5) 0;
+    position: relative;
+    z-index: 5; /* the bell's list opens over the widgets */
   }
   .pages {
     position: relative; /* the offsets of the tabs, to scroll the open one in sight */

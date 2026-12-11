@@ -54,6 +54,7 @@ type Event =
   | ({ t: 'point'; node: string } & PointEvent)
   | { t: 'series'; node: string; series: History }
   | { t: 'toast'; text: string; level: Toast['level']; duration?: number }
+  | { t: 'notified'; id: string }
   | { t: 'deployed'; rev: number }
   | { t: 'ai-change'; id: string; tab: string; label: string; action: 'created' | 'updated' | 'deleted'; undo?: boolean }
   | { t: 'dashboard'; data: unknown }
@@ -78,6 +79,8 @@ class Live {
   history = new SvelteMap<string, History>();
   debug = $state<DebugEntry[]>([]);
   toasts = $state<Toast[]>([]);
+  /** counts the notifications sent (or answered) since the page loaded: the bell reloads its list on it */
+  notified = $state(0);
 
   private ws: WebSocket | null = null;
   private retry = 500;
@@ -160,6 +163,9 @@ class Live {
         break;
       case 'toast':
         this.toast(ev.text, ev.level, ev.duration);
+        break;
+      case 'notified':
+        this.notified++;
         break;
       case 'widget-file':
         htmlWidgets.changed(ev.name);

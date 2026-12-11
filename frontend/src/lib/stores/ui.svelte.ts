@@ -75,6 +75,8 @@ class UI {
   routePage = $state(readQuery().get('page'));
   paletteOpen = $state(false);
   importOpen = $state(false);
+  /** the deploy history dialog */
+  historyOpen = $state(false);
   /** the Manage palette dialog, open on this tab (null: closed) */
   manageTab = $state<'nodes' | 'install' | 'packs' | 'categories' | null>(null);
   settingsOpen = $state(false);

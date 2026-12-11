@@ -13,8 +13,12 @@ self.addEventListener('push', (event) => {
     body: note.body || '',
     icon: '/icon-192.png',
     badge: '/icon-192.png',
-    data: { url: note.url || '/' },
+    data: { url: note.url || '/', id: note.id || '', token: note.token || '' },
   };
+  // buttons (Android, desktop Chrome and Edge; others show the notification without them)
+  if (Array.isArray(note.actions) && note.actions.length) {
+    options.actions = note.actions.map((title, i) => ({ action: String(i), title: String(title) }));
+  }
   if (note.tag) {
     options.tag = note.tag;
     options.renotify = true; // a replaced notification still alerts
@@ -22,8 +26,33 @@ self.addEventListener('push', (event) => {
   event.waitUntil(self.registration.showNotification(note.title || 'Wirefly', options));
 });
 
+/** A tap on a button: told to Wirefly (the Notify node's Button output), without opening it. */
+async function answer(data, action) {
+  const sub = await self.registration.pushManager.getSubscription().catch(() => null);
+  const r = await fetch('/api/account/push/answer', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: data.id, token: data.token, action: Number(action), endpoint: sub ? sub.endpoint : '' }),
+  }).catch(() => null);
+  if (!r || !r.ok) {
+    // not signed in any more, or Wirefly unreachable: say so rather than lose the tap silently
+    await self.registration.showNotification('Wirefly', {
+      body: 'Your answer could not be sent: open Wirefly and sign in.',
+      icon: '/icon-192.png',
+      tag: 'wirefly-answer',
+      data: { url: '/' },
+    });
+  }
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const data = event.notification.data || {};
+  if (event.action !== '' && event.action !== undefined && data.id && data.token) {
+    event.waitUntil(answer(data, event.action));
+    return;
+  }
   const url = new URL(event.notification.data?.url || '/', self.location.origin).href;
   event.waitUntil(
     (async () => {

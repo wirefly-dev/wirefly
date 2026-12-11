@@ -563,8 +563,10 @@ class PynputHotkeys:
 
     async def close(self) -> None:
         if self.listener is not None:
-            self.listener.stop()
-            self.listener = None
+            listener, self.listener = self.listener, None
+            # pynput's stop() is synchronous (it ends a native run loop): never on the event loop, never for long
+            with contextlib.suppress(Exception):
+                await asyncio.wait_for(asyncio.to_thread(listener.stop), timeout=2)
 
 
 class NoHotkeys:

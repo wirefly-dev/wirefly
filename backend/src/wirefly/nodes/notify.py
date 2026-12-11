@@ -23,8 +23,12 @@ class Notify(Node):
     - `msg.title`, `msg.url`, `msg.to` — when set, they replace **Title**, **Open** and **To**.
 
     ### Outputs
-    - **Output** — the same message, with `msg.push` = `{sent, failed, removed}`: how many devices got it,
-      how many could not be reached, how many were forgotten because they had unsubscribed.
+    1. **Sent** — the same message, with `msg.push` = `{sent, failed, removed, id}`: how many devices got
+       it, how many could not be reached, how many were forgotten because they had unsubscribed, and the
+       notification's id.
+    2. **Button** — a tap on one of the notification's **Buttons**: `msg.payload` is the button's text,
+       `msg.topic` the notification's tag (or its title), `msg.by` the account that tapped it (when
+       signed in), `msg.device` the device's name, `msg.notification` = `{id, title, body, url, tag}`.
 
     ### Configuration
     - **Title** — the notification's title (a Jinja2 template). Default: `Wirefly`.
@@ -35,6 +39,9 @@ class Notify(Node):
       `/#/dashboard/<page>`, or any URL.
     - **Replace earlier** — a tag: a new notification with the same tag replaces the one still shown
       (e.g. `door`). Empty: each one is kept.
+    - **Buttons** — up to two buttons on the notification, comma-separated (e.g. `Open the gate, Ignore`).
+      A tap sends a message on the **Button** output, without opening Wirefly. `msg.buttons` (a list)
+      replaces them.
     - **Urgent** — asks the phone to deliver it at once, even when saving battery.
 
     ### Details
@@ -44,6 +51,10 @@ class Notify(Node):
     - With no device subscribed, the node shows a yellow status and the message goes on with
       `msg.push.sent` = 0.
     - Browsers only allow notifications on a site reached over HTTPS (or `localhost`).
+    - Buttons show on Android and on desktop Chrome and Edge. An iPhone, and Firefox, show the notification
+      without them: a tap opens **Open** as usual.
+    - The last 100 notifications are listed on the dashboard (the bell), each account seeing those sent to
+      its devices; with them, who tapped which button.
     """
 
     type = "notify"
@@ -52,7 +63,8 @@ class Notify(Node):
     icon = "bell-ring"
     description = "Sends a push notification to subscribed phones and browsers."
     inputs = 1
-    outputs = 1
+    outputs = 2
+    output_labels = ["sent", "button"]
 
     class Config(Node.Config):
         title: str = Field(default="Wirefly", title="Title", max_length=500, json_schema_extra={"format": "template"})
@@ -63,6 +75,7 @@ class Notify(Node):
         )
         url: str = Field(default="/", title="Open", max_length=1000)
         tag: str = Field(default="", title="Replace earlier", max_length=100)
+        buttons: str = Field(default="", title="Buttons", max_length=200)
         urgent: bool = Field(default=False, title="Urgent")
 
     async def on_start(self) -> None:
@@ -88,16 +101,31 @@ class Notify(Node):
             note["tag"] = self.config.tag
         if not devices:
             self.status("yellow", "no device subscribed" if not push.devices else "no device matches To")
-            msg["push"] = {"sent": 0, "failed": 0, "removed": 0}
+            msg["push"] = {"sent": 0, "failed": 0, "removed": 0, "id": ""}
             await send(msg)
             return
-        result = await push.send(note, devices, urgency="high" if self.config.urgent else "normal")
-        msg["push"] = {"sent": result.sent, "failed": result.failed, "removed": result.removed}
+        given = msg.get("buttons")
+        buttons = [str(b) for b in given] if isinstance(given, list) else self.config.buttons.split(",")
+        result, record = await push.notify(
+            note, devices, actions=buttons, node=self.id, urgency="high" if self.config.urgent else "normal"
+        )
+        msg["push"] = {"sent": result.sent, "failed": result.failed, "removed": result.removed, "id": record["id"]}
+        bus = getattr(self._rt, "bus", None)  # the dashboards' bell (not in the test harness)
+        if result.sent and bus is not None:
+            bus.emit({"t": "notified", "id": record["id"]})
         if result.failed and not result.sent:
             self.status("red", f"{result.failed} device(s) not reached")
         else:
             self.status("green" if not result.failed else "yellow", f"sent to {result.sent}" + (f", {result.failed} failed" if result.failed else ""))
         await send(msg)
+
+    async def on_answer(self, record: dict[str, Any], answer: dict[str, Any]) -> None:
+        """A tap on one of this node's notification buttons (POST /api/account/push/answer)."""
+        msg = self.new_message(answer["action"], record.get("tag") or record.get("title", ""))
+        msg["by"] = answer["by"]
+        msg["device"] = answer["device"]
+        msg["notification"] = {k: record.get(k, "") for k in ("id", "title", "body", "url", "tag")}
+        await self.send(msg, output=1)
 
 
 NODES = [Notify]

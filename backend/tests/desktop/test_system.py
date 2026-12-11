@@ -807,3 +807,33 @@ def test_launch_command(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None
     assert install.launch_command() == [str(script)]
     monkeypatch.setattr(sys, "argv", ["/usr/lib/python/pytest"])
     assert install.launch_command()[1:] == ["-m", "wirefly.desktop"]
+
+
+async def test_closing_pynput_hotkeys_never_blocks_the_event_loop() -> None:
+    """pynput's stop() is synchronous: it runs in a thread, and at most 2 s are waited for it."""
+    import time
+
+    from wirefly.desktop.system import PynputHotkeys
+
+    class SlowListener:
+        stopped = False
+
+        def stop(self) -> None:
+            time.sleep(0.3)
+            SlowListener.stopped = True
+
+    hk = PynputHotkeys()
+    hk.listener = SlowListener()
+    ticks = 0
+
+    async def tick() -> None:
+        nonlocal ticks
+        while True:
+            ticks += 1
+            await asyncio.sleep(0.01)
+
+    ticker = asyncio.create_task(tick())
+    await hk.close()
+    ticker.cancel()
+    assert SlowListener.stopped and hk.listener is None
+    assert ticks > 10  # the loop kept running while the listener stopped
