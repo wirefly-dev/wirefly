@@ -7,6 +7,8 @@
   import FileList from './FileList.svelte';
   import Preview from './Preview.svelte';
   import TestBench from './TestBench.svelte';
+  import { ui } from '../stores/ui.svelte';
+  import { htmlWidgets } from '../stores/htmlwidgets.svelte';
 
   let confirmDelete = $state(false);
   let renaming = $state<string | null>(null);
@@ -24,6 +26,7 @@
   }
 
   onMount(async () => {
+    htmlWidgets.refreshList();
     await studio.refresh();
     if (!studio.current && studio.files.length) await studio.open(studio.files[0].name);
   });
@@ -44,6 +47,56 @@
   );
 </script>
 
+{#if ui.phone}
+  <!-- On a phone the studio only shows code: writing a node needs a keyboard and a wide screen. -->
+  <div class="studio-phone">
+    <div class="toolbar">
+      <select
+        class="input pick"
+        aria-label="File"
+        value={studio.mode === 'widget' ? `w:${studio.widget ?? ''}` : `n:${studio.current ?? ''}`}
+        onchange={(e) => {
+          const v = e.currentTarget.value;
+          if (v.startsWith('w:')) studio.openWidget(v.slice(2));
+          else studio.open(v.slice(2));
+        }}
+      >
+        {#if studio.files.length}
+          <optgroup label="Nodes">
+            {#each studio.files as f (f.name)}
+              <option value="n:{f.name}">nodes/{f.name}.py</option>
+            {/each}
+          </optgroup>
+        {/if}
+        {#if htmlWidgets.list.length}
+          <optgroup label="Widgets">
+            {#each htmlWidgets.list as w (w.name)}
+              <option value="w:{w.name}">{w.name}.html</option>
+            {/each}
+          </optgroup>
+        {/if}
+      </select>
+      <span class="ro"><Lock size={13} /> read-only</span>
+    </div>
+    <div class="editor">
+      {#if studio.mode === 'widget' && studio.widget}
+        {#key studio.widget}
+          <CodeEditor value={studio.html} format="html" onchange={() => {}} readonly height="100%" />
+        {/key}
+      {:else if studio.current}
+        {#key studio.current}
+          <CodeEditor value={studio.code} onchange={() => {}} readonly {markers} height="100%" />
+        {/key}
+      {:else}
+        <div class="welcome">
+          <Code2 size={34} strokeWidth={1.4} />
+          <h2>Node Studio</h2>
+          <p>No custom node yet. Nodes and widgets are written on a computer; here you can read them.</p>
+        </div>
+      {/if}
+    </div>
+  </div>
+{:else}
 <div class="studio" class:widget-mode={studio.mode === 'widget'}>
   <FileList />
 
@@ -151,8 +204,21 @@
     </div>
   {/if}
 </div>
+{/if}
 
 <style>
+  .studio-phone {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: var(--bg);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .studio-phone .pick {
+    flex: 1;
+    min-width: 0;
+    height: 32px;
+  }
   .studio {
     display: grid;
     grid-template-columns: 220px minmax(0, 1fr) 340px;

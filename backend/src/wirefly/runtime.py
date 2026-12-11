@@ -92,6 +92,7 @@ class NodeDef:
     env: dict[str, str] | None = None  # subflow parameters seen by the node as ${name}
     uses: dict[str, str] = field(default_factory=dict)  # service slot -> server node id (service wires)
     env_from: list[str] = field(default_factory=list)  # Env nodes linked to this node (service wires, slot env)
+    disabled: bool = False  # kept in the flow, never started: a message sent to it stops there
 
     def same_instance(self, other: NodeDef, registry: Registry) -> bool:
         """True if `other` can keep the running instance (only position/wires changed).
@@ -123,6 +124,7 @@ class FlowDef:
     label: str
     nodes: list[NodeDef] = field(default_factory=list)
     owner: str = ""  # "" the user's tab, "ai" a tab an AI client made (it may only change those)
+    disabled: bool = False  # none of its nodes start
 
 
 @dataclass

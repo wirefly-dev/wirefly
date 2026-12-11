@@ -20,6 +20,8 @@
     Trash2,
     Settings,
     Package,
+    Power,
+    PowerOff,
   } from '@lucide/svelte';
   import { allTypes, typeOf } from '../catalog.svelte';
   import { flows } from '../stores/flows.svelte';
@@ -46,6 +48,8 @@
     } else fn();
   };
 
+  // the nodes selected when the palette opened (it is rebuilt at each opening)
+  const selectedIds = flows.active?.nodes.filter((n) => n.selected).map((n) => n.id) ?? [];
   const commands: Cmd[] = [
     { id: 'deploy', group: 'Actions', label: 'Deploy changes', hint: 'Ctrl D', icon: Rocket, run: () => ondeploy() },
     { id: 'theme', group: 'Actions', label: 'Toggle light / dark theme', icon: SunMoon, run: () => ui.toggleTheme() },
@@ -61,6 +65,15 @@
       ? ([
           { id: 'renameflow', group: 'Actions', label: 'Rename current flow tab', icon: Pencil, run: inEditor(() => (flows.renamingId = flows.activeId)) },
           { id: 'deleteflow', group: 'Actions', label: 'Delete current flow tab…', icon: Trash2, run: inEditor(() => (flows.deletingId = flows.activeId)) },
+          flows.active.disabled
+            ? { id: 'enableflow', group: 'Actions', label: 'Enable current flow tab', icon: Power, run: inEditor(() => flows.setTabDisabled(flows.activeId, false)) }
+            : { id: 'disableflow', group: 'Actions', label: 'Disable current flow tab', icon: PowerOff, run: inEditor(() => flows.setTabDisabled(flows.activeId, true)) },
+        ] satisfies Cmd[])
+      : []),
+    ...(selectedIds.length
+      ? ([
+          { id: 'disablenodes', group: 'Actions', label: `Disable selected node${selectedIds.length > 1 ? 's' : ''}`, icon: PowerOff, run: inEditor(() => flows.setDisabled(selectedIds, true)) },
+          { id: 'enablenodes', group: 'Actions', label: `Enable selected node${selectedIds.length > 1 ? 's' : ''}`, icon: Power, run: inEditor(() => flows.setDisabled(selectedIds, false)) },
         ] satisfies Cmd[])
       : []),
     {

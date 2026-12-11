@@ -78,7 +78,9 @@
     </header>
     <!-- read only: the controls do nothing (a chart keeps its hover) -->
     <div class="body" inert={editing || (!auth.canAct && t.widget !== 'chart')}>
-      {#if t.widget === 'flow' && !auth.admin}
+      {#if node.data.disabled || flows.tabOf(nodeId)?.disabled}
+        <div class="missing">This widget's node is disabled</div>
+      {:else if t.widget === 'flow' && !auth.admin}
         <div class="missing">The live view of a flow is for admin accounts</div>
       {:else}
         <Widget {nodeId} config={node.data.config} />
