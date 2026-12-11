@@ -11,7 +11,8 @@
   import { checkField, fieldHint } from './fieldcheck';
   import { shownBy } from './showif';
   import { fieldtexts, fill } from './fieldtexts';
-  import { Check, Lock, LockOpen, Plus, Trash2 } from '@lucide/svelte';
+  import { Check, Lock, LockOpen, Pencil, Plus, Trash2 } from '@lucide/svelte';
+  import { ui } from '../stores/ui.svelte';
   import { addRow, asRows, envVarProblems, removeRow, setRow } from './envvars';
 
   // enum options keep their JSON type (QoS 0/1/2 are numbers, not strings)
@@ -32,6 +33,11 @@
     /** config errors the runtime found for this node (its last deploy, or its last check) */
     serverErrors?: FieldError[];
   } = $props();
+
+  // On a phone, code is shown read-only (a stray tap must not open the
+  // keyboard on it): one tap on "Edit" makes that field editable.
+  let editing = $state<string | null>(null);
+  const codeLocked = (key: string) => ui.phone && editing !== `${nodeId}:${key}`;
 
   function visible(p: JsonSchemaProp): boolean {
     return shownBy(p['x-show-if'], values);
@@ -204,9 +210,15 @@
           </div>
           <p class="help">{selected.length} selected</p>
         {:else if p.format === 'code'}
-          <CodeEditor value={String(v ?? '')} onchange={(s) => onchange(key, s)} height={300} />
+          {#if codeLocked(key)}
+            <button class="edit-code" onclick={() => (editing = `${nodeId}:${key}`)}><Pencil size={13} /> Edit code</button>
+          {/if}
+          <CodeEditor value={String(v ?? '')} onchange={(s) => onchange(key, s)} height={300} readonly={codeLocked(key)} />
         {:else if p.format === 'value' || p.format === 'template' || p.format === 'shell'}
-          <CodeEditor value={String(v ?? '')} onchange={(s) => onchange(key, s)} format={p.format} compact />
+          {#if codeLocked(key)}
+            <button class="edit-code" onclick={() => (editing = `${nodeId}:${key}`)}><Pencil size={13} /> Edit</button>
+          {/if}
+          <CodeEditor value={String(v ?? '')} onchange={(s) => onchange(key, s)} format={p.format} compact readonly={codeLocked(key)} />
         {:else if p.format === 'server-ref'}
           <select id="f-{key}" class="input" value={String(v ?? '')} onchange={(e) => onchange(key, e.currentTarget.value)}>
             {#each flows.tabs as tab (tab.id)}
@@ -422,6 +434,21 @@
   .ty {
     color: var(--text-3);
     font-size: var(--text-xs);
+  }
+  .edit-code {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-start;
+    margin-bottom: 6px;
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--field-bg);
+    color: var(--text-2);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
   }
   .help {
     margin: 0;

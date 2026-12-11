@@ -2,6 +2,7 @@ import { SvelteSet } from 'svelte/reactivity';
 import { api } from '../api';
 import {
   defaultConfig,
+  outputCount,
   typeOf,
   setLocalTypes,
   resolveIcon,
@@ -734,6 +735,35 @@ class FlowStore {
     this.active.nodes = [...this.active.nodes.map((n) => ({ ...n, selected: false })), { ...node, selected: true }];
     this.selectedId = id;
     this.changed.add(id);
+    return id;
+  }
+
+  /**
+   * A new node to the right of `fromId`, wired from its first output: on a phone there is
+   * no drag to place or wire one. Below any node already there. Null when it cannot be placed.
+   */
+  addAfter(fromId: string, type: string): string | null {
+    const from = this.active.nodes.find((n) => n.id === fromId);
+    if (!from) return null;
+    const sf = this.subflowOfType(type);
+    if (sf && !this.canPlace(sf.id)) return null;
+    const x = Math.round((from.position.x + (from.measured?.width ?? 180) + 60) / 10) * 10;
+    // a free spot: no node box (with a margin) over the new one's (about 200 × 60)
+    const clash = (y: number) =>
+      this.active.nodes.some(
+        (n) =>
+          n.position.x < x + 220 &&
+          n.position.x + (n.measured?.width ?? 180) + 20 > x &&
+          n.position.y < y + 70 &&
+          n.position.y + (n.measured?.height ?? 48) + 10 > y,
+      );
+    let y = from.position.y;
+    for (let i = 0; i < 50 && clash(y); i++) y += 20;
+    const id = this.addNode(type, { x, y });
+    const fromType = typeOf(from.data.type);
+    if (outputCount(fromType, from.data.config) > 0 && typeOf(type).inputs > 0)
+      this.active.edges = [...this.active.edges, edge(fromId, 0, id)];
+    this.structureDirty = true;
     return id;
   }
 

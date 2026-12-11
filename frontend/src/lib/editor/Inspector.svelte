@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { MousePointer2, LayoutDashboard, Copy, Trash2, ScrollText, BookOpen, Boxes, Pencil, Play, Power, PowerOff } from '@lucide/svelte';
+  import { MousePointer2, LayoutDashboard, Copy, Trash2, ScrollText, BookOpen, Boxes, Pencil, Play, Plus, Power, PowerOff } from '@lucide/svelte';
   import { live } from '../stores/live.svelte';
   import { consoleFilter } from '../stores/console.svelte';
   import { flows, canDisable } from '../stores/flows.svelte';
   import { ui } from '../stores/ui.svelte';
-  import { typeOf } from '../catalog.svelte';
+  import { outputCount, typeOf } from '../catalog.svelte';
+  import AddAfter from './AddAfter.svelte';
   import SchemaForm from './SchemaForm.svelte';
   import SubflowPanel from './SubflowPanel.svelte';
   import { inlineMd } from './inlinemd';
@@ -12,6 +13,8 @@
   const node = $derived(flows.selected);
   const t = $derived(node ? typeOf(node.data.type) : null);
   const sub = $derived(node ? flows.subflowOfType(node.data.type) : undefined);
+  /** the node whose "Add after" list is open (a phone) */
+  let addingFrom = $state<string | null>(null);
   const selectedCount = $derived(flows.active?.nodes.filter((n) => n.selected).length ?? 0);
 
   function remove() {
@@ -60,12 +63,18 @@
         </button>
       {/if}
     {/if}
-    <!-- a phone adjusts the settings; adding and removing nodes is for a wider screen -->
+    <!-- a phone adjusts the settings, and can add a node after this one; the rest is for a wider screen -->
+    {#if ui.phone && outputCount(t, node.data.config) > 0 && addingFrom !== node.id}
+      <button class="tool" title="Add a node after this one" onclick={() => (addingFrom = node.id)}><Plus size={14} /> Add after</button>
+    {/if}
     {#if !ui.phone}
       <button class="tool" title="Duplicate" onclick={duplicate}><Copy size={14} /> Duplicate</button>
       <button class="tool danger" title="Delete" aria-label="Delete" onclick={remove}><Trash2 size={14} /></button>
     {/if}
   </div>
+  {#if ui.phone && addingFrom === node.id}
+    <AddAfter from={node.id} onclose={() => (addingFrom = null)} />
+  {/if}
   {#if node.data.disabled}
     <p class="off-note">
       <PowerOff size={14} /> Disabled: kept in the flow, not started. A message sent to it stops here.
