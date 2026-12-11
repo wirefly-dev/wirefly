@@ -54,8 +54,7 @@
   let preview = $state<'auto' | 'mobile'>('auto');
   // a phone (or a narrow window): two columns, nothing to arrange. The window's width, not the frame's:
   // the phone preview narrows the frame, and must keep its way back
-  let windowWidth = $state(innerWidth);
-  const narrow = $derived(windowWidth < 720);
+  const narrow = $derived(ui.phone);
   const compact = $derived(!ui.kiosk && (preview === 'mobile' || narrow));
   const colW = $derived((width - GAP * (COLS - 1)) / COLS);
 
@@ -129,7 +128,7 @@
   }
 </script>
 
-<svelte:window {onpointermove} {onpointerup} bind:innerWidth={windowWidth} />
+<svelte:window {onpointermove} {onpointerup} />
 
 <div class="dash" class:kiosk={ui.kiosk}>
   {#if !ui.kiosk}

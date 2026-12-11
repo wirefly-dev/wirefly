@@ -44,6 +44,11 @@
     handle.addEventListener('pointercancel', stop);
   }
 
+  // a phone: the side panel is a sheet over the canvas, closed until a node is tapped
+  $effect(() => {
+    if (ui.phone) ui.sideOpen = false;
+  });
+
   function openSide(tab: 'inspector' | 'debug' | 'help') {
     ui.sideTab = tab;
     ui.sideOpen = true;
@@ -65,6 +70,8 @@
   class:closed={!ui.sideOpen}
   class:no-palette={!ui.paletteShown}
   class:dragging
+  class:phone={ui.phone}
+  class:tall={ui.sideTab !== 'inspector'}
   style:--side-w="{sideWidth}px"
   bind:this={editorEl}
 >
@@ -100,11 +107,15 @@
         if (ui.sideTab !== 'help') ui.sideTab = 'inspector';
         ui.sideOpen = true;
       }}
+      onpaneclick={() => ui.phone && (ui.sideOpen = false)}
     />
   </SvelteFlowProvider>
 
   <aside class="side">
-    {#if ui.sideOpen}
+    {#if ui.phone}
+      <div class="grabber" aria-hidden="true"></div>
+    {/if}
+    {#if ui.sideOpen && !ui.phone}
       <!-- a focusable separator is a widget (ARIA), which Svelte does not know: -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
       <div
@@ -325,6 +336,65 @@
   }
   .side-body.pad {
     padding: var(--space-4);
+  }
+
+  /* a phone: the canvas alone, the side panel a sheet rising from the bottom, the edge buttons in
+     the bottom right corner */
+  .editor.phone,
+  .editor.phone.closed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .editor.phone .side {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    height: 62dvh;
+    border: 1px solid var(--border);
+    border-bottom: 0;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -10px 30px rgb(0 0 0 / 0.18);
+    animation: rise 220ms var(--ease);
+  }
+  .editor.phone.tall .side {
+    height: 85dvh;
+  }
+  .editor.phone.closed .side {
+    display: none;
+  }
+  @keyframes rise {
+    from {
+      translate: 0 40%;
+      opacity: 0;
+    }
+  }
+  .grabber {
+    flex: none;
+    width: 36px;
+    height: 4px;
+    margin: 8px auto 0;
+    border-radius: 2px;
+    background: var(--border-strong);
+  }
+  .editor.phone .edge.right {
+    top: auto;
+    bottom: 12px;
+    right: 12px;
+    translate: none;
+    flex-direction: row;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+  }
+  .editor.phone .edge.right button {
+    width: 40px;
+    height: 40px;
+  }
+  .editor.phone .side-tabs button {
+    height: 36px;
+  }
+  .editor.phone .collapse {
+    width: 40px;
   }
 
   /* narrow (a tiled desktop window…): no palette, so two columns — a hidden grid item takes
