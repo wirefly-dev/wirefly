@@ -23,6 +23,8 @@
 
   $effect(() => {
     document.documentElement.dataset.theme = ui.theme;
+    // the phone's status bar takes the top bar's colour
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', ui.theme === 'dark' ? '#141925' : '#ffffff');
   });
 
   preloadMonaco();
@@ -31,6 +33,19 @@
   if (auth.admin) packUpdates.load().then((fresh) => live.announceUpdates(fresh)).catch(() => {});
 
   let accountOpen = $state(false);
+
+  // an iPhone turned back from landscape may leave the document scrolled: put it back
+  function unscroll() {
+    if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
+  }
+  $effect(() => {
+    window.addEventListener('orientationchange', unscroll);
+    window.visualViewport?.addEventListener('resize', unscroll);
+    return () => {
+      window.removeEventListener('orientationchange', unscroll);
+      window.visualViewport?.removeEventListener('resize', unscroll);
+    };
+  });
 
   let project = $state('');
   let version = $state('');
@@ -213,7 +228,8 @@
 <style>
   .shell {
     display: grid;
-    grid-template-rows: 52px 1fr;
+    /* a phone's notch or status bar above the top bar (0 elsewhere) */
+    grid-template-rows: calc(52px + env(safe-area-inset-top)) 1fr;
     grid-template-columns: minmax(0, 1fr); /* the page never grows wider than the screen */
     height: 100%;
   }
@@ -226,11 +242,16 @@
   }
 
   .topbar {
+    /* sticky, opaque and full width at the top: what iOS 26 looks for to give the status bar the bar's
+       colour instead of its frosted blur (Home Screen web apps) */
+    position: sticky;
+    top: 0;
     display: grid;
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
     gap: var(--space-4);
-    padding: 0 var(--space-3) 0 var(--space-4);
+    padding: env(safe-area-inset-top) calc(var(--space-3) + env(safe-area-inset-right)) 0
+      calc(var(--space-4) + env(safe-area-inset-left));
     background: var(--surface);
     border-bottom: 1px solid var(--border);
     z-index: 10;
@@ -427,7 +448,8 @@
   @media (max-width: 560px) {
     .topbar {
       gap: var(--space-2);
-      padding: 0 var(--space-2) 0 var(--space-3);
+      padding: env(safe-area-inset-top) calc(var(--space-2) + env(safe-area-inset-right)) 0
+        calc(var(--space-3) + env(safe-area-inset-left));
     }
     .version,
     .search,

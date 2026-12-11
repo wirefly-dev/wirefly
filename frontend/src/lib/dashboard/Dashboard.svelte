@@ -52,8 +52,9 @@
   });
   let newPage = $state<string | null>(null);
   let preview = $state<'auto' | 'mobile'>('auto');
-  // a phone (or a narrow window): one column, nothing to arrange
-  const narrow = $derived(width > 0 && width < 680);
+  // a phone (or a narrow window): two columns, nothing to arrange. The window's width, not the frame's:
+  // the phone preview narrows the frame, and must keep its way back
+  const narrow = $derived(ui.phone);
   const compact = $derived(!ui.kiosk && (preview === 'mobile' || narrow));
   const colW = $derived((width - GAP * (COLS - 1)) / COLS);
 
@@ -356,7 +357,8 @@
     padding: var(--space-5);
   }
   .kiosk .scroll {
-    padding: 8px;
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
     overflow-x: hidden; /* rows fit the height; a page with too many rows still scrolls */
   }
   .kiosk .frame {
@@ -477,7 +479,8 @@
       padding: var(--space-3) var(--space-3) 0;
     }
     .scroll {
-      padding: var(--space-3);
+      padding: var(--space-3) calc(var(--space-3) + env(safe-area-inset-right))
+        calc(var(--space-3) + env(safe-area-inset-bottom)) calc(var(--space-3) + env(safe-area-inset-left));
     }
     .pages {
       scrollbar-width: none;
