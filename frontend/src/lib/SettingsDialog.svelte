@@ -258,14 +258,30 @@
   }
   @media (max-width: 640px) {
     .main {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       grid-template-rows: auto 1fr;
     }
+    /* a tab bar: the sections share the width, the icon above the label */
     nav {
       flex-direction: row;
+      padding: var(--space-2);
       border-right: 0;
       border-bottom: 1px solid var(--border);
       border-radius: 0;
+      overflow-x: auto;
+    }
+    nav button {
+      flex: 1 1 0;
+      min-width: 0;
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+      padding: 6px 4px;
+      font-size: 11px;
+      text-align: center;
+    }
+    .content {
+      padding: var(--space-4);
     }
   }
 </style>
