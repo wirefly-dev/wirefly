@@ -26,6 +26,7 @@
     Ungroup,
   } from '@lucide/svelte';
   import { allTypes, typeOf } from '../catalog.svelte';
+  import { searchConfigs } from './configsearch';
   import { flows } from '../stores/flows.svelte';
   import { ui } from '../stores/ui.svelte';
   import { canvas } from './canvas';
@@ -35,7 +36,7 @@
 
   interface Cmd {
     id: string;
-    group: 'Actions' | 'Add node' | 'Go to node';
+    group: 'Actions' | 'Add node' | 'Go to node' | 'In settings';
     label: string;
     hint?: string;
     icon: Component;
@@ -176,14 +177,35 @@
     return i === q.length ? 1 : -1;
   }
 
+  // where the text is used in the nodes' settings, every flow and subflow (after the other results)
+  const settingHits = $derived.by(() =>
+    searchConfigs(
+      [...flows.tabs, ...flows.subflows].map((t) => ({ id: t.id, label: t.label, nodes: t.nodes.map((n) => ({ id: n.id, type: n.data.type, config: n.data.config })) })),
+      query,
+    ).map<Cmd>((h) => {
+      const t = typeOf(h.node.type);
+      const title = t.config.properties[h.field]?.title ?? h.field;
+      return {
+        id: `in-${h.tab.id}-${h.node.id}-${h.field}`,
+        group: 'In settings',
+        label: `${String(h.node.config.name || t.label)} · ${title}`,
+        hint: `${h.snippet} — ${h.tab.label}`,
+        icon: t.icon,
+        color: `var(--cat-${t.category}, var(--cat-pack))`,
+        run: inEditor(() => canvas.focusNode(h.node.id)),
+      };
+    }),
+  );
+
   const results = $derived.by(() => {
     const q = query.trim().toLowerCase();
-    return commands
+    const found = commands
       .map((c) => ({ c, s: score(c, q) }))
       .filter((r) => r.s >= 0)
       .sort((a, b) => b.s - a.s)
       .slice(0, q ? 40 : 14)
       .map((r) => r.c);
+    return [...found, ...settingHits];
   });
 
   const grouped = $derived.by(() => {
