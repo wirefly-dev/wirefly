@@ -34,6 +34,19 @@
 
   let accountOpen = $state(false);
 
+  // an iPhone turned back from landscape may leave the document scrolled: put it back
+  function unscroll() {
+    if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
+  }
+  $effect(() => {
+    window.addEventListener('orientationchange', unscroll);
+    window.visualViewport?.addEventListener('resize', unscroll);
+    return () => {
+      window.removeEventListener('orientationchange', unscroll);
+      window.visualViewport?.removeEventListener('resize', unscroll);
+    };
+  });
+
   let project = $state('');
   let version = $state('');
   api
@@ -229,6 +242,10 @@
   }
 
   .topbar {
+    /* sticky, opaque and full width at the top: what iOS 26 looks for to give the status bar the bar's
+       colour instead of its frosted blur (Home Screen web apps) */
+    position: sticky;
+    top: 0;
     display: grid;
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
