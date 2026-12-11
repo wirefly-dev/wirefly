@@ -23,12 +23,12 @@ class Notify(Node):
     - `msg.title`, `msg.url`, `msg.to` — when set, they replace **Title**, **Open** and **To**.
 
     ### Outputs
-    - **Sent** — the same message, with `msg.push` = `{sent, failed, removed, id}`: how many devices got it,
-      how many could not be reached, how many were forgotten because they had unsubscribed, and the
-      notification's id.
-    - **Button** — a tap on one of the notification's **Buttons**: `msg.payload` is the button's text,
-      `msg.topic` the notification's tag (or its title), `msg.by` the account that tapped it (when signed
-      in), `msg.device` the device's name, `msg.notification` = `{id, title, body, url, tag}`.
+    1. **Sent** — the same message, with `msg.push` = `{sent, failed, removed, id}`: how many devices got
+       it, how many could not be reached, how many were forgotten because they had unsubscribed, and the
+       notification's id.
+    2. **Button** — a tap on one of the notification's **Buttons**: `msg.payload` is the button's text,
+       `msg.topic` the notification's tag (or its title), `msg.by` the account that tapped it (when
+       signed in), `msg.device` the device's name, `msg.notification` = `{id, title, body, url, tag}`.
 
     ### Configuration
     - **Title** — the notification's title (a Jinja2 template). Default: `Wirefly`.
