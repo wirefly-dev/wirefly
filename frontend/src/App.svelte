@@ -108,14 +108,14 @@
 
     {#if auth.admin}
     <nav class="seg" aria-label="View">
-      <button class:active={ui.view === 'editor'} onclick={() => ui.setView('editor')}>
-        <Workflow size={15} /> Flows
+      <button class:active={ui.view === 'editor'} onclick={() => ui.setView('editor')} title="Flows">
+        <Workflow size={15} /> <span class="seg-label">Flows</span>
       </button>
-      <button class:active={ui.view === 'dashboard'} onclick={() => ui.setView('dashboard')}>
-        <LayoutDashboard size={15} /> Dashboard
+      <button class:active={ui.view === 'dashboard'} onclick={() => ui.setView('dashboard')} title="Dashboard">
+        <LayoutDashboard size={15} /> <span class="seg-label">Dashboard</span>
       </button>
-      <button class:active={ui.view === 'studio'} onclick={() => ui.setView('studio')}>
-        <Code2 size={15} /> Studio
+      <button class:active={ui.view === 'studio'} onclick={() => ui.setView('studio')} title="Studio">
+        <Code2 size={15} /> <span class="seg-label">Studio</span>
       </button>
       <span class="seg-thumb" style="--i: {['editor', 'dashboard', 'studio'].indexOf(ui.view)}"></span>
     </nav>
@@ -127,7 +127,7 @@
 
     <div class="actions">
       {#if auth.admin}
-        <button class="search" onclick={() => (ui.paletteOpen = true)}>
+        <button class="search" onclick={() => (ui.paletteOpen = true)} aria-label="Search or run a command">
           <Search size={14} />
           <span>Search or run a command…</span>
           <span class="kbd">Ctrl K</span>
@@ -169,9 +169,9 @@
         title="Deploy (Ctrl+D)"
       >
         {#if deployed}
-          <Check size={15} /> Deployed
+          <Check size={15} /> <span class="deploy-label">Deployed</span>
         {:else}
-          <Rocket size={15} /> Deploy
+          <Rocket size={15} /> <span class="deploy-label">Deploy</span>
           {#if flows.dirty}<span class="badge">{Math.max(flows.changed.size, 1)}</span>{/if}
         {/if}
       </button>
@@ -214,6 +214,7 @@
   .shell {
     display: grid;
     grid-template-rows: 52px 1fr;
+    grid-template-columns: minmax(0, 1fr); /* the page never grows wider than the screen */
     height: 100%;
   }
   .shell.kiosk {
@@ -420,6 +421,32 @@
     }
     .seg-thumb {
       transform: translateX(calc(var(--i) * 96px));
+    }
+  }
+  /* a phone: icons only, and nothing that needs a keyboard */
+  @media (max-width: 560px) {
+    .topbar {
+      gap: var(--space-2);
+      padding: 0 var(--space-2) 0 var(--space-3);
+    }
+    .version,
+    .search,
+    .seg-label,
+    .deploy-label {
+      display: none;
+    }
+    .seg button,
+    .seg-thumb {
+      width: 44px;
+    }
+    .seg-thumb {
+      transform: translateX(calc(var(--i) * 44px));
+    }
+    .actions {
+      gap: 2px;
+    }
+    .deploy {
+      min-width: 0;
     }
   }
   .account {

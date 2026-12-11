@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { fade, fly } from 'svelte/transition';
   import { Pencil, Check, Plus, Smartphone, Monitor, LayoutGrid, Maximize } from '@lucide/svelte';
   import { ui } from '../stores/ui.svelte';
@@ -6,6 +7,7 @@
   import { dashboard, COLS, type Placement } from '../stores/dashboard.svelte';
   import { typeOf } from '../catalog.svelte';
   import WidgetCard from './WidgetCard.svelte';
+  import { mobileLayout } from './mobile';
 
   const KIOSK_PAD = 8;
 
@@ -28,9 +30,31 @@
   $effect(() => {
     if (ui.kiosk) dashboard.editing = false;
   });
+  // the tabs of the pages scroll on a phone: keep the open one in sight (a rotated phone too)
+  let tabs = $state<HTMLElement>();
+  function showOpenTab() {
+    const el = tabs?.querySelector<HTMLElement>('.active');
+    if (!tabs || !el) return;
+    if (el.offsetLeft < tabs.scrollLeft) tabs.scrollLeft = el.offsetLeft;
+    else if (el.offsetLeft + el.offsetWidth > tabs.scrollLeft + tabs.clientWidth)
+      tabs.scrollLeft = el.offsetLeft + el.offsetWidth - tabs.clientWidth;
+  }
+  $effect(() => {
+    void dashboard.page;
+    void dashboard.knownPages.length; // the tabs come with the project, maybe after the page
+    tick().then(showOpenTab);
+  });
+  $effect(() => {
+    if (!tabs) return;
+    const watch = new ResizeObserver(showOpenTab);
+    watch.observe(tabs);
+    return () => watch.disconnect();
+  });
   let newPage = $state<string | null>(null);
   let preview = $state<'auto' | 'mobile'>('auto');
-  const compact = $derived(!ui.kiosk && (preview === 'mobile' || width < 680));
+  // a phone (or a narrow window): one column, nothing to arrange
+  const narrow = $derived(width > 0 && width < 680);
+  const compact = $derived(!ui.kiosk && (preview === 'mobile' || narrow));
   const colW = $derived((width - GAP * (COLS - 1)) / COLS);
 
   // live drag/resize state
@@ -52,10 +76,9 @@
     height: p.h * ROW + (p.h - 1) * GAP,
   });
 
-  // mobile: single column, ordered by position
-  const stacked = $derived(
-    [...dashboard.layout].sort((a, b) => a.y - b.y || a.x - b.x),
-  );
+  // mobile: two columns (see mobile.ts)
+  const MOBILE_ROW = 44;
+  const stacked = $derived(mobileLayout(dashboard.layout, COLS));
 
   const rows = $derived(
     ui.kiosk
@@ -109,7 +132,7 @@
 <div class="dash" class:kiosk={ui.kiosk}>
   {#if !ui.kiosk}
   <div class="head">
-    <nav class="pages">
+    <nav class="pages" bind:this={tabs}>
       {#each dashboard.knownPages as p}
         <button class:active={dashboard.page === p} onclick={() => (dashboard.page = p)}>{p}</button>
       {/each}
@@ -135,14 +158,14 @@
       {/if}
     </nav>
     <div class="tools">
-      {#if auth.admin}
+      {#if auth.admin && !narrow}
       <div class="preview">
         <button class:on={preview === 'auto'} onclick={() => (preview = 'auto')} title="Desktop"><Monitor size={15} /></button>
         <button class:on={preview === 'mobile'} onclick={() => (preview = 'mobile')} title="Mobile preview"><Smartphone size={15} /></button>
       </div>
       {/if}
-      {#if !auth.admin}
-        <!-- the layout is the admins' -->
+      {#if !auth.admin || (narrow && !dashboard.editing)}
+        <!-- the layout is the admins', arranged on a wider screen -->
       {:else if dashboard.editing}
         <button class="btn btn-primary" onclick={() => (dashboard.editing = false)}><Check size={15} /> Done</button>
       {:else}
@@ -194,9 +217,9 @@
               {/if}
             </div>
           {:else if compact}
-            <div class="stack">
+            <div class="stack" style="--row: {MOBILE_ROW}px">
               {#each stacked as p (p.id)}
-                <div class="cell" style="height: {p.h * ROW + (p.h - 1) * GAP}px">
+                <div class="cell" style="grid-column: {p.col + 1} / span {p.cols}; grid-row: {p.row + 1} / span {p.rows}">
                   <WidgetCard
                     nodeId={p.id}
                     editing={false}
@@ -255,9 +278,11 @@
     justify-content: space-between;
     gap: var(--space-3);
     padding: var(--space-4) var(--space-5) 0;
-    flex-wrap: wrap;
   }
   .pages {
+    position: relative; /* the offsets of the tabs, to scroll the open one in sight */
+    flex: 1;
+    min-width: 0;
     display: flex;
     gap: var(--space-1);
     overflow-x: auto;
@@ -422,9 +447,10 @@
   }
 
   .stack {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: var(--row);
+    gap: 10px;
   }
 
   .empty {
@@ -445,5 +471,16 @@
     color: var(--text-2);
     font-size: var(--text-lg);
     font-weight: 600;
+  }
+  @media (max-width: 560px) {
+    .head {
+      padding: var(--space-3) var(--space-3) 0;
+    }
+    .scroll {
+      padding: var(--space-3);
+    }
+    .pages {
+      scrollbar-width: none;
+    }
   }
 </style>

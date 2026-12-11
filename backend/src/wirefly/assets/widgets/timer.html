@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <style>
   html, body { margin: 0; height: 100%; background: transparent; color: var(--bn-text); font-family: var(--bn-font); font-size: 14px; }
-  #wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; height: 100%; min-height: 230px; padding: 8px; box-sizing: border-box; }
-  svg { width: min(100%, 170px); height: auto; }
+  #wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; height: 100%; padding: 8px; box-sizing: border-box; }
+  /* the dial shrinks to leave room for the buttons in a short card */
+  svg { flex: 0 1 170px; min-height: 60px; height: 170px; aspect-ratio: 1; max-width: 100%; }
   .track { fill: none; stroke: var(--bn-border); stroke-width: 7; }
   .prog { fill: none; stroke: var(--bn-accent); stroke-width: 7; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 60px 60px; }
   .paused .prog { stroke: var(--bn-warn); }
