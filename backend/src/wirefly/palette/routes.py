@@ -19,6 +19,7 @@ from ..studio.service import Studio
 from .duplicate import copy_widget, duplicate_source
 from .files import install_file, preview_file
 from .deps import DepsUnavailable
+from .catalog import Catalog
 from .git import GitError, GitMissing, discard, install_git, list_packs, preview_git, preview_update, install_update, remove_pack
 from .startup import ensure_deps
 from .tests import TestsError, Workspace, list_tests, note_imported, plan_import
@@ -68,6 +69,7 @@ def register(
     redeploy: Callable[[], Awaitable[None]] = _nothing,
     workspace: Workspace | None = None,
     updates: UpdateChecker | None = None,
+    catalog: Catalog | None = None,
 ) -> None:
     """Declare the routes; `redeploy` starts the deployed nodes whose type just appeared, `workspace` is the
     running project the test flows of a pack are imported into (without it, they are not offered), `updates`
@@ -137,6 +139,15 @@ def register(
     @app.get("/api/palette/packs")
     async def packs() -> list[dict[str, Any]]:
         return list_packs(studio)
+
+    # ---- the catalogue of wirefly.dev (installing one is the git install above)
+
+    app.state.pack_catalog = catalog = catalog or Catalog()
+
+    @app.get("/api/palette/catalog")
+    async def pack_catalog(refresh: bool = False) -> dict[str, Any]:
+        installed = {p["pack"]: p["url"] for p in list_packs(studio)}
+        return await catalog.listing(installed, refresh)
 
     # ---- updates: the newest commit of each pack's repository (nothing is downloaded)
 

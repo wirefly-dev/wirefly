@@ -30,6 +30,7 @@ SAFE_GETS = {
     "/api/studio/nodes",
     "/api/studio/nodes/{name}",
     "/api/studio/nodes/{name}/export",
+    "/api/palette/catalog",  # reads wirefly.dev/packs.json, kept in memory an hour; writes nothing
     "/api/palette/packs",
     "/api/palette/packs/{pack}/tests",
     "/api/palette/updates",
