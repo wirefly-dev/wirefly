@@ -30,6 +30,7 @@
     Group,
     Ungroup,
     History,
+    Link2,
   } from '@lucide/svelte';
   import { allTypes, typeOf } from '../catalog.svelte';
   import { searchConfigs } from './configsearch';
@@ -37,6 +38,7 @@
   import { tests } from '../stores/tests.svelte';
   import { debug } from '../stores/debugger.svelte';
   import { ui } from '../stores/ui.svelte';
+  import { live } from '../stores/live.svelte';
   import { canvas } from './canvas';
   import { visibleTypes } from './palettefilter';
 
@@ -110,6 +112,24 @@
     { id: 'fit', group: 'Actions', label: 'Fit view', icon: Maximize, run: inEditor(() => canvas.fitView()) },
     { id: 'layout', group: 'Actions', label: 'Auto-arrange current flow', icon: Wand2, run: inEditor(() => canvas.autoLayout()) },
     { id: 'newflow', group: 'Actions', label: 'New flow tab', icon: Plus, run: inEditor(() => flows.addTab()) },
+    ...(flows.selectedId
+      ? ([
+          {
+            id: 'nodelink',
+            group: 'Actions',
+            label: 'Copy link to the selected node',
+            hint: 'opens its tab and selects it',
+            icon: Link2,
+            run: () => {
+              const url = ui.nodeLink(flows.selectedId!);
+              navigator.clipboard?.writeText(url).then(
+                () => live.toast('Link to the node copied', 'success', 2),
+                () => live.toast(url, 'info', 8),
+              );
+            },
+          },
+        ] satisfies Cmd[])
+      : []),
     ...(flows.active?.kind === 'flow'
       ? ([
           { id: 'renameflow', group: 'Actions', label: 'Rename current flow tab', icon: Pencil, run: inEditor(() => (flows.renamingId = flows.activeId)) },

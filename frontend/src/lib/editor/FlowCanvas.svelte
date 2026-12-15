@@ -230,6 +230,16 @@
     onselect();
   };
 
+  // `#/editor?node=<id>`: a link to a node opens its tab, selects and centres it, then the address is plain again
+  $effect(() => {
+    const id = ui.routeNode;
+    if (!id) return;
+    ui.routeNode = null;
+    history.replaceState(null, '', '#/editor');
+    if (flows.tabOf(id.split('~')[0])) setTimeout(() => canvas.focusNode(id), 120);
+    else live.toast(`No node “${id}” in these flows`, 'warning', 5);
+  });
+
   canvas.groupSelection = () => {
     // service wires cannot cross a subflow's boundary: say which ones grouping cuts
     const picked = new Set(flows.active.nodes.filter((n) => n.selected).map((n) => n.id));
