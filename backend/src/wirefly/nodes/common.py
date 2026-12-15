@@ -40,6 +40,8 @@ class Inject(Node):
     - **Interval (s)** — seconds between two injections when **Repeat** is `interval`. Minimum 0.1,
       default 60. The first injection comes one interval after the deploy, not at once.
     - **Inject once at start** — send one message about 0.1 s after the flow is deployed. Off by default.
+    - **Test input** — also send a message when tests are run (the Tests tab of the editor, or
+      `wirefly test`): the start of a test checked by Assert nodes. Off by default.
 
     ### Details
     - With `interval`, the status under the node reads `every 60s` (grey).
@@ -61,6 +63,7 @@ class Inject(Node):
         repeat: Literal["none", "interval", "cron"] = Field(default="none", title="Repeat")
         interval: float = Field(default=60, title="Interval (s)", ge=0.1, json_schema_extra=show_if(repeat="interval"))
         once: bool = Field(default=False, title="Inject once at start")
+        test: bool = Field(default=False, title="Test input")
 
     async def on_start(self) -> None:
         cfg = self.config

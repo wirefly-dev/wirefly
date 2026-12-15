@@ -6,6 +6,7 @@ import { categoriesFor, type Category } from './categories';
 import {
   Box,
   Zap,
+  BadgeCheck,
   Bug,
   Code,
   MessageSquareText,
@@ -145,6 +146,7 @@ interface NodeTypeDto extends Omit<NodeType, 'icon'> {
 // Icons of the built-in nodes. Unknown names (plugins) fall back to a box.
 const icons: Record<string, Component> = {
   zap: Zap,
+  'badge-check': BadgeCheck,
   bug: Bug,
   code: Code,
   'message-square-text': MessageSquareText,

@@ -34,6 +34,7 @@ from pydantic import (
 from . import __version__
 from .context import SCOPES, Context, context_rows, storable
 from .events import sanitize
+from .flowtests import tests_of
 from .fields import FieldError, validate_config
 from .importers.nodered import convert as convert_node_red
 from .jsonutil import jsonable
@@ -454,6 +455,12 @@ class _McpEndpoint:
 
 
 MAX_CONTEXT_KEY = 200
+
+
+class RunTests(BaseModel):
+    """What POST /api/tests/run runs: one flow tab, or every tab."""
+
+    tab: str | None = None
 
 
 def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry | None = None, auth: AuthConfig | None = None) -> FastAPI:
@@ -1106,6 +1113,20 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         else:
             ctx.delete(key)
         return {"scope": scope, "id": id, "values": context_rows(ctx)}
+
+    # ---- Tests: Assert nodes, started by the Injects marked Test input ------
+    def tests_tab(tab: str | None) -> str | None:
+        if tab is not None and tab not in {f.id for f in runtime.flows}:
+            raise HTTPException(404, f"no flow tab {tab!r}")
+        return tab
+
+    @app.get("/api/tests")
+    async def get_tests(tab: str | None = None) -> dict[str, Any]:
+        return sanitize(tests_of(runtime).report(tests_tab(tab)))
+
+    @app.post("/api/tests/run")
+    async def run_tests(body: RunTests | None = Body(None)) -> dict[str, Any]:
+        return sanitize(await tests_of(runtime).run(tests_tab(body.tab if body else None)))
 
     # ---- endpoints created by "WebSocket" nodes in server mode --------------
     @app.websocket("/{path:path}")

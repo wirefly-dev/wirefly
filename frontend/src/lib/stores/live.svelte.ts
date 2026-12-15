@@ -9,6 +9,7 @@ import { aiChangeText } from './aichange';
 import { packUpdates, projectSettings } from './updates.svelte';
 import { updatesText, type ProjectSettings, type UpdatesSnapshot } from './packupdates';
 import { ui } from './ui.svelte';
+import { tests, type TestResult } from './tests.svelte';
 import { auth } from './auth.svelte';
 import { addPoint, type History, type PointEvent } from '../dashboard/charts/history';
 
@@ -57,6 +58,8 @@ type Event =
   | { t: 'notified'; id: string }
   | { t: 'deployed'; rev: number }
   | { t: 'context'; scope: 'global' | 'flow' | 'node'; id: string }
+  | ({ t: 'test' } & TestResult)
+  | { t: 'tests'; running: boolean }
   | { t: 'ai-change'; id: string; tab: string; label: string; action: 'created' | 'updated' | 'deleted'; undo?: boolean }
   | { t: 'dashboard'; data: unknown }
   | { t: 'catalog' }
@@ -159,6 +162,15 @@ class Live {
       }
       case 'deployed':
         flows.deployedElsewhere(ev.rev);
+        tests.deployed();
+        break;
+      case 'test': {
+        const { t: _event, ...result } = ev;
+        tests.changed(result);
+        break;
+      }
+      case 'tests':
+        tests.running = ev.running;
         break;
       case 'context':
         // what a node keeps changed: the Context tab reads it again if it shows it
