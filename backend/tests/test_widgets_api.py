@@ -38,6 +38,7 @@ SAFE_GETS = {
     "/api/auth/status",  # reads; may drop an expired session (bookkeeping)
     "/api/account",
     "/api/users",
+    "/api/context/{scope}",  # reads the store; a flow or node with no context gets an empty stand-in
 }
 
 

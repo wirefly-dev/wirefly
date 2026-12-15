@@ -263,6 +263,11 @@ def test_api_reads_sets_and_deletes(tmp_path: Path) -> None:
     with TestClient(create_app(tmp_path)) as c:
         assert c.put("/api/flows", json=COUNTING).status_code == 200
         assert c.get("/api/context/global").json() == {"scope": "global", "id": "", "values": []}
+        stores = c.app.state.runtime.contexts
+        made = stores.flows.pop("f1")  # (the Function node made it when it started)
+        assert c.get("/api/context/flow", params={"id": "f1"}).json()["values"] == []
+        assert "f1" not in stores.flows  # reading created nothing
+        stores.flows["f1"] = made
         r = c.put("/api/context/global", params={"key": "mode"}, json={"value": {"on": True, "list": [1, "a"]}})
         assert r.status_code == 200
         assert r.json()["values"] == [{"key": "mode", "value": {"on": True, "list": [1, "a"]}, "stored": True, "editable": True}]

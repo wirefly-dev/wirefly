@@ -1064,13 +1064,16 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         return data
 
     # ---- Context: what the nodes keep (global, per flow, per node) ----------
-    def context_of(scope: str, id: str) -> Context:
+    def context_of(scope: str, id: str, *, read: bool = False) -> Context:
+        """The context of a deployed flow or node; `read`: an empty stand-in when it has none yet (a read
+        creates nothing)."""
+        stores = runtime.contexts
         if scope == "global":
-            return runtime.contexts.global_
+            return stores.global_
         if scope == "flow" and id in runtime.scope_tabs:
-            return runtime.contexts.flow(id)
+            return stores.flows.get(id) or Context() if read else stores.flow(id)
         if scope == "node" and id in runtime.defs:
-            return runtime.contexts.node(id)
+            return stores.nodes.get(id) or Context() if read else stores.node(id)
         if scope not in SCOPES:
             raise HTTPException(404, f"no context scope {scope!r}: {', '.join(SCOPES)}")
         raise HTTPException(404, f"no deployed {scope} {id!r}")
@@ -1082,7 +1085,7 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
 
     @app.get("/api/context/{scope}")
     async def get_context(scope: str, id: str = "") -> dict[str, Any]:
-        return {"scope": scope, "id": id, "values": context_rows(context_of(scope, id))}
+        return {"scope": scope, "id": id, "values": context_rows(context_of(scope, id, read=True))}
 
     @app.put("/api/context/{scope}")
     async def put_context(scope: str, key: str, id: str = "", body: dict[str, Any] = Body(...)) -> dict[str, Any]:
