@@ -1,0 +1,40 @@
+title: Webhook to notification
+description: >-
+  Receives a POST on /hook and shows its text as a notification, for example with: curl -X POST http://localhost:1890/hook -H 'content-type: application/json' -d '{"text": "hello"}' . Change the path in the POST /hook node first to use your own.
+icon: webhook
+tags: [webhooks]
+nodes:
+  - id: hook
+    type: http-in
+    x: 0
+    y: 0
+    config: {name: "POST /hook", method: "POST", url: "/hook"}
+  - id: answer
+    type: http-response
+    x: 240
+    y: 0
+    config: {name: "answer 200", status: 200}
+  - id: make
+    type: function
+    x: 240
+    y: 100
+    config:
+      name: "make the text"
+      code: |
+        def on_message(msg, send):
+            # a JSON body gives its text field, anything else is used as plain text
+            body = msg["payload"]
+            if isinstance(body, dict):
+                msg["payload"] = body.get("text")
+            else:
+                msg["payload"] = str(body)
+            return msg
+  - id: alert
+    type: notify
+    x: 480
+    y: 100
+    config: {name: "tell me", title: "Webhook", body: "{{ payload }}"}
+edges:
+  - {source: hook, target: answer}
+  - {source: hook, target: make}
+  - {source: make, target: alert}

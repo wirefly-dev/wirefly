@@ -1,0 +1,36 @@
+title: MQTT sensor on the dashboard
+description: >-
+  Reads temperatures published on home/+/temperature and shows them as a gauge and a history chart. Change the broker address and the topic first.
+icon: thermometer
+tags: [mqtt, dashboard]
+nodes:
+  - id: broker
+    type: mqtt-broker
+    x: 0
+    y: 0
+    config: {name: "broker", address: "localhost:1883"}
+  - id: temperatures
+    type: mqtt-in
+    x: 240
+    y: 0
+    config: {name: "temperatures", topic: "home/+/temperature", output: "json"}
+  - id: skip
+    type: filter
+    x: 480
+    y: 0
+    config: {name: "skip tiny changes", mode: "deadband", band: 0.2}
+  - id: gauge
+    type: ui-gauge
+    x: 720
+    y: 0
+    config: {name: "gauge", group: "Home", label: "Temperature", unit: "°C", min: 0, max: 40}
+  - id: chart
+    type: ui-chart
+    x: 720
+    y: 100
+    config: {name: "history", group: "Home", label: "Temperature history", kind: "line", points: 100, unit: "°C"}
+edges:
+  - {source: broker, target: temperatures, service: broker}
+  - {source: temperatures, target: skip}
+  - {source: skip, target: gauge}
+  - {source: skip, target: chart}

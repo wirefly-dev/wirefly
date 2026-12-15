@@ -823,6 +823,17 @@ class FlowStore {
     this.structureDirty = true;
   }
 
+  /** A new flow tab holding a copy of `data` (a flow template), with fresh ids. Saved at the next deploy. */
+  addTabFrom(label: string, data: ClipboardData): string {
+    this.addTab();
+    const tab = this.active;
+    tab.label = label;
+    this.paste(data, { x: 80, y: 80 });
+    tab.nodes = tab.nodes.map((n) => ({ ...n, selected: false }));
+    this.history.delete(tab.id); // the copy is the tab's first state: nothing to undo
+    return tab.id;
+  }
+
   /** The flow tab whose name is being edited in the tab bar (double-click, or Ctrl+K → Rename). */
   renamingId = $state<string | null>(null);
 
