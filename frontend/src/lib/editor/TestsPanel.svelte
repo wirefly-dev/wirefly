@@ -48,6 +48,9 @@
         <Play size={13} /> This tab
       </button>
     {/if}
+    <label class="fresh" title="Start the nodes of the tabs under test again before running, with an empty node context: counters, filters and timers as a deploy leaves them">
+      <input type="checkbox" bind:checked={tests.fresh} /> Fresh start
+    </label>
     <span class="summary" aria-live="polite">
       {#if tests.summary.pass}<span class="n pass">{tests.summary.pass}</span>{/if}
       {#if tests.summary.fail}<span class="n fail">{tests.summary.fail}</span>{/if}
@@ -105,6 +108,15 @@
     flex-direction: column;
     height: 100%;
     min-height: 0;
+  }
+  .fresh {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: var(--text-xs);
+    color: var(--text-2);
+    white-space: nowrap;
+    cursor: pointer;
   }
   .bar {
     display: flex;

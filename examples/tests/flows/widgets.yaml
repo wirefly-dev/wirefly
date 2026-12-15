@@ -12,14 +12,14 @@ nodes:
   wires: []
 - id: widgets-results
   type: debug
-  x: 1840
+  x: 2070
   y: -90
   config:
     name: Results
   wires: []
 - id: widgets-report
   type: link-out
-  x: 2070
+  x: 2300
   y: -90
   config:
     name: to the summary
@@ -31,7 +31,7 @@ nodes:
   y: 0
   config:
     name: Button passes its input
-    once: true
+    test: true
     payload: '5'
   wires: [[widgets-button-passes-its-input-n0]]
 - id: widgets-button-passes-its-input-n0
@@ -50,10 +50,22 @@ nodes:
     name: 'check: Button passes its input'
     code:
       $file: widgets/widgets-button-passes-its-input-check.py
-  wires: [[widgets-button-passes-its-input-light, widgets-results, widgets-report]]
+  wires: [[widgets-button-passes-its-input-assert, widgets-button-passes-its-input-light, widgets-results,
+      widgets-report]]
+- id: widgets-button-passes-its-input-assert
+  type: assert
+  x: 1840
+  y: 35
+  config:
+    name: Button passes its input
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: widgets-button-passes-its-input-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 0
   config:
     name: Button passes its input
@@ -67,7 +79,7 @@ nodes:
   y: 90
   config:
     name: Slider passes its input
-    once: true
+    test: true
     payload: '"42"'
   wires: [[widgets-slider-passes-its-input-n0]]
 - id: widgets-slider-passes-its-input-n0
@@ -86,10 +98,22 @@ nodes:
     name: 'check: Slider passes its input'
     code:
       $file: widgets/widgets-slider-passes-its-input-check.py
-  wires: [[widgets-slider-passes-its-input-light, widgets-results, widgets-report]]
+  wires: [[widgets-slider-passes-its-input-assert, widgets-slider-passes-its-input-light, widgets-results,
+      widgets-report]]
+- id: widgets-slider-passes-its-input-assert
+  type: assert
+  x: 1840
+  y: 125
+  config:
+    name: Slider passes its input
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: widgets-slider-passes-its-input-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 90
   config:
     name: Slider passes its input
@@ -103,7 +127,7 @@ nodes:
   y: 180
   config:
     name: Switch passes its input
-    once: true
+    test: true
     payload: '"on"'
   wires: [[widgets-switch-passes-its-input-n0]]
 - id: widgets-switch-passes-its-input-n0
@@ -122,10 +146,22 @@ nodes:
     name: 'check: Switch passes its input'
     code:
       $file: widgets/widgets-switch-passes-its-input-check.py
-  wires: [[widgets-switch-passes-its-input-light, widgets-results, widgets-report]]
+  wires: [[widgets-switch-passes-its-input-assert, widgets-switch-passes-its-input-light, widgets-results,
+      widgets-report]]
+- id: widgets-switch-passes-its-input-assert
+  type: assert
+  x: 1840
+  y: 215
+  config:
+    name: Switch passes its input
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: widgets-switch-passes-its-input-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 180
   config:
     name: Switch passes its input
@@ -139,7 +175,7 @@ nodes:
   y: 270
   config:
     name: Text shows the message
-    once: true
+    test: true
     payload: '21.5'
   wires: [[widgets-text-shows-the-message-w]]
 - id: widgets-text-shows-the-message-w
@@ -167,10 +203,22 @@ nodes:
     name: 'check: Text shows the message'
     code:
       $file: widgets/widgets-text-shows-the-message-check.py
-  wires: [[widgets-text-shows-the-message-light, widgets-results, widgets-report]]
+  wires: [[widgets-text-shows-the-message-assert, widgets-text-shows-the-message-light, widgets-results,
+      widgets-report]]
+- id: widgets-text-shows-the-message-assert
+  type: assert
+  x: 1840
+  y: 305
+  config:
+    name: Text shows the message
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: widgets-text-shows-the-message-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 270
   config:
     name: Text shows the message
@@ -184,7 +232,7 @@ nodes:
   y: 360
   config:
     name: Text renders Markdown
-    once: true
+    test: true
     payload: '"1.2.3.4"'
   wires: [[widgets-text-renders-markdown-w]]
 - id: widgets-text-renders-markdown-w
@@ -213,10 +261,22 @@ nodes:
     name: 'check: Text renders Markdown'
     code:
       $file: widgets/widgets-text-renders-markdown-check.py
-  wires: [[widgets-text-renders-markdown-light, widgets-results, widgets-report]]
+  wires: [[widgets-text-renders-markdown-assert, widgets-text-renders-markdown-light, widgets-results,
+      widgets-report]]
+- id: widgets-text-renders-markdown-assert
+  type: assert
+  x: 1840
+  y: 395
+  config:
+    name: Text renders Markdown
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: widgets-text-renders-markdown-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 360
   config:
     name: Text renders Markdown
@@ -230,7 +290,7 @@ nodes:
   y: 450
   config:
     name: Gauge refuses text
-    once: true
+    test: true
     payload: '"warm"'
   wires: [[widgets-gauge-refuses-text-w]]
 - id: widgets-gauge-refuses-text-w
@@ -258,10 +318,21 @@ nodes:
     name: 'check: Gauge refuses text'
     code:
       $file: widgets/widgets-gauge-refuses-text-check.py
-  wires: [[widgets-gauge-refuses-text-light, widgets-results, widgets-report]]
+  wires: [[widgets-gauge-refuses-text-assert, widgets-gauge-refuses-text-light, widgets-results, widgets-report]]
+- id: widgets-gauge-refuses-text-assert
+  type: assert
+  x: 1840
+  y: 485
+  config:
+    name: Gauge refuses text
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: widgets-gauge-refuses-text-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 450
   config:
     name: Gauge refuses text
@@ -275,7 +346,7 @@ nodes:
   y: 540
   config:
     name: Gauge takes a number
-    once: true
+    test: true
     payload: '42'
   wires: [[widgets-gauge-takes-a-number-w]]
 - id: widgets-gauge-takes-a-number-w
@@ -302,10 +373,21 @@ nodes:
     name: 'check: Gauge takes a number'
     code:
       $file: widgets/widgets-gauge-takes-a-number-check.py
-  wires: [[widgets-gauge-takes-a-number-light, widgets-results, widgets-report]]
+  wires: [[widgets-gauge-takes-a-number-assert, widgets-gauge-takes-a-number-light, widgets-results, widgets-report]]
+- id: widgets-gauge-takes-a-number-assert
+  type: assert
+  x: 1840
+  y: 575
+  config:
+    name: Gauge takes a number
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: widgets-gauge-takes-a-number-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 540
   config:
     name: Gauge takes a number
@@ -319,7 +401,7 @@ nodes:
   y: 630
   config:
     name: Chart ignores text
-    once: true
+    test: true
     payload: '"warm"'
   wires: [[widgets-chart-ignores-text-w]]
 - id: widgets-chart-ignores-text-w
@@ -347,10 +429,21 @@ nodes:
     name: 'check: Chart ignores text'
     code:
       $file: widgets/widgets-chart-ignores-text-check.py
-  wires: [[widgets-chart-ignores-text-light, widgets-results, widgets-report]]
+  wires: [[widgets-chart-ignores-text-assert, widgets-chart-ignores-text-light, widgets-results, widgets-report]]
+- id: widgets-chart-ignores-text-assert
+  type: assert
+  x: 1840
+  y: 665
+  config:
+    name: Chart ignores text
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: widgets-chart-ignores-text-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 630
   config:
     name: Chart ignores text
@@ -364,7 +457,7 @@ nodes:
   y: 720
   config:
     name: Notification
-    once: true
+    test: true
     payload: '"Node tests: a notification"'
   wires: [[widgets-notification-w]]
 - id: widgets-notification-w
@@ -391,10 +484,21 @@ nodes:
     name: 'check: Notification'
     code:
       $file: widgets/widgets-notification-check.py
-  wires: [[widgets-notification-light, widgets-results, widgets-report]]
+  wires: [[widgets-notification-assert, widgets-notification-light, widgets-results, widgets-report]]
+- id: widgets-notification-assert
+  type: assert
+  x: 1840
+  y: 755
+  config:
+    name: Notification
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: widgets-notification-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 720
   config:
     name: Notification

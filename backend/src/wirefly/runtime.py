@@ -272,42 +272,46 @@ class Runtime:
             to_start = sorted(
                 (d for nid, d in new_defs.items() if nid not in self.nodes), key=lambda d: not self._is_server(d.type)
             )
-            # Status nodes started now get every status once, by replay after all nodes started,
-            # whatever the start order — so live delivery to them is held back meanwhile
-            self._held_status_nodes = {d.id for d in to_start if d.type == "status"}
-            try:
-                for d in to_start:
-                    err, field_errors = await self._start_node(d)
-                    if field_errors:
-                        res.field_errors[d.id] = field_errors
-                    if err:
-                        res.errors[d.id] = err
-                    else:
-                        res.started += 1
-            except BaseException:
-                self._held_status_nodes = set()  # never leave Status nodes muted
-                raise
-
-            # new Status nodes learn the statuses set before they existed (start order is arbitrary)
-            for d in to_start:
-                status_node = self.nodes.get(d.id)
-                if status_node is None or status_node.type != "status":
-                    continue
-                for nid, st in self.statuses.items():
-                    src = self.nodes.get(nid)
-                    if (
-                        src is not None
-                        and src.flow_id == status_node.flow_id
-                        and src is not status_node
-                        and self._watches(status_node, nid)
-                    ):
-                        status_node._deliver(self._status_msg(src, st))
-            self._held_status_nodes = set()
+            await self._start_defs(to_start, res)
 
             self.rev += 1
             self.bus.emit({"t": "deployed", "rev": self.rev})
             log.info("deployed rev %s: %s", self.rev, res)
             return res
+
+    async def _start_defs(self, to_start: list[NodeDef], res: DeployResult) -> None:
+        """Start these nodes (servers first), noting errors and starts in `res`."""
+        # Status nodes started now get every status once, by replay after all nodes started,
+        # whatever the start order — so live delivery to them is held back meanwhile
+        self._held_status_nodes = {d.id for d in to_start if d.type == "status"}
+        try:
+            for d in to_start:
+                err, field_errors = await self._start_node(d)
+                if field_errors:
+                    res.field_errors[d.id] = field_errors
+                if err:
+                    res.errors[d.id] = err
+                else:
+                    res.started += 1
+        except BaseException:
+            self._held_status_nodes = set()  # never leave Status nodes muted
+            raise
+
+        # new Status nodes learn the statuses set before they existed (start order is arbitrary)
+        for d in to_start:
+            status_node = self.nodes.get(d.id)
+            if status_node is None or status_node.type != "status":
+                continue
+            for nid, st in self.statuses.items():
+                src = self.nodes.get(nid)
+                if (
+                    src is not None
+                    and src.flow_id == status_node.flow_id
+                    and src is not status_node
+                    and self._watches(status_node, nid)
+                ):
+                    status_node._deliver(self._status_msg(src, st))
+        self._held_status_nodes = set()
 
     async def _start_node(self, d: NodeDef) -> tuple[str | None, list[FieldError]]:
         """Start one node. Returns the error (None if it started) and every config error found."""
@@ -420,6 +424,22 @@ class Runtime:
             await asyncio.wait_for(node._stop(), timeout=5)
         except NODE_FAILURES:
             log.exception("error while stopping %s", node_id)
+
+    async def restart(self, ids: list[str], clear_context: bool = False) -> dict[str, str]:
+        """Stop these nodes and start them again from their definitions, as a new deploy would; with
+        `clear_context`, their node context is emptied in between. The errors of the nodes that do not start."""
+        async with self._lock:
+            asked = [nid for nid in dict.fromkeys(ids) if nid in self.defs]
+            # a node using a server that restarts holds its old connection: it restarts too (context kept)
+            ids = asked + [nid for nid in self._users_of(set(asked), self.defs) if nid not in asked]
+            await self._stop_nodes(ids)
+            if clear_context:
+                for nid in asked:
+                    if nid in self.contexts.nodes:
+                        self.contexts.nodes[nid].clear()
+            res = DeployResult()
+            await self._start_defs(sorted((self.defs[nid] for nid in ids), key=lambda d: not self._is_server(d.type)), res)
+            return res.errors
 
     async def _stop_nodes(self, ids: list[str]) -> None:
         """Stop nodes concurrently, but servers after the nodes that may still use their connection."""

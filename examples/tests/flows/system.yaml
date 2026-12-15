@@ -12,14 +12,14 @@ nodes:
   wires: []
 - id: system-results
   type: debug
-  x: 1840
+  x: 2070
   y: -90
   config:
     name: Results
   wires: []
 - id: system-report
   type: link-out
-  x: 2070
+  x: 2300
   y: -90
   config:
     name: to the summary
@@ -31,7 +31,7 @@ nodes:
   y: 0
   config:
     name: Write then read
-    once: true
+    test: true
     payload: '"hello"'
   wires: [[system-write-then-read-n0]]
 - id: system-write-then-read-n0
@@ -58,10 +58,21 @@ nodes:
     name: 'check: Write then read'
     code:
       $file: system/system-write-then-read-check.py
-  wires: [[system-write-then-read-light, system-results, system-report]]
+  wires: [[system-write-then-read-assert, system-write-then-read-light, system-results, system-report]]
+- id: system-write-then-read-assert
+  type: assert
+  x: 1840
+  y: 35
+  config:
+    name: Write then read
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: system-write-then-read-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 0
   config:
     name: Write then read
@@ -75,7 +86,7 @@ nodes:
   y: 90
   config:
     name: Append then read lines
-    once: true
+    test: true
     payload: '"first"'
   wires: [[system-append-then-read-lines-n0]]
 - id: system-append-then-read-lines-n0
@@ -116,10 +127,22 @@ nodes:
     name: 'check: Append then read lines'
     code:
       $file: system/system-append-then-read-lines-check.py
-  wires: [[system-append-then-read-lines-light, system-results, system-report]]
+  wires: [[system-append-then-read-lines-assert, system-append-then-read-lines-light, system-results,
+      system-report]]
+- id: system-append-then-read-lines-assert
+  type: assert
+  x: 1840
+  y: 125
+  config:
+    name: Append then read lines
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: system-append-then-read-lines-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 90
   config:
     name: Append then read lines
@@ -133,7 +156,7 @@ nodes:
   y: 180
   config:
     name: Lines carry parts
-    once: true
+    test: true
     payload: '"a\nb"'
   wires: [[system-lines-carry-parts-n0]]
 - id: system-lines-carry-parts-n0
@@ -160,10 +183,21 @@ nodes:
     name: 'check: Lines carry parts'
     code:
       $file: system/system-lines-carry-parts-check.py
-  wires: [[system-lines-carry-parts-light, system-results, system-report]]
+  wires: [[system-lines-carry-parts-assert, system-lines-carry-parts-light, system-results, system-report]]
+- id: system-lines-carry-parts-assert
+  type: assert
+  x: 1840
+  y: 215
+  config:
+    name: Lines carry parts
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: system-lines-carry-parts-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 180
   config:
     name: Lines carry parts
@@ -177,7 +211,7 @@ nodes:
   y: 270
   config:
     name: Read bytes
-    once: true
+    test: true
     payload: '"hi"'
   wires: [[system-read-bytes-n0]]
 - id: system-read-bytes-n0
@@ -205,10 +239,21 @@ nodes:
     name: 'check: Read bytes'
     code:
       $file: system/system-read-bytes-check.py
-  wires: [[system-read-bytes-light, system-results, system-report]]
+  wires: [[system-read-bytes-assert, system-read-bytes-light, system-results, system-report]]
+- id: system-read-bytes-assert
+  type: assert
+  x: 1840
+  y: 305
+  config:
+    name: Read bytes
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: system-read-bytes-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 270
   config:
     name: Read bytes
@@ -222,7 +267,7 @@ nodes:
   y: 360
   config:
     name: An object is written as JSON
-    once: true
+    test: true
     payload: '{"a": 1}'
   wires: [[system-an-object-is-written-as-json-n0]]
 - id: system-an-object-is-written-as-json-n0
@@ -249,10 +294,22 @@ nodes:
     name: 'check: An object is written as JSON'
     code:
       $file: system/system-an-object-is-written-as-json-check.py
-  wires: [[system-an-object-is-written-as-json-light, system-results, system-report]]
+  wires: [[system-an-object-is-written-as-json-assert, system-an-object-is-written-as-json-light, system-results,
+      system-report]]
+- id: system-an-object-is-written-as-json-assert
+  type: assert
+  x: 1840
+  y: 395
+  config:
+    name: An object is written as JSON
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: system-an-object-is-written-as-json-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 360
   config:
     name: An object is written as JSON
@@ -266,7 +323,7 @@ nodes:
   y: 450
   config:
     name: File name from the message
-    once: true
+    test: true
     payload: '"named"'
   wires: [[system-file-name-from-the-message-n0]]
 - id: system-file-name-from-the-message-n0
@@ -301,10 +358,22 @@ nodes:
     name: 'check: File name from the message'
     code:
       $file: system/system-file-name-from-the-message-check.py
-  wires: [[system-file-name-from-the-message-light, system-results, system-report]]
+  wires: [[system-file-name-from-the-message-assert, system-file-name-from-the-message-light, system-results,
+      system-report]]
+- id: system-file-name-from-the-message-assert
+  type: assert
+  x: 1840
+  y: 485
+  config:
+    name: File name from the message
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: system-file-name-from-the-message-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 450
   config:
     name: File name from the message
@@ -318,7 +387,7 @@ nodes:
   y: 540
   config:
     name: Deleted file cannot be read
-    once: true
+    test: true
     payload: '"x"'
   wires: [[system-deleted-file-cannot-be-read-n0]]
 - id: system-deleted-file-cannot-be-read-n0
@@ -361,10 +430,22 @@ nodes:
     name: 'check: Deleted file cannot be read'
     code:
       $file: system/system-deleted-file-cannot-be-read-check.py
-  wires: [[system-deleted-file-cannot-be-read-light, system-results, system-report]]
+  wires: [[system-deleted-file-cannot-be-read-assert, system-deleted-file-cannot-be-read-light, system-results,
+      system-report]]
+- id: system-deleted-file-cannot-be-read-assert
+  type: assert
+  x: 1840
+  y: 575
+  config:
+    name: Deleted file cannot be read
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: system-deleted-file-cannot-be-read-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 540
   config:
     name: Deleted file cannot be read
@@ -378,7 +459,7 @@ nodes:
   y: 700
   config:
     name: Watch sees a new file
-    once: true
+    test: true
     payload: '"x"'
   wires: [[system-watch-sees-a-new-file-n0]]
 - id: system-watch-sees-a-new-file-n0
@@ -422,10 +503,21 @@ nodes:
     name: 'check: Watch sees a new file'
     code:
       $file: system/system-watch-sees-a-new-file-check.py
-  wires: [[system-watch-sees-a-new-file-light, system-results, system-report]]
+  wires: [[system-watch-sees-a-new-file-assert, system-watch-sees-a-new-file-light, system-results, system-report]]
+- id: system-watch-sees-a-new-file-assert
+  type: assert
+  x: 1840
+  y: 735
+  config:
+    name: Watch sees a new file
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: system-watch-sees-a-new-file-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 700
   config:
     name: Watch sees a new file
@@ -439,7 +531,7 @@ nodes:
   y: 860
   config:
     name: Exec prints
-    once: true
+    test: true
     payload: '"hi"'
   wires: [[system-exec-prints-n0]]
 - id: system-exec-prints-n0
@@ -456,10 +548,21 @@ nodes:
     name: 'check: Exec prints'
     code:
       $file: system/system-exec-prints-check.py
-  wires: [[system-exec-prints-light, system-results, system-report]]
+  wires: [[system-exec-prints-assert, system-exec-prints-light, system-results, system-report]]
+- id: system-exec-prints-assert
+  type: assert
+  x: 1840
+  y: 895
+  config:
+    name: Exec prints
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: system-exec-prints-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 860
   config:
     name: Exec prints
@@ -473,7 +576,7 @@ nodes:
   y: 950
   config:
     name: Exec exit code
-    once: true
+    test: true
     payload: '0'
   wires: [[system-exec-exit-code-n0]]
 - id: system-exec-exit-code-n0
@@ -492,10 +595,21 @@ nodes:
     name: 'check: Exec exit code'
     code:
       $file: system/system-exec-exit-code-check.py
-  wires: [[system-exec-exit-code-light, system-results, system-report]]
+  wires: [[system-exec-exit-code-assert, system-exec-exit-code-light, system-results, system-report]]
+- id: system-exec-exit-code-assert
+  type: assert
+  x: 1840
+  y: 985
+  config:
+    name: Exec exit code
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: system-exec-exit-code-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 950
   config:
     name: Exec exit code
@@ -509,7 +623,7 @@ nodes:
   y: 1040
   config:
     name: Exec error output
-    once: true
+    test: true
     payload: '0'
   wires: [[system-exec-error-output-n0]]
 - id: system-exec-error-output-n0
@@ -529,10 +643,21 @@ nodes:
     name: 'check: Exec error output'
     code:
       $file: system/system-exec-error-output-check.py
-  wires: [[system-exec-error-output-light, system-results, system-report]]
+  wires: [[system-exec-error-output-assert, system-exec-error-output-light, system-results, system-report]]
+- id: system-exec-error-output-assert
+  type: assert
+  x: 1840
+  y: 1075
+  config:
+    name: Exec error output
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: system-exec-error-output-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1040
   config:
     name: Exec error output
@@ -546,7 +671,7 @@ nodes:
   y: 1130
   config:
     name: Exec quotes the payload
-    once: true
+    test: true
     payload: '"a; echo b"'
   wires: [[system-exec-quotes-the-payload-n0]]
 - id: system-exec-quotes-the-payload-n0
@@ -564,10 +689,22 @@ nodes:
     name: 'check: Exec quotes the payload'
     code:
       $file: system/system-exec-quotes-the-payload-check.py
-  wires: [[system-exec-quotes-the-payload-light, system-results, system-report]]
+  wires: [[system-exec-quotes-the-payload-assert, system-exec-quotes-the-payload-light, system-results,
+      system-report]]
+- id: system-exec-quotes-the-payload-assert
+  type: assert
+  x: 1840
+  y: 1165
+  config:
+    name: Exec quotes the payload
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: system-exec-quotes-the-payload-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1130
   config:
     name: Exec quotes the payload
@@ -581,7 +718,7 @@ nodes:
   y: 1220
   config:
     name: Exec streams lines
-    once: true
+    test: true
     payload: '0'
   wires: [[system-exec-streams-lines-n0]]
 - id: system-exec-streams-lines-n0
@@ -601,10 +738,21 @@ nodes:
     name: 'check: Exec streams lines'
     code:
       $file: system/system-exec-streams-lines-check.py
-  wires: [[system-exec-streams-lines-light, system-results, system-report]]
+  wires: [[system-exec-streams-lines-assert, system-exec-streams-lines-light, system-results, system-report]]
+- id: system-exec-streams-lines-assert
+  type: assert
+  x: 1840
+  y: 1255
+  config:
+    name: Exec streams lines
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: system-exec-streams-lines-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1220
   config:
     name: Exec streams lines
@@ -618,7 +766,7 @@ nodes:
   y: 1310
   config:
     name: Exec timeout
-    once: true
+    test: true
     payload: '0'
   wires: [[system-exec-timeout-n0]]
 - id: system-exec-timeout-n0
@@ -638,10 +786,21 @@ nodes:
     name: 'check: Exec timeout'
     code:
       $file: system/system-exec-timeout-check.py
-  wires: [[system-exec-timeout-light, system-results, system-report]]
+  wires: [[system-exec-timeout-assert, system-exec-timeout-light, system-results, system-report]]
+- id: system-exec-timeout-assert
+  type: assert
+  x: 1840
+  y: 1345
+  config:
+    name: Exec timeout
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: system-exec-timeout-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1310
   config:
     name: Exec timeout

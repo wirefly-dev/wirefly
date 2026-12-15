@@ -12,14 +12,14 @@ nodes:
   wires: []
 - id: links-results
   type: debug
-  x: 1840
+  x: 2070
   y: -90
   config:
     name: Results
   wires: []
 - id: links-report
   type: link-out
-  x: 2070
+  x: 2300
   y: -90
   config:
     name: to the summary
@@ -31,7 +31,7 @@ nodes:
   y: 0
   config:
     name: Link in the same tab
-    once: true
+    test: true
     payload: '"here"'
   wires: [[links-link-in-the-same-tab-n0]]
 - id: links-link-in-the-same-tab-n0
@@ -56,10 +56,21 @@ nodes:
     name: 'check: Link in the same tab'
     code:
       $file: links/links-link-in-the-same-tab-check.py
-  wires: [[links-link-in-the-same-tab-light, links-results, links-report]]
+  wires: [[links-link-in-the-same-tab-assert, links-link-in-the-same-tab-light, links-results, links-report]]
+- id: links-link-in-the-same-tab-assert
+  type: assert
+  x: 1840
+  y: 35
+  config:
+    name: Link in the same tab
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: links-link-in-the-same-tab-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 0
   config:
     name: Link in the same tab
@@ -73,7 +84,7 @@ nodes:
   y: 90
   config:
     name: Link to another tab
-    once: true
+    test: true
     payload: '"hello"'
   wires: [[links-link-to-another-tab-n0]]
 - id: links-link-to-another-tab-n0
@@ -98,10 +109,21 @@ nodes:
     name: 'check: Link to another tab'
     code:
       $file: links/links-link-to-another-tab-check.py
-  wires: [[links-link-to-another-tab-light, links-results, links-report]]
+  wires: [[links-link-to-another-tab-assert, links-link-to-another-tab-light, links-results, links-report]]
+- id: links-link-to-another-tab-assert
+  type: assert
+  x: 1840
+  y: 125
+  config:
+    name: Link to another tab
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: links-link-to-another-tab-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 90
   config:
     name: Link to another tab
@@ -115,7 +137,7 @@ nodes:
   y: 180
   config:
     name: Each Link in gets a copy
-    once: true
+    test: true
     payload: '7'
   wires: [[links-each-link-in-gets-a-copy-n0]]
 - id: links-each-link-in-gets-a-copy-n0
@@ -147,10 +169,22 @@ nodes:
     name: 'check: Each Link in gets a copy'
     code:
       $file: links/links-each-link-in-gets-a-copy-check.py
-  wires: [[links-each-link-in-gets-a-copy-light, links-results, links-report]]
+  wires: [[links-each-link-in-gets-a-copy-assert, links-each-link-in-gets-a-copy-light, links-results,
+      links-report]]
+- id: links-each-link-in-gets-a-copy-assert
+  type: assert
+  x: 1840
+  y: 215
+  config:
+    name: Each Link in gets a copy
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: links-each-link-in-gets-a-copy-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 180
   config:
     name: Each Link in gets a copy
@@ -164,7 +198,7 @@ nodes:
   y: 340
   config:
     name: Link call answers
-    once: true
+    test: true
     payload: '21'
   wires: [[links-link-call-answers-n0]]
 - id: links-link-call-answers-n0
@@ -183,10 +217,21 @@ nodes:
     name: 'check: Link call answers'
     code:
       $file: links/links-link-call-answers-check.py
-  wires: [[links-link-call-answers-light, links-results, links-report]]
+  wires: [[links-link-call-answers-assert, links-link-call-answers-light, links-results, links-report]]
+- id: links-link-call-answers-assert
+  type: assert
+  x: 1840
+  y: 375
+  config:
+    name: Link call answers
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: links-link-call-answers-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 340
   config:
     name: Link call answers
@@ -200,7 +245,7 @@ nodes:
   y: 430
   config:
     name: Link call to msg.target
-    once: true
+    test: true
     payload: 'null'
   wires: [[links-link-call-to-msg-target-feed]]
 - id: links-link-call-to-msg-target-feed
@@ -227,10 +272,21 @@ nodes:
     name: 'check: Link call to msg.target'
     code:
       $file: links/links-link-call-to-msg-target-check.py
-  wires: [[links-link-call-to-msg-target-light, links-results, links-report]]
+  wires: [[links-link-call-to-msg-target-assert, links-link-call-to-msg-target-light, links-results, links-report]]
+- id: links-link-call-to-msg-target-assert
+  type: assert
+  x: 1840
+  y: 465
+  config:
+    name: Link call to msg.target
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: links-link-call-to-msg-target-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 430
   config:
     name: Link call to msg.target
@@ -244,7 +300,7 @@ nodes:
   y: 520
   config:
     name: Nested link calls
-    once: true
+    test: true
     payload: '3'
   wires: [[links-nested-link-calls-n0]]
 - id: links-nested-link-calls-n0
@@ -263,10 +319,21 @@ nodes:
     name: 'check: Nested link calls'
     code:
       $file: links/links-nested-link-calls-check.py
-  wires: [[links-nested-link-calls-light, links-results, links-report]]
+  wires: [[links-nested-link-calls-assert, links-nested-link-calls-light, links-results, links-report]]
+- id: links-nested-link-calls-assert
+  type: assert
+  x: 1840
+  y: 555
+  config:
+    name: Nested link calls
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: links-nested-link-calls-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 520
   config:
     name: Nested link calls
@@ -280,7 +347,7 @@ nodes:
   y: 610
   config:
     name: Complete after a link call
-    once: true
+    test: true
     payload: '1'
   wires: [[links-complete-after-a-link-call-call]]
 - id: links-complete-after-a-link-call-call
@@ -307,10 +374,22 @@ nodes:
     name: 'check: Complete after a link call'
     code:
       $file: links/links-complete-after-a-link-call-check.py
-  wires: [[links-complete-after-a-link-call-light, links-results, links-report]]
+  wires: [[links-complete-after-a-link-call-assert, links-complete-after-a-link-call-light, links-results,
+      links-report]]
+- id: links-complete-after-a-link-call-assert
+  type: assert
+  x: 1840
+  y: 645
+  config:
+    name: Complete after a link call
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: links-complete-after-a-link-call-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 610
   config:
     name: Complete after a link call
@@ -324,7 +403,7 @@ nodes:
   y: 700
   config:
     name: Link call times out
-    once: true
+    test: true
     payload: 'null'
   wires: [[links-link-call-times-out-bad]]
 - id: links-link-call-times-out-bad
@@ -352,10 +431,21 @@ nodes:
     name: 'check: Link call times out'
     code:
       $file: links/links-link-call-times-out-check.py
-  wires: [[links-link-call-times-out-light, links-results, links-report]]
+  wires: [[links-link-call-times-out-assert, links-link-call-times-out-light, links-results, links-report]]
+- id: links-link-call-times-out-assert
+  type: assert
+  x: 1840
+  y: 735
+  config:
+    name: Link call times out
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: links-link-call-times-out-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 700
   config:
     name: Link call times out

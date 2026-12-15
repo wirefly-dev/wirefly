@@ -4,12 +4,15 @@
 
 Each case becomes one self-checking row of its family's flow tab:
 
-    inject ─▶ [feed] ─▶ node(s) under test ─▶ [tags] ─▶ check ─▶ light (dashboard page "Tests")
+    inject ─▶ [feed] ─▶ node(s) under test ─▶ [tags] ─▶ check ─▶ Assert (the editor's Tests tab)
+    (Test input)                                          ├──▶ light (dashboard page "Tests")
                                                           └──▶ link out "node-tests" ─▶ summary
 
-The check Function collects the messages, waits a short moment for any message too many, then shows
-the green status "as expected" (or red with what it got) and sends `ok` to its Light. The summary tab
-counts the results: one Light for all the tests, one Text with the failures.
+The injects are Test inputs: the Tests tab (Run all, with Fresh start so that counters and the like start
+from zero), `wirefly test` or the pytest fire them. The check Function collects the messages, waits a
+short moment for any message too many, then shows the green status "as expected" (or red with what it
+got) and sends `ok`: to its Assert, which gives the verdict, and to its Light. The summary tab counts the
+results: one Light for all the tests, one Text with the failures.
 
 The project is written by Wirefly's own Project class, so it is exactly what the editor saves.
 Everything in examples/tests is generated: edit cases.py, not the flows.
@@ -43,6 +46,7 @@ RESULTS = "node-tests-results"  # link channel from every tab to the summary
 COL, ROW, LANE = 230, 90, 70  # editor layout
 CHECK_COL = 7  # the check and the light are aligned on these columns, whatever the case
 SETTLE = 0.25  # seconds a check waits for a message too many before saying "as expected"
+ASSERT_TIMEOUT = 10.0  # seconds a case has to give its verdict, plus what it waits on purpose
 
 # placeholders the flows use: the pytest sets them, `wirefly run` sets WIREFLY_PORT
 PORT = "${WIREFLY_PORT:-1890}"
@@ -72,7 +76,7 @@ class N:
 
 @dataclass
 class Case:
-    """One check. The inject sends `send` once at deploy (or `inject` sets its config directly);
+    """One check. The inject (a Test input) sends `send` when the tests run (or `inject` sets its config directly);
     `msgs` are fed one after the other instead, `gap` seconds apart, after `wait` seconds."""
 
     name: str
@@ -170,10 +174,15 @@ async def decide(send):
     got, times = context.get("got"), context.get("times")
     if EXACT and len(got) > COUNT:
         return
+    context.set("done", True)
     await send(result(*verdict(got[:COUNT], times[:COUNT])))
 
 
 async def on_message(msg, send):
+    if context.get("done"):  # a new run of the test: start from nothing
+        context.set("got", [])
+        context.set("times", [])
+        context.set("done", False)
     if not EXACT and len(context.get("got", [])) >= COUNT:
         return None  # enough: the others are ignored
     got = context.get("got", []) + [pick(msg)]
@@ -185,6 +194,7 @@ async def on_message(msg, send):
     elif len(got) == COUNT:
         context.set("task", asyncio.ensure_future(decide(send)))
     elif EXACT:
+        context.set("done", True)
         return result(False, f"{{len(got)}} messages, expected {{COUNT}}: {{got!r}}")
     return None
 '''
@@ -285,7 +295,7 @@ def place(nodes: list[N], prefix: str, flow: str, y0: float, start_col: int, che
 def build_case(fam: Family, case: Case, y: float, built: Built) -> tuple[list[NodeDef], float]:
     prefix = f"{fam.id}-{slug(case.name)}"
     flow = fam.id
-    check_id, light_id = f"{prefix}-check", f"{prefix}-light"
+    check_id, light_id, assert_id = f"{prefix}-check", f"{prefix}-light", f"{prefix}-assert"
     label = f"{fam.label} · {case.name}"
     defs: list[NodeDef] = []
     reg = default_registry()
@@ -302,7 +312,7 @@ def build_case(fam: Family, case: Case, y: float, built: Built) -> tuple[list[No
     first = f"{prefix}-{entry.id}" if entry else None
 
     # the start: an inject, and a feed when several messages are sent or the start waits
-    inject_cfg = {"name": case.name, "once": True, "payload": json.dumps(case.send)}
+    inject_cfg = {"name": case.name, "test": True, "payload": json.dumps(case.send)}
     if case.inject:
         inject_cfg.update(case.inject)
     feed = case.msgs is not None or case.wait
@@ -334,8 +344,11 @@ def build_case(fam: Family, case: Case, y: float, built: Built) -> tuple[list[No
     count = case.count or 1
     verdict = f"def verdict(got, times):\n{indent(case.verdict)}" if case.verdict else DEFAULT_VERDICT
     code = CHECK.format(label=py(label), expected=py(case.expect), count=count, exact=case.exact, pick=py(case.pick), settle=SETTLE, verdict=verdict)
-    defs.append(node(check_id, "function", flow, {"name": f"check: {case.name}", "code": code}, CHECK_COL * COL, y, [[light_id, f"{fam.id}-results", f"{fam.id}-report"]]))
-    defs.append(node(light_id, "ui-light", flow, {"name": case.name, "group": PAGE, "label": label, "property": "ok"}, (CHECK_COL + 1) * COL, y))
+    defs.append(node(check_id, "function", flow, {"name": f"check: {case.name}", "code": code}, CHECK_COL * COL, y, [[assert_id, light_id, f"{fam.id}-results", f"{fam.id}-report"]]))
+    waits = case.wait + case.gap * len(case.msgs or [])
+    assert_cfg = {"name": case.name, "property": "msg.ok", "check": "is true", "exact": False, "timeout": ASSERT_TIMEOUT + waits}
+    defs.append(node(assert_id, "assert", flow, assert_cfg, (CHECK_COL + 1) * COL, y + LANE / 2))
+    defs.append(node(light_id, "ui-light", flow, {"name": case.name, "group": PAGE, "label": label, "property": "ok"}, (CHECK_COL + 2) * COL, y))
     built.lights.append((fam.label, light_id))
     built.checks += 1
     return defs, y + lanes * LANE + (ROW - LANE)
@@ -349,8 +362,8 @@ def build_family(fam: Family, built: Built) -> None:
     flow = fam.id
     defs: list[NodeDef] = [
         node(f"{flow}-about", "comment", flow, {"name": fam.label, "text": fam.about}, 0, -ROW),
-        node(f"{flow}-results", "debug", flow, {"name": "Results"}, (CHECK_COL + 1) * COL, -ROW),
-        node(f"{flow}-report", "link-out", flow, {"name": "to the summary", "channel": RESULTS}, (CHECK_COL + 2) * COL, -ROW),
+        node(f"{flow}-results", "debug", flow, {"name": "Results"}, (CHECK_COL + 2) * COL, -ROW),
+        node(f"{flow}-report", "link-out", flow, {"name": "to the summary", "channel": RESULTS}, (CHECK_COL + 3) * COL, -ROW),
     ]
     y = 0.0
     for case in fam.cases:

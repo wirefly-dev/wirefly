@@ -4,6 +4,9 @@ A run starts every Assert of its scope (every tab, or one) from zero, fires the 
 then waits for the verdicts: until no Assert is running, or the longest timeout of the scope (plus the
 0.25 s an Assert waits for one message too many) has passed. Asserts with no timeout are waited for up to
 `MAX_WAIT`. The editor's Tests tab and `wirefly test` both run them here.
+
+With `fresh`, every node of the tabs that hold the Asserts of the scope is started again first (its node
+context emptied), so a run finds them as a deploy leaves them: counters at zero, nothing remembered.
 """
 
 from __future__ import annotations
@@ -81,7 +84,7 @@ class FlowTests:
 
     # ------------------------------------------------------------------- run
 
-    async def run(self, tab: str | None = None, max_wait: float | None = None) -> dict[str, Any]:
+    async def run(self, tab: str | None = None, max_wait: float | None = None, fresh: bool = False) -> dict[str, Any]:
         """Run the tests of a tab (None: every tab) and return the report once the verdicts are in."""
         max_wait = MAX_WAIT if max_wait is None else max_wait
         async with self._lock:
@@ -89,6 +92,9 @@ class FlowTests:
             started = time.monotonic()
             self.rt.bus.emit({"t": "tests", "running": True, "tab": tab})
             try:
+                if fresh:
+                    tabs = {self.tab_of(n.id) for n in self.asserts(tab)}
+                    await self.rt.restart([nid for nid in self.rt.defs if self.tab_of(nid) in tabs], clear_context=True)
                 asserts = self.asserts(tab)
                 for node in asserts:
                     node.reset(run=True)

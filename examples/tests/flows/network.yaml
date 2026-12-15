@@ -12,14 +12,14 @@ nodes:
   wires: []
 - id: network-results
   type: debug
-  x: 1840
+  x: 2070
   y: -90
   config:
     name: Results
   wires: []
 - id: network-report
   type: link-out
-  x: 2070
+  x: 2300
   y: -90
   config:
     name: to the summary
@@ -31,7 +31,7 @@ nodes:
   y: 0
   config:
     name: GET an endpoint
-    once: true
+    test: true
     payload: 'null'
   wires: [[network-get-an-endpoint-feed]]
 - id: network-get-an-endpoint-feed
@@ -79,10 +79,21 @@ nodes:
     name: 'check: GET an endpoint'
     code:
       $file: network/network-get-an-endpoint-check.py
-  wires: [[network-get-an-endpoint-light, network-results, network-report]]
+  wires: [[network-get-an-endpoint-assert, network-get-an-endpoint-light, network-results, network-report]]
+- id: network-get-an-endpoint-assert
+  type: assert
+  x: 1840
+  y: 35
+  config:
+    name: GET an endpoint
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 11.0
+  wires: []
 - id: network-get-an-endpoint-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 0
   config:
     name: GET an endpoint
@@ -96,7 +107,7 @@ nodes:
   y: 160
   config:
     name: POST JSON
-    once: true
+    test: true
     payload: 'null'
   wires: [[network-post-json-feed]]
 - id: network-post-json-feed
@@ -146,10 +157,21 @@ nodes:
     name: 'check: POST JSON'
     code:
       $file: network/network-post-json-check.py
-  wires: [[network-post-json-light, network-results, network-report]]
+  wires: [[network-post-json-assert, network-post-json-light, network-results, network-report]]
+- id: network-post-json-assert
+  type: assert
+  x: 1840
+  y: 195
+  config:
+    name: POST JSON
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 11.0
+  wires: []
 - id: network-post-json-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 160
   config:
     name: POST JSON
@@ -163,7 +185,7 @@ nodes:
   y: 320
   config:
     name: Query string
-    once: true
+    test: true
     payload: 'null'
   wires: [[network-query-string-feed]]
 - id: network-query-string-feed
@@ -203,10 +225,21 @@ nodes:
     name: 'check: Query string'
     code:
       $file: network/network-query-string-check.py
-  wires: [[network-query-string-light, network-results, network-report]]
+  wires: [[network-query-string-assert, network-query-string-light, network-results, network-report]]
+- id: network-query-string-assert
+  type: assert
+  x: 1840
+  y: 355
+  config:
+    name: Query string
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 11.0
+  wires: []
 - id: network-query-string-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 320
   config:
     name: Query string
@@ -220,7 +253,7 @@ nodes:
   y: 480
   config:
     name: Params of the message
-    once: true
+    test: true
     payload: 'null'
   wires: [[network-params-of-the-message-feed]]
 - id: network-params-of-the-message-feed
@@ -260,10 +293,22 @@ nodes:
     name: 'check: Params of the message'
     code:
       $file: network/network-params-of-the-message-check.py
-  wires: [[network-params-of-the-message-light, network-results, network-report]]
+  wires: [[network-params-of-the-message-assert, network-params-of-the-message-light, network-results,
+      network-report]]
+- id: network-params-of-the-message-assert
+  type: assert
+  x: 1840
+  y: 515
+  config:
+    name: Params of the message
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 11.0
+  wires: []
 - id: network-params-of-the-message-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 480
   config:
     name: Params of the message
@@ -277,7 +322,7 @@ nodes:
   y: 640
   config:
     name: Status code
-    once: true
+    test: true
     payload: 'null'
   wires: [[network-status-code-feed]]
 - id: network-status-code-feed
@@ -318,10 +363,21 @@ nodes:
     name: 'check: Status code'
     code:
       $file: network/network-status-code-check.py
-  wires: [[network-status-code-light, network-results, network-report]]
+  wires: [[network-status-code-assert, network-status-code-light, network-results, network-report]]
+- id: network-status-code-assert
+  type: assert
+  x: 1840
+  y: 675
+  config:
+    name: Status code
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 11.0
+  wires: []
 - id: network-status-code-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 640
   config:
     name: Status code
@@ -335,7 +391,7 @@ nodes:
   y: 800
   config:
     name: Status code of the message
-    once: true
+    test: true
     payload: 'null'
   wires: [[network-status-code-of-the-message-feed]]
 - id: network-status-code-of-the-message-feed
@@ -383,10 +439,22 @@ nodes:
     name: 'check: Status code of the message'
     code:
       $file: network/network-status-code-of-the-message-check.py
-  wires: [[network-status-code-of-the-message-light, network-results, network-report]]
+  wires: [[network-status-code-of-the-message-assert, network-status-code-of-the-message-light, network-results,
+      network-report]]
+- id: network-status-code-of-the-message-assert
+  type: assert
+  x: 1840
+  y: 835
+  config:
+    name: Status code of the message
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 11.0
+  wires: []
 - id: network-status-code-of-the-message-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 800
   config:
     name: Status code of the message
@@ -400,7 +468,7 @@ nodes:
   y: 960
   config:
     name: Response headers
-    once: true
+    test: true
     payload: 'null'
   wires: [[network-response-headers-feed]]
 - id: network-response-headers-feed
@@ -448,10 +516,21 @@ nodes:
     name: 'check: Response headers'
     code:
       $file: network/network-response-headers-check.py
-  wires: [[network-response-headers-light, network-results, network-report]]
+  wires: [[network-response-headers-assert, network-response-headers-light, network-results, network-report]]
+- id: network-response-headers-assert
+  type: assert
+  x: 1840
+  y: 995
+  config:
+    name: Response headers
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 11.0
+  wires: []
 - id: network-response-headers-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 960
   config:
     name: Response headers
@@ -465,7 +544,7 @@ nodes:
   y: 1120
   config:
     name: Request headers
-    once: true
+    test: true
     payload: 'null'
   wires: [[network-request-headers-feed]]
 - id: network-request-headers-feed
@@ -513,10 +592,21 @@ nodes:
     name: 'check: Request headers'
     code:
       $file: network/network-request-headers-check.py
-  wires: [[network-request-headers-light, network-results, network-report]]
+  wires: [[network-request-headers-assert, network-request-headers-light, network-results, network-report]]
+- id: network-request-headers-assert
+  type: assert
+  x: 1840
+  y: 1155
+  config:
+    name: Request headers
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 11.0
+  wires: []
 - id: network-request-headers-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1120
   config:
     name: Request headers
@@ -530,7 +620,7 @@ nodes:
   y: 1280
   config:
     name: Refused connection is an error
-    once: true
+    test: true
     payload: '0'
   wires: [[network-refused-connection-is-an-error-bad]]
 - id: network-refused-connection-is-an-error-bad
@@ -558,10 +648,22 @@ nodes:
     name: 'check: Refused connection is an error'
     code:
       $file: network/network-refused-connection-is-an-error-check.py
-  wires: [[network-refused-connection-is-an-error-light, network-results, network-report]]
+  wires: [[network-refused-connection-is-an-error-assert, network-refused-connection-is-an-error-light,
+      network-results, network-report]]
+- id: network-refused-connection-is-an-error-assert
+  type: assert
+  x: 1840
+  y: 1315
+  config:
+    name: Refused connection is an error
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: network-refused-connection-is-an-error-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1280
   config:
     name: Refused connection is an error
@@ -575,7 +677,7 @@ nodes:
   y: 1370
   config:
     name: WebSocket echo
-    once: true
+    test: true
     payload: 'null'
   wires: [[network-websocket-echo-feed]]
 - id: network-websocket-echo-feed
@@ -610,10 +712,21 @@ nodes:
     name: 'check: WebSocket echo'
     code:
       $file: network/network-websocket-echo-check.py
-  wires: [[network-websocket-echo-light, network-results, network-report]]
+  wires: [[network-websocket-echo-assert, network-websocket-echo-light, network-results, network-report]]
+- id: network-websocket-echo-assert
+  type: assert
+  x: 1840
+  y: 1405
+  config:
+    name: WebSocket echo
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 11.0
+  wires: []
 - id: network-websocket-echo-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1370
   config:
     name: WebSocket echo
@@ -627,7 +740,7 @@ nodes:
   y: 1530
   config:
     name: WebSocket JSON
-    once: true
+    test: true
     payload: 'null'
   wires: [[network-websocket-json-feed]]
 - id: network-websocket-json-feed
@@ -662,10 +775,21 @@ nodes:
     name: 'check: WebSocket JSON'
     code:
       $file: network/network-websocket-json-check.py
-  wires: [[network-websocket-json-light, network-results, network-report]]
+  wires: [[network-websocket-json-assert, network-websocket-json-light, network-results, network-report]]
+- id: network-websocket-json-assert
+  type: assert
+  x: 1840
+  y: 1565
+  config:
+    name: WebSocket JSON
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 11.0
+  wires: []
 - id: network-websocket-json-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1530
   config:
     name: WebSocket JSON
@@ -679,7 +803,7 @@ nodes:
   y: 1690
   config:
     name: WebSocket server sees the session
-    once: true
+    test: true
     payload: 'null'
   wires: [[network-websocket-server-sees-the-session-feed]]
 - id: network-websocket-server-sees-the-session-feed
@@ -714,10 +838,22 @@ nodes:
     name: 'check: WebSocket server sees the session'
     code:
       $file: network/network-websocket-server-sees-the-session-check.py
-  wires: [[network-websocket-server-sees-the-session-light, network-results, network-report]]
+  wires: [[network-websocket-server-sees-the-session-assert, network-websocket-server-sees-the-session-light,
+      network-results, network-report]]
+- id: network-websocket-server-sees-the-session-assert
+  type: assert
+  x: 1840
+  y: 1725
+  config:
+    name: WebSocket server sees the session
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 11.0
+  wires: []
 - id: network-websocket-server-sees-the-session-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1690
   config:
     name: WebSocket server sees the session

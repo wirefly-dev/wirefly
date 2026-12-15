@@ -481,6 +481,8 @@ class RunTests(BaseModel):
     """What POST /api/tests/run runs: one flow tab, or every tab."""
 
     tab: str | None = None
+    # start the nodes of the tabs under test again first (node context emptied): as after a deploy
+    fresh: bool = False
 
 
 def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry | None = None, auth: AuthConfig | None = None) -> FastAPI:
@@ -1166,13 +1168,17 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
             raise HTTPException(404, f"no flow tab {tab!r}")
         return tab
 
+    def tests_out(report: dict[str, Any]) -> dict[str, Any]:
+        # row by row: sanitize() would cut the list of results at its item limit (a big test project has more)
+        return {**sanitize({k: v for k, v in report.items() if k != "results"}), "results": [sanitize(r) for r in report["results"]]}
+
     @app.get("/api/tests")
     async def get_tests(tab: str | None = None) -> dict[str, Any]:
-        return sanitize(tests_of(runtime).report(tests_tab(tab)))
+        return tests_out(tests_of(runtime).report(tests_tab(tab)))
 
     @app.post("/api/tests/run")
     async def run_tests(body: RunTests | None = Body(None)) -> dict[str, Any]:
-        return sanitize(await tests_of(runtime).run(tests_tab(body.tab if body else None)))
+        return tests_out(await tests_of(runtime).run(tests_tab(body.tab if body else None), fresh=bool(body and body.fresh)))
 
     # ---- Version control: the project in git ---------------------------------
     def git_call(fn: Callable[..., Any], *args: Any) -> Any:
