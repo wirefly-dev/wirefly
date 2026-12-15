@@ -8,6 +8,7 @@
     LayoutDashboard,
     Workflow,
     Database,
+    FlaskConical,
     Maximize,
     Wand2,
     Plus,
@@ -30,6 +31,7 @@
   import { allTypes, typeOf } from '../catalog.svelte';
   import { searchConfigs } from './configsearch';
   import { flows } from '../stores/flows.svelte';
+  import { tests } from '../stores/tests.svelte';
   import { ui } from '../stores/ui.svelte';
   import { canvas } from './canvas';
   import { visibleTypes } from './palettefilter';
@@ -70,6 +72,13 @@
       label: 'Show context: what the nodes keep',
       icon: Database,
       run: inEditor(() => ((ui.sideTab = 'context'), (ui.sideOpen = true))),
+    },
+    {
+      id: 'tests',
+      group: 'Actions',
+      label: 'Run every test (Assert nodes)',
+      icon: FlaskConical,
+      run: inEditor(() => ((ui.sideTab = 'tests'), (ui.sideOpen = true), tests.run().catch(() => {}))),
     },
     { id: 'fit', group: 'Actions', label: 'Fit view', icon: Maximize, run: inEditor(() => canvas.fitView()) },
     { id: 'layout', group: 'Actions', label: 'Auto-arrange current flow', icon: Wand2, run: inEditor(() => canvas.autoLayout()) },

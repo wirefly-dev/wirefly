@@ -82,7 +82,7 @@ class UI {
   settingsOpen = $state(false);
   /** the section the Settings dialog opens on */
   settingsSection = $state<'general' | 'account' | 'notifications' | 'users'>('general');
-  sideTab = $state<'inspector' | 'debug' | 'context' | 'help'>('debug');
+  sideTab = $state<'inspector' | 'debug' | 'context' | 'tests' | 'help'>('debug');
   /** node type shown in the Help tab when picked from the palette (null = follow the selection) */
   helpType = $state<string | null>(null);
 

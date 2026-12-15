@@ -212,6 +212,9 @@ class Runtime:
         self._held_status_nodes: set[str] = set()
         # shared services that nodes may register into (HTTP routes, brokers…)
         self.services: dict[str, Any] = {}
+        from .flowtests import FlowTests
+
+        self.services["tests"] = FlowTests(self)  # Assert nodes report to it; the Tests tab runs them
         # called on every node error (e.g. the HTTP table answers pending requests with a 500)
         self.error_hooks: list[Callable[[Node, Exception, Msg | None], None]] = []
 
