@@ -1,0 +1,35 @@
+title: A test as a flow
+description: >-
+  A small flow that tests itself: it sends 21 through a function that doubles it, then checks the result is 42. Use it as a model for your own tests, and change the input or the expected value to try another case.
+icon: badge-check
+tags: [tests]
+nodes:
+  - id: note
+    type: comment
+    x: 0
+    y: 0
+    config: {name: "how it works", text: "Run it from the Tests tab (or `wirefly test`): the Inject marked Test input sends 21, the Function doubles it, the Assert checks 42."}
+  - id: input
+    type: inject
+    x: 0
+    y: 100
+    config: {name: "test input", payload: "21", test: true}
+  - id: double
+    type: function
+    x: 240
+    y: 100
+    config:
+      name: "double"
+      code: |
+        def on_message(msg, send):
+            # double the number that came in
+            msg["payload"] = msg["payload"] * 2
+            return msg
+  - id: check
+    type: assert
+    x: 480
+    y: 100
+    config: {name: "doubles", property: "msg.payload", check: "equals", expected: "42", timeout: 2}
+edges:
+  - {source: input, target: double}
+  - {source: double, target: check}

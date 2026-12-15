@@ -42,6 +42,8 @@ SAFE_GETS = {
     "/api/tests",  # the Asserts' last verdicts; running them is a POST
     "/api/git",  # git status and log, with GIT_OPTIONAL_LOCKS=0: not even the index's stat cache is written
     "/api/debugger",  # the breakpoints and the messages they hold
+    "/api/flow-templates",  # files shipped with Wirefly, read
+    "/api/flow-templates/{tid}",
 }
 
 

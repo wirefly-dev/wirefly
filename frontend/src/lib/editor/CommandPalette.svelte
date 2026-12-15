@@ -10,6 +10,7 @@
     Database,
     FlaskConical,
     FolderGit2,
+    LayoutTemplate,
     CirclePause,
     Maximize,
     Wand2,
@@ -164,6 +165,13 @@
       label: 'Version control: commit, push, pull…',
       icon: FolderGit2,
       run: () => (ui.gitOpen = true),
+    },
+    {
+      id: 'templates',
+      group: 'Actions',
+      label: 'New flow from a template…',
+      icon: LayoutTemplate,
+      run: () => (ui.templatesOpen = true),
     },
     {
       id: 'newsubflow',

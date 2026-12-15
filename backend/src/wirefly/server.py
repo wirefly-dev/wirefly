@@ -35,7 +35,7 @@ from . import __version__
 from .context import SCOPES, Context, context_rows, storable
 from .events import sanitize
 from .flowtests import tests_of
-from . import vcs
+from . import flowtemplates, vcs
 from .fields import FieldError, validate_config
 from .importers.nodered import convert as convert_node_red
 from .jsonutil import jsonable
@@ -1253,6 +1253,18 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     async def continue_all() -> dict[str, Any]:
         runtime.debugger.release_all()
         return runtime.debugger.report()
+
+    # ---- Flow templates: ready-made tabs to start from -----------------------
+    @app.get("/api/flow-templates")
+    async def list_flow_templates() -> dict[str, Any]:
+        return {"templates": await asyncio.to_thread(flowtemplates.listing, registry)}
+
+    @app.get("/api/flow-templates/{tid}")
+    async def get_flow_template(tid: str) -> dict[str, Any]:
+        found = await asyncio.to_thread(flowtemplates.get, tid, registry)
+        if found is None:
+            raise HTTPException(404, f"no flow template {tid!r}")
+        return found
 
     # ---- endpoints created by "WebSocket" nodes in server mode --------------
     @app.websocket("/{path:path}")

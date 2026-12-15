@@ -1,0 +1,61 @@
+title: Device presence
+description: >-
+  Pings a phone every minute and tells you when it comes home or leaves. Change the host to your phone's IP address first.
+icon: smartphone
+tags: [network, home]
+nodes:
+  - id: tick
+    type: inject
+    x: 0
+    y: 0
+    config: {name: "every minute", repeat: "interval", interval: 60, once: true}
+  - id: phone
+    type: ping
+    x: 240
+    y: 0
+    config: {name: "phone", host: "192.168.1.50", timeout: 2}
+  - id: home
+    type: function
+    x: 480
+    y: 0
+    config:
+      name: "home"
+      code: |
+        def on_message(msg, send):
+            # the ping answered, so the phone is on the network
+            msg["payload"] = "home"
+            return msg
+  - id: away
+    type: function
+    x: 480
+    y: 100
+    config:
+      name: "away"
+      code: |
+        def on_message(msg, send):
+            # the ping failed, so the phone is gone
+            msg["payload"] = "away"
+            return msg
+  - id: filter
+    type: filter
+    x: 720
+    y: 0
+    config: {name: "only changes", mode: "on change"}
+  - id: notify
+    type: notify
+    x: 960
+    y: 0
+    config: {name: "tell me", title: "Presence", body: "Phone is {{ payload }}"}
+  - id: text
+    type: ui-text
+    x: 960
+    y: 100
+    config: {name: "show on dashboard", group: "Home", label: "Phone", format: "{{ payload }}"}
+edges:
+  - {source: tick, target: phone}
+  - {source: phone, target: home}
+  - {source: phone, output: 1, target: away}
+  - {source: home, target: filter}
+  - {source: away, target: filter}
+  - {source: filter, target: notify}
+  - {source: filter, target: text}

@@ -79,6 +79,8 @@ class UI {
   historyOpen = $state(false);
   /** the Version control dialog */
   gitOpen = $state(false);
+  /** the New flow from a template dialog */
+  templatesOpen = $state(false);
   /** the Manage palette dialog, open on this tab (null: closed) */
   manageTab = $state<'nodes' | 'install' | 'packs' | 'categories' | null>(null);
   settingsOpen = $state(false);
