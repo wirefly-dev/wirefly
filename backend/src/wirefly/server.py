@@ -35,6 +35,7 @@ from . import __version__
 from .context import SCOPES, Context, context_rows, storable
 from .events import sanitize
 from .flowtests import tests_of
+from . import vcs
 from .fields import FieldError, validate_config
 from .importers.nodered import convert as convert_node_red
 from .jsonutil import jsonable
@@ -457,6 +458,14 @@ class _McpEndpoint:
 MAX_CONTEXT_KEY = 200
 
 
+class GitCommit(BaseModel):
+    message: str = Field(max_length=vcs.MAX_MESSAGE)
+
+
+class GitRemote(BaseModel):
+    url: str = Field(max_length=2000)
+
+
 class RunTests(BaseModel):
     """What POST /api/tests/run runs: one flow tab, or every tab."""
 
@@ -654,6 +663,7 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         res = await runtime.deploy(flows, subflows)
         await asyncio.to_thread(project.save_flows, flows, subflows)
         await keep_in_history(by, note)
+        await autocommit(by, note)
         return {
             "rev": runtime.rev,
             "started": res.started,
@@ -667,6 +677,31 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
 
     def current_flows() -> ApiFlows:
         return flows_to_api(runtime.flows, runtime.subflows)
+
+    async def autocommit(by: str, note: str) -> None:
+        """Settings › Commit at every deploy: the deploy becomes a commit (when the project is in a repository)."""
+        if not read_settings(project.settings()).git_autocommit:
+            return
+        message = f"Deploy{f' by {by}' if by else ''}{f': {note}' if note else ''}"
+        try:
+            await asyncio.to_thread(vcs.commit, project_dir, message, by)
+        except vcs.GitError as exc:
+            if not str(exc).startswith("nothing to commit"):
+                log.warning("deploy not committed: %s", exc)
+                runtime.toast(f"Deploy not committed: {exc}", "warning", admins=True)
+
+    async def reload_from_disk(by: str, note: str) -> dict[str, Any]:
+        """The project's files changed under Wirefly (a git pull): run them, and tell every editor."""
+        async with deploying:
+            subflows = await asyncio.to_thread(project.load_subflows)
+            flows = await asyncio.to_thread(project.load_flows)
+            if sync_types(registry, subflows):
+                runtime.bus.emit({"t": "catalog"})
+            res = await runtime.deploy(flows, subflows)
+            await keep_in_history(by, note)
+            dashboard = await asyncio.to_thread(project.load_dashboard)
+            runtime.bus.emit({"t": "dashboard", "data": dashboard})
+            return {"rev": runtime.rev, "errors": res.errors}
 
     async def keep_in_history(by: str, note: str = "") -> None:
         try:
@@ -1127,6 +1162,47 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     @app.post("/api/tests/run")
     async def run_tests(body: RunTests | None = Body(None)) -> dict[str, Any]:
         return sanitize(await tests_of(runtime).run(tests_tab(body.tab if body else None)))
+
+    # ---- Version control: the project in git ---------------------------------
+    def git_call(fn: Callable[..., Any], *args: Any) -> Any:
+        try:
+            return fn(project_dir, *args)
+        except vcs.GitError as exc:
+            raise HTTPException(exc.status, str(exc)) from exc
+
+    def who(request: Request) -> str:
+        return (request.scope.get("wirefly.who") or {}).get("user") or ""
+
+    @app.get("/api/git")
+    async def git_status() -> dict[str, Any]:
+        st = await asyncio.to_thread(git_call, vcs.status)
+        st["log"] = await asyncio.to_thread(git_call, vcs.log) if st.get("repository") else []
+        return st
+
+    @app.post("/api/git/init")
+    async def git_init() -> dict[str, Any]:
+        return await asyncio.to_thread(git_call, vcs.init)
+
+    @app.post("/api/git/commit")
+    async def git_commit(request: Request, body: GitCommit) -> dict[str, Any]:
+        return await asyncio.to_thread(git_call, vcs.commit, body.message, who(request))
+
+    @app.put("/api/git/remote")
+    async def git_remote(body: GitRemote) -> dict[str, Any]:
+        return await asyncio.to_thread(git_call, vcs.set_remote, body.url)
+
+    @app.post("/api/git/push")
+    async def git_push() -> dict[str, Any]:
+        return await asyncio.to_thread(git_call, vcs.push)
+
+    @app.post("/api/git/pull")
+    async def git_pull(request: Request) -> dict[str, Any]:
+        before = await asyncio.to_thread(git_call, vcs.log, 1)
+        st = await asyncio.to_thread(git_call, vcs.pull)
+        after = await asyncio.to_thread(git_call, vcs.log, 1)
+        if before != after:  # new commits: run what they hold
+            st["deploy"] = await reload_from_disk(who(request), f"pulled {after[0]['short']} from git")
+        return st
 
     # ---- endpoints created by "WebSocket" nodes in server mode --------------
     @app.websocket("/{path:path}")

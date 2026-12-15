@@ -1,0 +1,279 @@
+"""Version control: a project in git, from the editor (status, commit, history, remote, push, pull)."""
+
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from wirefly import vcs
+from wirefly.server import create_app
+
+pytestmark = pytest.mark.skipif(not vcs.available(), reason="git is not installed")
+
+
+@pytest.fixture(autouse=True)
+def no_user_git_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Neither the machine's nor the user's git config: the commits' identity is Wirefly's fallback."""
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(home / ".config"))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    monkeypatch.delenv("GIT_DIR", raising=False)
+    monkeypatch.delenv("GIT_WORK_TREE", raising=False)
+
+
+def sh(cwd: Path, *args: str) -> str:
+    return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, check=True).stdout
+
+
+def flows(*names: str) -> dict:
+    nodes = [{"id": n, "type": "debug", "x": 0, "y": i * 40, "config": {"name": n}} for i, n in enumerate(names)]
+    return {"tabs": [{"id": "main", "label": "Main", "nodes": nodes, "edges": []}]}
+
+
+# ------------------------------------------------------------------ the module
+
+
+def test_without_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(vcs.shutil, "which", lambda _name: None)
+    assert vcs.status(tmp_path) == {"available": False, "repository": False}
+    with pytest.raises(vcs.GitError, match="not installed") as exc:
+        vcs.init(tmp_path)
+    assert exc.value.status == 501
+
+
+def test_init_commit_log(tmp_path: Path) -> None:
+    root = tmp_path / "p"
+    root.mkdir()
+    (root / "wirefly.yaml").write_text("name: p\n")
+    (root / "secrets.yaml").write_text("pw: x\n")
+    assert vcs.status(root) == {"available": True, "repository": False}
+    with pytest.raises(vcs.GitError, match="not in a git repository"):
+        vcs.commit(root, "x")
+    st = vcs.init(root)
+    assert st["repository"] and st["own"] and not st["commits"] and st["remote"] == ""
+    assert st["branch"] == "main"
+    assert {"/secrets.yaml", "/auth.yaml"} <= set((root / ".gitignore").read_text().split())
+    assert {c["path"] for c in st["changes"]} == {"wirefly.yaml", ".gitignore"}
+    assert vcs.log(root) == []
+    with pytest.raises(vcs.GitError, match="already in a git repository"):
+        vcs.init(root)
+
+    for bad in ("", "  \n"):
+        with pytest.raises(vcs.GitError, match="write a message") as exc:
+            vcs.commit(root, bad)
+        assert exc.value.status == 422
+    with pytest.raises(vcs.GitError, match="at most"):
+        vcs.commit(root, "x" * (vcs.MAX_MESSAGE + 1))
+
+    c = vcs.commit(root, "First flows", "alice")
+    assert c["subject"] == "First flows" and c["author"] == "alice" and len(c["short"]) == 7
+    assert sh(root, "log", "-1", "--format=%ae").strip() == "alice@wirefly.local"
+    assert "secrets.yaml" not in sh(root, "ls-files")
+    with pytest.raises(vcs.GitError, match="nothing to commit"):
+        vcs.commit(root, "again")
+
+    (root / "wirefly.yaml").write_text("name: q\n")
+    (root / "flows").mkdir()
+    (root / "flows" / "main.yaml").write_text("id: main\n")
+    (root / ".gitignore").unlink()
+    st = vcs.status(root)
+    assert {(c["path"], c["change"]) for c in st["changes"]} == {
+        ("wirefly.yaml", "modified"), ("flows/main.yaml", "added"), (".gitignore", "deleted"),
+        ("secrets.yaml", "added"),  # the .gitignore is gone: shown, but the commit puts the .gitignore back first
+    }
+    vcs.commit(root, "Second", "bob o'Brien")  # the .gitignore comes back before the commit
+    assert sh(root, "log", "-1", "--format=%an %ae").strip() == "bob o'Brien boboBrien@wirefly.local"
+    assert [e["subject"] for e in vcs.log(root)] == ["Second", "First flows"]
+    assert vcs.status(root)["changes"] == []
+
+
+def test_a_tracked_secret_blocks_commits(tmp_path: Path) -> None:
+    root = tmp_path / "p"
+    root.mkdir()
+    sh(root, "init", "-q")
+    (root / "secrets.yaml").write_text("pw: x\n")
+    sh(root, "add", "secrets.yaml")
+    sh(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "oops")
+    assert vcs.status(root)["tracked_secrets"] == ["secrets.yaml"]
+    (root / "a.yaml").write_text("a\n")
+    with pytest.raises(vcs.GitError, match="git rm --cached secrets.yaml"):
+        vcs.commit(root, "more")
+
+
+def test_a_project_inside_a_larger_repository_commits_its_own_files(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    root = repo / "flows-project"
+    root.mkdir(parents=True)
+    sh(repo, "init", "-q")
+    (repo / "other.txt").write_text("not the project\n")
+    sh(repo, "add", "other.txt")  # staged by someone else: must not end in Wirefly's commit
+    (root / "wirefly.yaml").write_text("name: p\n")
+    st = vcs.status(root)
+    assert st["repository"] and not st["own"] and Path(st["toplevel"]) == repo.resolve()
+    assert [c["path"] for c in st["changes"]] == ["wirefly.yaml"]
+    with pytest.raises(vcs.GitError, match="already"):
+        vcs.init(root)
+    vcs.commit(root, "project only")
+    assert sh(repo, "show", "--name-only", "--format=", "HEAD").split() == [
+        "flows-project/.gitignore", "flows-project/wirefly.yaml",
+    ]
+    assert "other.txt" in sh(repo, "diff", "--cached", "--name-only")
+    assert [e["subject"] for e in vcs.log(root)] == ["project only"]
+
+
+def test_remote_push_pull(tmp_path: Path) -> None:
+    bare = tmp_path / "remote.git"
+    subprocess.run(["git", "init", "-q", "--bare", "--initial-branch=main", str(bare)], check=True)
+    root = tmp_path / "p"
+    root.mkdir()
+    vcs.init(root)
+    with pytest.raises(vcs.GitError, match="set a remote"):
+        vcs.push(root)
+    with pytest.raises(vcs.GitError, match="URL") as exc:
+        vcs.set_remote(root, "not a url")
+    assert exc.value.status == 422
+    assert vcs.set_remote(root, str(bare))["remote"] == str(bare)
+    with pytest.raises(vcs.GitError, match="commit first"):
+        vcs.push(root)
+    (root / "a.yaml").write_text("1\n")
+    vcs.commit(root, "one")
+    st = vcs.push(root)
+    assert st["upstream"] and (st["ahead"], st["behind"]) == (0, 0)
+
+    # someone else pushes a commit
+    other = tmp_path / "other"
+    subprocess.run(["git", "clone", "-q", str(bare), str(other)], check=True)
+    (other / "a.yaml").write_text("2\n")
+    sh(other, "-c", "user.name=o", "-c", "user.email=o@o", "commit", "-qam", "two")
+    sh(other, "push", "-q")
+    sh(root, "fetch", "-q")
+    assert vcs.status(root)["behind"] == 1
+
+    (root / "b.yaml").write_text("local\n")
+    with pytest.raises(vcs.GitError, match="commit the changes first"):
+        vcs.pull(root)
+    (root / "b.yaml").unlink()
+    st = vcs.pull(root)
+    assert (root / "a.yaml").read_text() == "2\n" and st["behind"] == 0
+
+    # a remote that changed URL, then none
+    assert vcs.set_remote(root, "https://example.com/x.git")["remote"] == "https://example.com/x.git"
+    assert vcs.set_remote(root, "")["remote"] == ""
+    assert vcs.set_remote(root, "")["remote"] == ""
+
+
+def test_pull_without_upstream_sets_it(tmp_path: Path) -> None:
+    bare = tmp_path / "remote.git"
+    subprocess.run(["git", "init", "-q", "--bare", "--initial-branch=main", str(bare)], check=True)
+    seed = tmp_path / "seed"
+    seed.mkdir()
+    vcs.init(seed)
+    (seed / "a.yaml").write_text("1\n")
+    vcs.commit(seed, "one")
+    vcs.set_remote(seed, str(bare))
+    vcs.push(seed)
+
+    root = tmp_path / "p"
+    subprocess.run(["git", "clone", "-q", str(bare), str(root)], check=True)
+    sh(root, "branch", "--unset-upstream")
+    (seed / "a.yaml").write_text("2\n")
+    vcs.commit(seed, "two")
+    vcs.push(seed)
+    assert not vcs.status(root)["upstream"]
+    st = vcs.pull(root)
+    assert (root / "a.yaml").read_text() == "2\n" and st["upstream"]
+
+
+def test_a_push_that_needs_a_password_fails_instead_of_waiting(tmp_path: Path) -> None:
+    root = tmp_path / "p"
+    root.mkdir()
+    vcs.init(root)
+    (root / "a").write_text("1")
+    vcs.commit(root, "one")
+    vcs.set_remote(root, "https://127.0.0.1:9/nobody.git")  # nothing listens there
+    with pytest.raises(vcs.GitError):
+        vcs.push(root)
+
+
+# ------------------------------------------------------------------ API
+
+
+def test_api_from_init_to_commit(tmp_path: Path) -> None:
+    root = tmp_path / "p"
+    root.mkdir()
+    with TestClient(create_app(root)) as c:
+        assert c.put("/api/flows", json=flows("a")).status_code == 200
+        st = c.get("/api/git").json()
+        assert st["repository"] is False and "log" in st
+        assert c.post("/api/git/init").json()["repository"] is True
+        assert c.post("/api/git/init").status_code == 409
+        assert c.post("/api/git/commit", json={"message": ""}).status_code == 422
+        assert c.post("/api/git/commit", json={}).status_code == 422
+        r = c.post("/api/git/commit", json={"message": "Flows"})
+        assert r.status_code == 200 and r.json()["subject"] == "Flows"
+        assert c.post("/api/git/commit", json={"message": "again"}).status_code == 409
+        st = c.get("/api/git").json()
+        assert st["changes"] == [] and [e["subject"] for e in st["log"]] == ["Flows"]
+        assert c.put("/api/git/remote", json={"url": "bad url"}).status_code == 422
+        assert c.post("/api/git/push").status_code == 409
+        files = sh(root, "ls-files").split()
+        assert "flows/main.yaml" in files and not any(f.startswith(("history/", "secrets", "auth")) for f in files)
+
+
+def test_api_autocommit_on_deploy(tmp_path: Path) -> None:
+    root = tmp_path / "p"
+    root.mkdir()
+    with TestClient(create_app(root)) as c:
+        c.post("/api/git/init")
+        assert c.put("/api/flows", json=flows("a")).status_code == 200
+        assert c.get("/api/git").json()["log"] == []  # off by default
+        assert c.put("/api/settings", json={"git_autocommit": True}).json()["git_autocommit"] is True
+        assert c.put("/api/flows", json=flows("a", "b")).status_code == 200
+        log = c.get("/api/git").json()["log"]
+        assert [e["subject"] for e in log] == ["Deploy"]
+        assert c.put("/api/flows", json=flows("a", "b")).status_code == 200  # nothing changed: no empty commit
+        assert len(c.get("/api/git").json()["log"]) == 1
+        assert c.post("/api/history/" + c.get("/api/history").json()["entries"][-1]["id"] + "/restore").status_code == 200
+        assert c.get("/api/git").json()["log"][0]["subject"].startswith("Deploy: restored the deploy of")
+
+
+def test_api_autocommit_outside_a_repository_says_nothing(tmp_path: Path) -> None:
+    with TestClient(create_app(tmp_path)) as c:
+        c.put("/api/settings", json={"git_autocommit": True})
+        assert c.put("/api/flows", json=flows("a")).status_code == 200
+
+
+def test_api_pull_runs_the_new_flows(tmp_path: Path) -> None:
+    bare = tmp_path / "remote.git"
+    subprocess.run(["git", "init", "-q", "--bare", "--initial-branch=main", str(bare)], check=True)
+    root = tmp_path / "p"
+    root.mkdir()
+    app = create_app(root)
+    with TestClient(app) as c:
+        c.post("/api/git/init")
+        assert c.put("/api/flows", json=flows("a")).status_code == 200
+        c.post("/api/git/commit", json={"message": "a"})
+        c.put("/api/git/remote", json={"url": str(bare)})
+        assert c.post("/api/git/push").status_code == 200
+
+        # another Wirefly adds a node and pushes
+        other = tmp_path / "other"
+        subprocess.run(["git", "clone", "-q", str(bare), str(other)], check=True)
+        with TestClient(create_app(other)) as o:
+            assert o.put("/api/flows", json=flows("a", "b")).status_code == 200
+        sh(other, "-c", "user.name=o", "-c", "user.email=o@o", "commit", "-qam", "add b")
+        sh(other, "add", "-A")
+        sh(other, "-c", "user.name=o", "-c", "user.email=o@o", "commit", "-qm", "rest", "--allow-empty")
+        sh(other, "push", "-q")
+
+        rev = app.state.runtime.rev
+        r = c.post("/api/git/pull").json()
+        assert r["deploy"]["rev"] == rev + 1 and "b" in app.state.runtime.nodes
+        assert [n["id"] for n in c.get("/api/flows").json()["tabs"][0]["nodes"]] == ["a", "b"]
+        assert c.get("/api/history").json()["entries"][0]["note"].startswith("pulled ")
+        assert "deploy" not in c.post("/api/git/pull").json()  # nothing new: nothing deployed again

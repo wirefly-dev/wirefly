@@ -4,6 +4,8 @@ export type PackUpdatesEvery = 'off' | '1h' | '6h' | '1d' | '7d';
 
 export interface ProjectSettings {
   pack_updates: PackUpdatesEvery;
+  /** commit the project to its git repository after each deploy */
+  git_autocommit: boolean;
 }
 
 export const EVERY_CHOICES: { id: PackUpdatesEvery; label: string }[] = [
