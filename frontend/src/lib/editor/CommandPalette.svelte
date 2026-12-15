@@ -10,6 +10,7 @@
     Database,
     FlaskConical,
     FolderGit2,
+    CirclePause,
     Maximize,
     Wand2,
     Plus,
@@ -33,6 +34,7 @@
   import { searchConfigs } from './configsearch';
   import { flows } from '../stores/flows.svelte';
   import { tests } from '../stores/tests.svelte';
+  import { debug } from '../stores/debugger.svelte';
   import { ui } from '../stores/ui.svelte';
   import { canvas } from './canvas';
   import { visibleTypes } from './palettefilter';
@@ -74,6 +76,29 @@
       icon: Database,
       run: inEditor(() => ((ui.sideTab = 'context'), (ui.sideOpen = true))),
     },
+    ...(flows.selected && flows.active.kind === 'flow'
+      ? ([
+          {
+            id: 'breakpoint',
+            group: 'Actions',
+            label: debug.breakpoints.has(flows.selected.id) ? 'Remove the breakpoint of the selected node' : 'Breakpoint on the selected node',
+            hint: 'F9',
+            icon: CirclePause,
+            run: inEditor(() => flows.selected && debug.toggle(flows.selected.id).catch(() => {})),
+          },
+        ] satisfies Cmd[])
+      : []),
+    ...(debug.breakpoints.size || debug.held.length
+      ? ([
+          {
+            id: 'nobreakpoints',
+            group: 'Actions',
+            label: 'Stop debugging: remove every breakpoint',
+            icon: CirclePause,
+            run: () => debug.clear().catch(() => {}),
+          },
+        ] satisfies Cmd[])
+      : []),
     {
       id: 'tests',
       group: 'Actions',

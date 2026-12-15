@@ -41,6 +41,7 @@ SAFE_GETS = {
     "/api/context/{scope}",  # reads the store; a flow or node with no context gets an empty stand-in
     "/api/tests",  # the Asserts' last verdicts; running them is a POST
     "/api/git",  # git status and log, with GIT_OPTIONAL_LOCKS=0: not even the index's stat cache is written
+    "/api/debugger",  # the breakpoints and the messages they hold
 }
 
 

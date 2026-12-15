@@ -280,7 +280,12 @@ class Node:
 
     # ---- runtime plumbing (not for node authors) ----
 
-    def _deliver(self, msg: Msg) -> None:
+    def _deliver(self, msg: Msg, source: str = "", *, held: bool = False) -> None:
+        """Queue a message for on_message. `source`: the node it comes from; `held`: let in by the debugger
+        (a breakpoint does not hold it again)."""
+        debugger = getattr(self._rt, "debugger", None)
+        if not held and debugger is not None and debugger.active and debugger.hold(self, msg, source):
+            return
         try:
             self._queue.put_nowait(msg)
         except asyncio.QueueFull:

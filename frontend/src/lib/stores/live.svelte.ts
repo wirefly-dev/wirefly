@@ -10,6 +10,7 @@ import { packUpdates, projectSettings } from './updates.svelte';
 import { updatesText, type ProjectSettings, type UpdatesSnapshot } from './packupdates';
 import { ui } from './ui.svelte';
 import { tests, type TestResult } from './tests.svelte';
+import { debug, type DebuggerState } from './debugger.svelte';
 import { auth } from './auth.svelte';
 import { addPoint, type History, type PointEvent } from '../dashboard/charts/history';
 
@@ -60,6 +61,7 @@ type Event =
   | { t: 'context'; scope: 'global' | 'flow' | 'node'; id: string }
   | ({ t: 'test' } & TestResult)
   | { t: 'tests'; running: boolean }
+  | ({ t: 'debugger' } & DebuggerState)
   | { t: 'ai-change'; id: string; tab: string; label: string; action: 'created' | 'updated' | 'deleted'; undo?: boolean }
   | { t: 'dashboard'; data: unknown }
   | { t: 'catalog' }
@@ -130,6 +132,7 @@ class Live {
         break;
       }
       case 'snapshot':
+        debug.load().catch(() => {}); // (re)connected: the breakpoints as the server has them
         this.status.clear();
         for (const [k, v] of Object.entries(ev.statuses)) this.status.set(k, v);
         this.values.clear();
@@ -171,6 +174,9 @@ class Live {
       }
       case 'tests':
         tests.running = ev.running;
+        break;
+      case 'debugger':
+        debug.apply(ev);
         break;
       case 'context':
         // what a node keeps changed: the Context tab reads it again if it shows it
