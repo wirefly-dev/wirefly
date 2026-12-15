@@ -9,6 +9,7 @@
     Workflow,
     Database,
     FlaskConical,
+    FolderGit2,
     Maximize,
     Wand2,
     Plus,
@@ -131,6 +132,13 @@
         ui.setView('editor');
         ui.historyOpen = true;
       },
+    },
+    {
+      id: 'git',
+      group: 'Actions',
+      label: 'Version control: commit, push, pull…',
+      icon: FolderGit2,
+      run: () => (ui.gitOpen = true),
     },
     {
       id: 'newsubflow',

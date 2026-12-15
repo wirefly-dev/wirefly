@@ -77,6 +77,8 @@ class UI {
   importOpen = $state(false);
   /** the deploy history dialog */
   historyOpen = $state(false);
+  /** the Version control dialog */
+  gitOpen = $state(false);
   /** the Manage palette dialog, open on this tab (null: closed) */
   manageTab = $state<'nodes' | 'install' | 'packs' | 'categories' | null>(null);
   settingsOpen = $state(false);
