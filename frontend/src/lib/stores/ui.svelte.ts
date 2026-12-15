@@ -73,6 +73,8 @@ class UI {
   kiosk = $state(readQuery().has('kiosk'));
   /** dashboard page asked for in the URL */
   routePage = $state(readQuery().get('page'));
+  /** `#/editor?node=<id>`: a link to a node, opened (then cleared) by the canvas */
+  routeNode = $state(readView() === 'editor' ? readQuery().get('node') : null);
   paletteOpen = $state(false);
   importOpen = $state(false);
   /** the deploy history dialog */
@@ -138,7 +140,13 @@ class UI {
       const q = readQuery();
       this.kiosk = q.has('kiosk');
       this.routePage = q.get('page');
+      if (this.view === 'editor' && q.get('node')) this.routeNode = q.get('node');
     });
+  }
+
+  /** the address of a node: `#/editor?node=<id>` (opens its tab, selects it, centres it) */
+  nodeLink(id: string): string {
+    return `${location.origin}${location.pathname}#/editor?node=${encodeURIComponent(id)}`;
   }
 
   setView(v: View) {

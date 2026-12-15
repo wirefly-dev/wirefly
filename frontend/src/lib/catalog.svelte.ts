@@ -248,7 +248,16 @@ export async function loadCatalog(): Promise<void> {
       icon: icons[dto.icon] ?? Box,
       config: { ...dto.config, properties: dto.config?.properties ?? {} },
     };
-    if (!icons[dto.icon]) pending.push(resolveIcon(dto.icon).then((c) => void (t.icon = c)));
+    // A new object once the icon is in: a `$derived(typeOf(...))` must see a change to redraw
+    if (!icons[dto.icon])
+      pending.push(
+        resolveIcon(dto.icon).then((icon) => {
+          if (nodeTypeMap[t.type] !== t) return; // the catalog was loaded again since
+          const withIcon = { ...t, icon };
+          nodeTypes[nodeTypes.indexOf(t)] = withIcon;
+          nodeTypeMap[t.type] = withIcon;
+        }),
+      );
     nodeTypes.push(t);
     nodeTypeMap[t.type] = t;
   }
