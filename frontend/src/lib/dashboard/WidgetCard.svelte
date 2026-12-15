@@ -9,6 +9,7 @@
   import SliderWidget from './widgets/SliderWidget.svelte';
   import TextWidget from './widgets/TextWidget.svelte';
   import GaugeWidget from './widgets/GaugeWidget.svelte';
+  import EnergyFlowWidget from './widgets/EnergyFlowWidget.svelte';
   import ChartWidget from './widgets/ChartWidget.svelte';
   import FlowWidget from './widgets/FlowWidget.svelte';
   import LightWidget from './widgets/LightWidget.svelte';
@@ -22,6 +23,7 @@
     slider: SliderWidget,
     text: TextWidget,
     gauge: GaugeWidget,
+    'energy-flow': EnergyFlowWidget,
     chart: ChartWidget,
     flow: FlowWidget,
     light: LightWidget,
