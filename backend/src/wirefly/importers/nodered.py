@@ -30,6 +30,7 @@ from typing import Any
 
 import regex
 
+from .. import cron as cronlib
 from ..nodes._seq import unescape
 from ..nodes.mqtt import check_broker
 from ..nodes.sequence import MAX_WAITING
@@ -743,8 +744,11 @@ class Converter:
             self.report.add("warning", m, f"extra properties {sorted(extra)} are not supported")
         cfg: dict[str, Any] = {"payload": text, "topic": str(m.get("topic") or props.get("topic", {}).get("v") or "")}
         if m.get("crontab"):
-            cfg["repeat"] = "cron"
-            self.report.add("warning", m, f"cron schedule {m['crontab']!r} is not supported yet")
+            try:
+                cfg["cron"] = cronlib.parse(str(m["crontab"])).text
+                cfg["repeat"] = "cron"
+            except cronlib.CronError as exc:
+                self.report.add("warning", m, f"cron schedule {str(m['crontab'])[:80]!r} cannot be read ({exc}): no repeat")
         elif str(m.get("repeat") or "").strip():
             cfg["repeat"] = "interval"
             try:
