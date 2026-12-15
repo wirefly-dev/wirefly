@@ -215,6 +215,9 @@ class Runtime:
         from .flowtests import FlowTests
 
         self.services["tests"] = FlowTests(self)  # Assert nodes report to it; the Tests tab runs them
+        from .debugger import Debugger
+
+        self.debugger = Debugger(self)  # breakpoints: messages held on their way into a node
         # called on every node error (e.g. the HTTP table answers pending requests with a 500)
         self.error_hooks: list[Callable[[Node, Exception, Msg | None], None]] = []
 
@@ -256,6 +259,7 @@ class Runtime:
             self.scope_tabs = expansion.tabs
             self.edge_alias = expansion.edges
             self.contexts.prune(expansion.tabs, new_defs)
+            self.debugger.prune(set(new_defs))
             # statuses of instances that could not be expanded (a subflow containing itself)
             for nid in [n for n in self.statuses if n not in new_defs and n not in expansion.errors]:
                 if self.statuses[nid].get("text", "").startswith("cannot expand"):
@@ -445,10 +449,12 @@ class Runtime:
             return
         for i, target in enumerate(targets):
             # the first receiver gets the original, others a copy (bytes are shared: immutable)
-            target._deliver(msg if i == 0 else copy.deepcopy(msg))
+            target._deliver(msg if i == 0 else copy.deepcopy(msg), node.id)
             key = (node.id, output, target.id)
             edge = self.edge_alias.get(key) or f"{node.id}:{output}->{target.id}"
             self.bus.emit({"t": "wire", "edge": edge, "msg": clean})
+        if self.debugger.active:
+            self.debugger.sent_out(node.id)
 
     def inject(self, node_id: str, msg: Msg | None = None) -> bool:
         """Trigger a node from outside (inject button)."""
@@ -582,7 +588,7 @@ class Runtime:
 
     def link_deliver(self, src: Node, target: Node, msg: Msg) -> None:
         """Queue `msg` into a link in. Queued, not called: a link loop must not recurse."""
-        target._deliver(msg)
+        target._deliver(msg, src.id)
         self.bus.emit({"t": "wire", "edge": f"link:{src.id}->{target.id}", "msg": sanitize(msg)})
 
     def link_return(self, src: Node, msg: Msg) -> None:

@@ -8,6 +8,7 @@
   import { serviceIn, SERVICE_OUT, type BNNode } from '../types';
   import { ENV_SLOT, dropEnvWiresOf, envHandleShown } from './connection';
   import { envDrag } from './envdrag.svelte';
+  import { debug } from '../stores/debugger.svelte';
 
   let { id, data, selected }: NodeProps<BNNode> = $props();
 
@@ -94,11 +95,16 @@
     class:instance={sub}
     class:port={data.type === 'subflow-in' || data.type === 'subflow-out'}
     class:off={data.disabled}
+    class:held={debug.heldAt(id) > 0}
     style="--cat: var(--cat-{t.category}, var(--cat-pack))"
     role="presentation"
     ondblclick={() => sub && flows.openSubflow(sub.id)}
     title={sub ? 'Double-click to edit the subflow' : undefined}
   >
+    {#if debug.breakpoints.has(id)}
+      <span class="bp" title="Breakpoint: messages arriving here are held (F9 to remove)" aria-label="Breakpoint"></span>
+    {/if}
+    {#if debug.heldAt(id) > 1}<span class="held-count" title="Messages held here">{debug.heldAt(id)}</span>{/if}
     {#if data.type === 'inject'}
       <!-- the click stops here: injecting must not select the node (the Console stays open on its messages) -->
       <button
@@ -448,5 +454,35 @@
   }
   .node.off .icon {
     filter: grayscale(1);
+  }
+  .bp {
+    position: absolute;
+    top: -5px;
+    left: -5px;
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--surface);
+    border-radius: 50%;
+    background: var(--danger);
+    z-index: 2;
+  }
+  .held-count {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    min-width: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #d18b00;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+    z-index: 2;
+  }
+  .node.held {
+    outline: 2px dashed #d18b00;
+    outline-offset: 3px;
   }
 </style>

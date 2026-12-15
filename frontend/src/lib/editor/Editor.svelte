@@ -9,6 +9,7 @@
   import ContextPanel from './ContextPanel.svelte';
   import TestsPanel from './TestsPanel.svelte';
   import { tests } from '../stores/tests.svelte';
+  import { debug } from '../stores/debugger.svelte';
   import { onMount } from 'svelte';
   import { live } from '../stores/live.svelte';
   import { flows } from '../stores/flows.svelte';
@@ -26,6 +27,7 @@
   // the Tests tab's count of failures shows before the tab is opened
   onMount(() => {
     tests.load().catch(() => {});
+    debug.load().catch(() => {});
   });
 
   // the right column is resized by dragging its left border (double-click: back to the default)

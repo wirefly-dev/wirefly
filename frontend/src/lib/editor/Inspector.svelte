@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { MousePointer2, LayoutDashboard, Copy, Trash2, ScrollText, BookOpen, Boxes, Pencil, Play, Plus, Power, PowerOff } from '@lucide/svelte';
+  import { debug } from '../stores/debugger.svelte';
+  import { MousePointer2, LayoutDashboard, Copy, Trash2, ScrollText, BookOpen, Boxes, Pencil, Play, Plus, Power, PowerOff, CirclePause } from '@lucide/svelte';
   import { live } from '../stores/live.svelte';
   import { consoleFilter } from '../stores/console.svelte';
   import { flows, canDisable } from '../stores/flows.svelte';
@@ -51,6 +52,16 @@
     </button>
     {#if node.data.type === 'inject' && !node.data.disabled}
       <button class="tool" title="Inject now" onclick={() => live.inject(node.id)}><Play size={14} /> Inject now</button>
+    {/if}
+    {#if !node.data.disabled && flows.active.kind === 'flow' && !ui.phone}
+      <button
+        class="tool"
+        class:on={debug.breakpoints.has(node.id)}
+        title={debug.breakpoints.has(node.id) ? 'Remove the breakpoint (F9)' : 'Breakpoint: hold the messages arriving here, to look at them and step (F9)'}
+        onclick={() => debug.toggle(node.id).catch((e) => live.toast(`Breakpoint: ${e instanceof Error ? e.message : e}`, 'error'))}
+      >
+        <CirclePause size={14} /> {debug.breakpoints.has(node.id) ? 'Breakpoint on' : 'Breakpoint'}
+      </button>
     {/if}
     {#if canDisable(node.data.type)}
       {#if node.data.disabled}

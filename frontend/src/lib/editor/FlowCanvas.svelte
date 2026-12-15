@@ -1,4 +1,6 @@
 <script lang="ts">
+  import HeldBar from './HeldBar.svelte';
+  import { debug } from '../stores/debugger.svelte';
   import {
     SvelteFlow,
     Background,
@@ -126,6 +128,11 @@
       tabMenu = null;
       edgeMenu = null;
       groupMenu = null;
+      return;
+    }
+    if (e.key === 'F9' && !typingIn(e.target) && flows.selected && flows.active.kind === 'flow') {
+      e.preventDefault();
+      debug.toggle(flows.selected.id).catch((err) => live.toast(`Breakpoint: ${err instanceof Error ? err.message : err}`, 'error'));
       return;
     }
     if (typingIn(e.target) || !(e.ctrlKey || e.metaKey)) return;
@@ -572,6 +579,7 @@
         {/if}
       </div>
     {/if}
+    <HeldBar />
   </div>
 </div>
 

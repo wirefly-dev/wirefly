@@ -466,6 +466,17 @@ class GitRemote(BaseModel):
     url: str = Field(max_length=2000)
 
 
+class Breakpoint(BaseModel):
+    on: bool
+
+
+class ContinueHeld(BaseModel):
+    """A held message goes on: as it was, or as `msg` (changed in the editor); `step`: hold what comes out next."""
+
+    msg: dict[str, Any] | None = None
+    step: bool = False
+
+
 class RunTests(BaseModel):
     """What POST /api/tests/run runs: one flow tab, or every tab."""
 
@@ -1203,6 +1214,45 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         if before != after:  # new commits: run what they hold
             st["deploy"] = await reload_from_disk(who(request), f"pulled {after[0]['short']} from git")
         return st
+
+    # ---- Debugger: breakpoints and the messages they hold --------------------
+    @app.get("/api/debugger")
+    async def debugger_state() -> dict[str, Any]:
+        return runtime.debugger.report()
+
+    @app.put("/api/debugger/breakpoints/{node_id}")
+    async def set_breakpoint(node_id: str, body: Breakpoint) -> dict[str, Any]:
+        if body.on and node_id not in runtime.defs:
+            raise HTTPException(404, f"no deployed node {node_id!r}: deploy it first")
+        runtime.debugger.set_breakpoint(node_id, body.on)
+        return runtime.debugger.report()
+
+    @app.delete("/api/debugger/breakpoints")
+    async def clear_breakpoints() -> dict[str, Any]:
+        """Every breakpoint removed; what they held goes on."""
+        runtime.debugger.clear()
+        return runtime.debugger.report()
+
+    @app.post("/api/debugger/held/{held_id}/continue")
+    async def continue_held(held_id: int, body: ContinueHeld | None = Body(None)) -> dict[str, Any]:
+        try:
+            runtime.debugger.release(held_id, body.msg if body else None, step=bool(body and body.step))
+        except KeyError as exc:
+            raise HTTPException(404, "this message is no longer held") from exc
+        return runtime.debugger.report()
+
+    @app.post("/api/debugger/held/{held_id}/drop")
+    async def drop_held(held_id: int) -> dict[str, Any]:
+        try:
+            runtime.debugger.drop(held_id)
+        except KeyError as exc:
+            raise HTTPException(404, "this message is no longer held") from exc
+        return runtime.debugger.report()
+
+    @app.post("/api/debugger/continue")
+    async def continue_all() -> dict[str, Any]:
+        runtime.debugger.release_all()
+        return runtime.debugger.report()
 
     # ---- endpoints created by "WebSocket" nodes in server mode --------------
     @app.websocket("/{path:path}")
