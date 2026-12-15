@@ -170,3 +170,90 @@ def test_cli_passes_when_every_assert_passes(tmp_path: Path) -> None:
     assert "1 passed, 0 failed" in r.stdout
     r = subprocess.run([sys.executable, "-m", "wirefly.cli", "test", str(root)], capture_output=True, text=True, timeout=60, cwd=tmp_path)
     assert r.returncode == 0
+
+
+COUNT = "def on_message(msg, send):\n    n = context.get('n', 0) + 1\n    context.set('n', n)\n    msg['payload'] = n\n    return msg\n"
+
+
+def counting() -> dict:
+    """A test that passes once after a deploy only: a counter that must say 1."""
+    return {
+        "tabs": [
+            {
+                "id": "count",
+                "label": "Count",
+                "nodes": [
+                    node("cin", "inject", payload="0", test=True),
+                    node("cnt", "function", code=COUNT),
+                    node("first", "assert", name="first message", expected="1", timeout=1),
+                    node("st", "status", y=30),
+                    node("stok", "assert", y=40, name="status seen", property="msg.status.text", check="exists", timeout=1),
+                ],
+                "edges": [
+                    {"source": "cin", "target": "cnt"},
+                    {"source": "cnt", "target": "first"},
+                    {"source": "st", "target": "stok"},
+                ],
+            },
+            {
+                "id": "other",
+                "label": "Other",
+                "nodes": [node("keep", "function", code=COUNT), node("kin", "inject", payload="0")],
+                "edges": [{"source": "kin", "target": "keep"}],
+            },
+        ]
+    }
+
+
+def test_fresh_run_starts_the_nodes_of_the_tested_tabs_again(tmp_path: Path) -> None:
+    with TestClient(create_app(tmp_path)) as c:
+        assert c.put("/api/flows", json=counting()).json()["errors"] == {}
+        rt = c.app.state.runtime
+        rt.contexts.node("keep").set("n", 5)  # a tab without Assert: left as it is
+        before = rt.nodes["keep"]
+        first = {r["name"]: r["state"] for r in c.post("/api/tests/run", json={}).json()["results"]}
+        assert first["first message"] == "pass"
+        # without a fresh start the counter goes on: 2
+        again = {r["name"]: r for r in c.post("/api/tests/run", json={}).json()["results"]}
+        assert again["first message"]["state"] == "fail" and "2" in again["first message"]["text"]
+        fresh = {r["name"]: r["state"] for r in c.post("/api/tests/run", json={"fresh": True}).json()["results"]}
+        assert fresh["first message"] == "pass"
+        assert rt.nodes["keep"] is before and rt.contexts.node("keep").get("n") == 5
+
+
+async def test_restart_starts_nodes_again_and_replays_statuses_to_status_nodes() -> None:
+    from wirefly.registry import default_registry
+    from wirefly.runtime import FlowDef, NodeDef, Runtime
+
+    rt = Runtime(default_registry())
+    inj = NodeDef("i", "inject", "f", {"repeat": "interval", "interval": 60}, wires=[["s"]])
+    st = NodeDef("w", "status", "f", {}, wires=[["d"]])
+    dbg = NodeDef("d", "debug", "f", {})
+    await rt.deploy([FlowDef("f", "F", [inj, st, dbg])])
+    old = rt.nodes["i"]
+    rt.contexts.node("i").set("x", 1)
+    rt.debug_log.clear()
+    errors = await rt.restart(["i", "w", "d", "missing"], clear_context=True)
+    assert errors == {}
+    assert rt.nodes["i"] is not old and rt.contexts.node("i").get("x") is None
+    assert rt.statuses["i"]["text"] == "every 60s"
+    # the Status node, started again, was told the inject's status even if it started first
+    assert any(e["kind"] == "debug" for e in rt.debug_log)
+    await rt.stop()
+
+
+def test_every_result_is_listed_however_many(tmp_path: Path) -> None:
+    from wirefly.events import MAX_ITEMS
+
+    n = MAX_ITEMS + 30
+    tab = {
+        "id": "many",
+        "label": "Many",
+        "nodes": [node("min", "inject", payload="1", test=True)] + [node(f"a{i}", "assert", y=i, name=f"a{i}", expected="1") for i in range(n)],
+        "edges": [{"source": "min", "target": f"a{i}"} for i in range(n)],
+    }
+    with TestClient(create_app(tmp_path)) as c:
+        assert c.put("/api/flows", json={"tabs": [tab]}).json()["errors"] == {}
+        assert len(c.get("/api/tests").json()["results"]) == n
+        report = c.post("/api/tests/run", json={}).json()
+        assert len(report["results"]) == n and report["summary"]["pass"] == n

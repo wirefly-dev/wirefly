@@ -1,9 +1,10 @@
-"""The project examples/tests checks the nodes end to end: every check of its flows must pass.
+"""The project examples/tests checks the nodes end to end: every Assert of its flows must pass.
 
-Each check is a small flow that runs once at deploy: an inject, the node(s) under test, a Function
-comparing the result with what is expected (status "as expected" when it matches) and a Light on the
-"Tests" dashboard page; the tab Summary counts them. Open the project to see them:
-`wirefly run ../examples/tests` (with an MQTT broker on localhost:1883 for the tab MQTT).
+Each check is a small flow: an inject marked Test input, the node(s) under test, a Function comparing
+the result with what is expected (status "as expected" when it matches), an Assert giving the verdict
+and a Light on the "Tests" dashboard page; the tab Summary counts them. Here they run as the editor's
+Tests tab runs them. Open the project to see them: `uv run python scripts/node_tests/run.py`, then
+Tests › Run all (with an MQTT broker on localhost:1883 for the tab MQTT, which run.py starts).
 
 The project is generated: edit backend/scripts/node_tests/cases.py, then run
 `uv run python scripts/node_tests/build.py`.
@@ -23,6 +24,7 @@ from pathlib import Path
 import pytest
 import uvicorn
 
+from wirefly.flowtests import tests_of as flow_tests_of  # not named test*: pytest would collect it
 from wirefly.registry import default_registry
 from wirefly.server import create_app
 
@@ -71,23 +73,24 @@ async def test_every_check_of_the_test_project_passes(tmp_path: Path, monkeypatc
             assert not serving.done(), serving.exception()
             await asyncio.sleep(0.05)
         rt = app.state.runtime
-        checks = sorted(n.id for n in rt.nodes.values() if n.type == "function" and n.id.endswith("-check"))
-        skipped = [] if _can_ping() else [c for c in checks if c.startswith("ping-")]
-        checks = [c for c in checks if c not in skipped]
-        assert len(checks) >= 150, checks
-
-        def ok(c: str) -> bool:
-            return (rt.statuses.get(c) or {}).get("text") == "as expected"
-
-        loop = asyncio.get_running_loop()
-        deadline = loop.time() + TIMEOUT
-        while loop.time() < deadline and not all(ok(c) for c in checks):
-            await asyncio.sleep(0.1)
-        failed = {c: rt.statuses.get(c) for c in checks if not ok(c)}
-        assert not failed, "checks not as expected:\n" + "\n".join(f"  {c}: {s}" for c, s in failed.items())
+        report = await flow_tests_of(rt).run(max_wait=TIMEOUT)
+        rows = report["results"]
+        skipped = [] if _can_ping() else [r for r in rows if r["tab"] == "ping"]
+        rows = [r for r in rows if r not in skipped]
+        assert len(rows) >= 150, len(rows)
+        failed = [r for r in rows if r["state"] != "pass"]
+        checks = {n.id: rt.statuses.get(n.id) for n in rt.nodes.values() if n.id.endswith("-check")}
+        assert not failed, "checks that failed:\n" + "\n".join(
+            f"  {r['tab']} · {r['name']}: {r['state']} {r['text']} — {checks.get(r['node'].removesuffix('-assert') + '-check')}"
+            for r in failed
+        )
         if not skipped:  # the Summary tab counted every check through the link channel
             await asyncio.sleep(0.3)
             assert (rt.statuses.get("summary-count") or {}).get("color") == "green", rt.statuses.get("summary-count")
+        # a second run, with fresh nodes, passes again (counters, filters "on change", contexts start over)
+        again = await flow_tests_of(rt).run(max_wait=TIMEOUT, fresh=True)
+        failed = [r for r in again["results"] if r["state"] != "pass" and not (skipped and r["tab"] == "ping")]
+        assert not failed, "after a fresh start:\n" + "\n".join(f"  {r['tab']} · {r['name']}: {r['text']}" for r in failed)
     finally:
         server.should_exit = True
         await serving

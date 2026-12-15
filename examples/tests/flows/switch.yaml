@@ -11,14 +11,14 @@ nodes:
   wires: []
 - id: switch-results
   type: debug
-  x: 1840
+  x: 2070
   y: -90
   config:
     name: Results
   wires: []
 - id: switch-report
   type: link-out
-  x: 2070
+  x: 2300
   y: -90
   config:
     name: to the summary
@@ -30,7 +30,7 @@ nodes:
   y: 0
   config:
     name: Greater than
-    once: true
+    test: true
     payload: 'null'
   wires: [[switch-greater-than-feed]]
 - id: switch-greater-than-feed
@@ -74,10 +74,21 @@ nodes:
     name: 'check: Greater than'
     code:
       $file: switch/switch-greater-than-check.py
-  wires: [[switch-greater-than-light, switch-results, switch-report]]
+  wires: [[switch-greater-than-assert, switch-greater-than-light, switch-results, switch-report]]
+- id: switch-greater-than-assert
+  type: assert
+  x: 1840
+  y: 35
+  config:
+    name: Greater than
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: switch-greater-than-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 0
   config:
     name: Greater than
@@ -91,7 +102,7 @@ nodes:
   y: 160
   config:
     name: At least, numeric text
-    once: true
+    test: true
     payload: 'null'
   wires: [[switch-at-least-numeric-text-feed]]
 - id: switch-at-least-numeric-text-feed
@@ -136,10 +147,21 @@ nodes:
     name: 'check: At least, numeric text'
     code:
       $file: switch/switch-at-least-numeric-text-check.py
-  wires: [[switch-at-least-numeric-text-light, switch-results, switch-report]]
+  wires: [[switch-at-least-numeric-text-assert, switch-at-least-numeric-text-light, switch-results, switch-report]]
+- id: switch-at-least-numeric-text-assert
+  type: assert
+  x: 1840
+  y: 195
+  config:
+    name: At least, numeric text
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: switch-at-least-numeric-text-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 160
   config:
     name: At least, numeric text
@@ -153,7 +175,7 @@ nodes:
   y: 320
   config:
     name: Less than
-    once: true
+    test: true
     payload: 'null'
   wires: [[switch-less-than-feed]]
 - id: switch-less-than-feed
@@ -199,10 +221,21 @@ nodes:
     name: 'check: Less than'
     code:
       $file: switch/switch-less-than-check.py
-  wires: [[switch-less-than-light, switch-results, switch-report]]
+  wires: [[switch-less-than-assert, switch-less-than-light, switch-results, switch-report]]
+- id: switch-less-than-assert
+  type: assert
+  x: 1840
+  y: 355
+  config:
+    name: Less than
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: switch-less-than-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 320
   config:
     name: Less than
@@ -216,7 +249,7 @@ nodes:
   y: 480
   config:
     name: Text equals
-    once: true
+    test: true
     payload: 'null'
   wires: [[switch-text-equals-feed]]
 - id: switch-text-equals-feed
@@ -262,10 +295,21 @@ nodes:
     name: 'check: Text equals'
     code:
       $file: switch/switch-text-equals-check.py
-  wires: [[switch-text-equals-light, switch-results, switch-report]]
+  wires: [[switch-text-equals-assert, switch-text-equals-light, switch-results, switch-report]]
+- id: switch-text-equals-assert
+  type: assert
+  x: 1840
+  y: 515
+  config:
+    name: Text equals
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: switch-text-equals-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 480
   config:
     name: Text equals
@@ -279,7 +323,7 @@ nodes:
   y: 640
   config:
     name: Numbers equal
-    once: true
+    test: true
     payload: 'null'
   wires: [[switch-numbers-equal-feed]]
 - id: switch-numbers-equal-feed
@@ -325,10 +369,21 @@ nodes:
     name: 'check: Numbers equal'
     code:
       $file: switch/switch-numbers-equal-check.py
-  wires: [[switch-numbers-equal-light, switch-results, switch-report]]
+  wires: [[switch-numbers-equal-assert, switch-numbers-equal-light, switch-results, switch-report]]
+- id: switch-numbers-equal-assert
+  type: assert
+  x: 1840
+  y: 675
+  config:
+    name: Numbers equal
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: switch-numbers-equal-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 640
   config:
     name: Numbers equal
@@ -342,7 +397,7 @@ nodes:
   y: 800
   config:
     name: Not equal matches a missing property
-    once: true
+    test: true
     payload: 'null'
   wires: [[switch-not-equal-matches-a-missing-property-feed]]
 - id: switch-not-equal-matches-a-missing-property-feed
@@ -389,10 +444,22 @@ nodes:
     name: 'check: Not equal matches a missing property'
     code:
       $file: switch/switch-not-equal-matches-a-missing-property-check.py
-  wires: [[switch-not-equal-matches-a-missing-property-light, switch-results, switch-report]]
+  wires: [[switch-not-equal-matches-a-missing-property-assert, switch-not-equal-matches-a-missing-property-light,
+      switch-results, switch-report]]
+- id: switch-not-equal-matches-a-missing-property-assert
+  type: assert
+  x: 1840
+  y: 835
+  config:
+    name: Not equal matches a missing property
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: switch-not-equal-matches-a-missing-property-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 800
   config:
     name: Not equal matches a missing property
@@ -406,7 +473,7 @@ nodes:
   y: 960
   config:
     name: Contains
-    once: true
+    test: true
     payload: 'null'
   wires: [[switch-contains-feed]]
 - id: switch-contains-feed
@@ -452,10 +519,21 @@ nodes:
     name: 'check: Contains'
     code:
       $file: switch/switch-contains-check.py
-  wires: [[switch-contains-light, switch-results, switch-report]]
+  wires: [[switch-contains-assert, switch-contains-light, switch-results, switch-report]]
+- id: switch-contains-assert
+  type: assert
+  x: 1840
+  y: 995
+  config:
+    name: Contains
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: switch-contains-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 960
   config:
     name: Contains
@@ -469,7 +547,7 @@ nodes:
   y: 1120
   config:
     name: Regular expression
-    once: true
+    test: true
     payload: 'null'
   wires: [[switch-regular-expression-feed]]
 - id: switch-regular-expression-feed
@@ -515,10 +593,21 @@ nodes:
     name: 'check: Regular expression'
     code:
       $file: switch/switch-regular-expression-check.py
-  wires: [[switch-regular-expression-light, switch-results, switch-report]]
+  wires: [[switch-regular-expression-assert, switch-regular-expression-light, switch-results, switch-report]]
+- id: switch-regular-expression-assert
+  type: assert
+  x: 1840
+  y: 1155
+  config:
+    name: Regular expression
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: switch-regular-expression-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1120
   config:
     name: Regular expression
@@ -532,7 +621,7 @@ nodes:
   y: 1280
   config:
     name: Text never compares as a number
-    once: true
+    test: true
     payload: 'null'
   wires: [[switch-text-never-compares-as-a-number-feed]]
 - id: switch-text-never-compares-as-a-number-feed
@@ -577,10 +666,22 @@ nodes:
     name: 'check: Text never compares as a number'
     code:
       $file: switch/switch-text-never-compares-as-a-number-check.py
-  wires: [[switch-text-never-compares-as-a-number-light, switch-results, switch-report]]
+  wires: [[switch-text-never-compares-as-a-number-assert, switch-text-never-compares-as-a-number-light,
+      switch-results, switch-report]]
+- id: switch-text-never-compares-as-a-number-assert
+  type: assert
+  x: 1840
+  y: 1315
+  config:
+    name: Text never compares as a number
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: switch-text-never-compares-as-a-number-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1280
   config:
     name: Text never compares as a number
@@ -594,7 +695,7 @@ nodes:
   y: 1440
   config:
     name: Without otherwise
-    once: true
+    test: true
     payload: 'null'
   wires: [[switch-without-otherwise-feed]]
 - id: switch-without-otherwise-feed
@@ -639,10 +740,21 @@ nodes:
     name: 'check: Without otherwise'
     code:
       $file: switch/switch-without-otherwise-check.py
-  wires: [[switch-without-otherwise-light, switch-results, switch-report]]
+  wires: [[switch-without-otherwise-assert, switch-without-otherwise-light, switch-results, switch-report]]
+- id: switch-without-otherwise-assert
+  type: assert
+  x: 1840
+  y: 1475
+  config:
+    name: Without otherwise
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: switch-without-otherwise-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1440
   config:
     name: Without otherwise
@@ -656,7 +768,7 @@ nodes:
   y: 1600
   config:
     name: Rule on the topic
-    once: true
+    test: true
     payload: 'null'
   wires: [[switch-rule-on-the-topic-feed]]
 - id: switch-rule-on-the-topic-feed
@@ -703,10 +815,21 @@ nodes:
     name: 'check: Rule on the topic'
     code:
       $file: switch/switch-rule-on-the-topic-check.py
-  wires: [[switch-rule-on-the-topic-light, switch-results, switch-report]]
+  wires: [[switch-rule-on-the-topic-assert, switch-rule-on-the-topic-light, switch-results, switch-report]]
+- id: switch-rule-on-the-topic-assert
+  type: assert
+  x: 1840
+  y: 1635
+  config:
+    name: Rule on the topic
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: switch-rule-on-the-topic-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1600
   config:
     name: Rule on the topic

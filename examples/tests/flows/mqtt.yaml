@@ -11,14 +11,14 @@ nodes:
   wires: []
 - id: mqtt-results
   type: debug
-  x: 1840
+  x: 2070
   y: -90
   config:
     name: Results
   wires: []
 - id: mqtt-report
   type: link-out
-  x: 2070
+  x: 2300
   y: -90
   config:
     name: to the summary
@@ -30,7 +30,7 @@ nodes:
   y: 0
   config:
     name: Text
-    once: true
+    test: true
     payload: 'null'
   wires: [[mqtt-text-feed]]
 - id: mqtt-text-feed
@@ -68,10 +68,21 @@ nodes:
     name: 'check: Text'
     code:
       $file: mqtt/mqtt-text-check.py
-  wires: [[mqtt-text-light, mqtt-results, mqtt-report]]
+  wires: [[mqtt-text-assert, mqtt-text-light, mqtt-results, mqtt-report]]
+- id: mqtt-text-assert
+  type: assert
+  x: 1840
+  y: 35
+  config:
+    name: Text
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 11.0
+  wires: []
 - id: mqtt-text-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 0
   config:
     name: Text
@@ -85,7 +96,7 @@ nodes:
   y: 160
   config:
     name: Number
-    once: true
+    test: true
     payload: 'null'
   wires: [[mqtt-number-feed]]
 - id: mqtt-number-feed
@@ -123,10 +134,21 @@ nodes:
     name: 'check: Number'
     code:
       $file: mqtt/mqtt-number-check.py
-  wires: [[mqtt-number-light, mqtt-results, mqtt-report]]
+  wires: [[mqtt-number-assert, mqtt-number-light, mqtt-results, mqtt-report]]
+- id: mqtt-number-assert
+  type: assert
+  x: 1840
+  y: 195
+  config:
+    name: Number
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 11.0
+  wires: []
 - id: mqtt-number-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 160
   config:
     name: Number
@@ -140,7 +162,7 @@ nodes:
   y: 320
   config:
     name: JSON object
-    once: true
+    test: true
     payload: 'null'
   wires: [[mqtt-json-object-feed]]
 - id: mqtt-json-object-feed
@@ -178,10 +200,21 @@ nodes:
     name: 'check: JSON object'
     code:
       $file: mqtt/mqtt-json-object-check.py
-  wires: [[mqtt-json-object-light, mqtt-results, mqtt-report]]
+  wires: [[mqtt-json-object-assert, mqtt-json-object-light, mqtt-results, mqtt-report]]
+- id: mqtt-json-object-assert
+  type: assert
+  x: 1840
+  y: 355
+  config:
+    name: JSON object
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 11.0
+  wires: []
 - id: mqtt-json-object-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 320
   config:
     name: JSON object
@@ -195,7 +228,7 @@ nodes:
   y: 480
   config:
     name: Text output
-    once: true
+    test: true
     payload: 'null'
   wires: [[mqtt-text-output-feed]]
 - id: mqtt-text-output-feed
@@ -234,10 +267,21 @@ nodes:
     name: 'check: Text output'
     code:
       $file: mqtt/mqtt-text-output-check.py
-  wires: [[mqtt-text-output-light, mqtt-results, mqtt-report]]
+  wires: [[mqtt-text-output-assert, mqtt-text-output-light, mqtt-results, mqtt-report]]
+- id: mqtt-text-output-assert
+  type: assert
+  x: 1840
+  y: 515
+  config:
+    name: Text output
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 11.0
+  wires: []
 - id: mqtt-text-output-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 480
   config:
     name: Text output
@@ -251,7 +295,7 @@ nodes:
   y: 640
   config:
     name: Topic wildcard
-    once: true
+    test: true
     payload: 'null'
   wires: [[mqtt-topic-wildcard-feed]]
 - id: mqtt-topic-wildcard-feed
@@ -289,10 +333,21 @@ nodes:
     name: 'check: Topic wildcard'
     code:
       $file: mqtt/mqtt-topic-wildcard-check.py
-  wires: [[mqtt-topic-wildcard-light, mqtt-results, mqtt-report]]
+  wires: [[mqtt-topic-wildcard-assert, mqtt-topic-wildcard-light, mqtt-results, mqtt-report]]
+- id: mqtt-topic-wildcard-assert
+  type: assert
+  x: 1840
+  y: 675
+  config:
+    name: Topic wildcard
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 11.0
+  wires: []
 - id: mqtt-topic-wildcard-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 640
   config:
     name: Topic wildcard
@@ -306,7 +361,7 @@ nodes:
   y: 800
   config:
     name: Multi-level wildcard
-    once: true
+    test: true
     payload: 'null'
   wires: [[mqtt-multi-level-wildcard-feed]]
 - id: mqtt-multi-level-wildcard-feed
@@ -344,10 +399,21 @@ nodes:
     name: 'check: Multi-level wildcard'
     code:
       $file: mqtt/mqtt-multi-level-wildcard-check.py
-  wires: [[mqtt-multi-level-wildcard-light, mqtt-results, mqtt-report]]
+  wires: [[mqtt-multi-level-wildcard-assert, mqtt-multi-level-wildcard-light, mqtt-results, mqtt-report]]
+- id: mqtt-multi-level-wildcard-assert
+  type: assert
+  x: 1840
+  y: 835
+  config:
+    name: Multi-level wildcard
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 11.0
+  wires: []
 - id: mqtt-multi-level-wildcard-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 800
   config:
     name: Multi-level wildcard

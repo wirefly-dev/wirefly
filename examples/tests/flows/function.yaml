@@ -11,14 +11,14 @@ nodes:
   wires: []
 - id: function-results
   type: debug
-  x: 1840
+  x: 2070
   y: -90
   config:
     name: Results
   wires: []
 - id: function-report
   type: link-out
-  x: 2070
+  x: 2300
   y: -90
   config:
     name: to the summary
@@ -30,7 +30,7 @@ nodes:
   y: 0
   config:
     name: Return the message
-    once: true
+    test: true
     payload: '21'
   wires: [[function-return-the-message-n0]]
 - id: function-return-the-message-n0
@@ -49,10 +49,21 @@ nodes:
     name: 'check: Return the message'
     code:
       $file: function/function-return-the-message-check.py
-  wires: [[function-return-the-message-light, function-results, function-report]]
+  wires: [[function-return-the-message-assert, function-return-the-message-light, function-results, function-report]]
+- id: function-return-the-message-assert
+  type: assert
+  x: 1840
+  y: 35
+  config:
+    name: Return the message
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: function-return-the-message-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 0
   config:
     name: Return the message
@@ -66,7 +77,7 @@ nodes:
   y: 90
   config:
     name: Async code
-    once: true
+    test: true
     payload: '0'
   wires: [[function-async-code-n0]]
 - id: function-async-code-n0
@@ -85,10 +96,21 @@ nodes:
     name: 'check: Async code'
     code:
       $file: function/function-async-code-check.py
-  wires: [[function-async-code-light, function-results, function-report]]
+  wires: [[function-async-code-assert, function-async-code-light, function-results, function-report]]
+- id: function-async-code-assert
+  type: assert
+  x: 1840
+  y: 125
+  config:
+    name: Async code
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: function-async-code-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 90
   config:
     name: Async code
@@ -102,7 +124,7 @@ nodes:
   y: 180
   config:
     name: send() to output 2
-    once: true
+    test: true
     payload: '"x"'
   wires: [[function-send-to-output-2-n0]]
 - id: function-send-to-output-2-tag0
@@ -140,10 +162,21 @@ nodes:
     name: 'check: send() to output 2'
     code:
       $file: function/function-send-to-output-2-check.py
-  wires: [[function-send-to-output-2-light, function-results, function-report]]
+  wires: [[function-send-to-output-2-assert, function-send-to-output-2-light, function-results, function-report]]
+- id: function-send-to-output-2-assert
+  type: assert
+  x: 1840
+  y: 215
+  config:
+    name: send() to output 2
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: function-send-to-output-2-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 180
   config:
     name: send() to output 2
@@ -157,7 +190,7 @@ nodes:
   y: 340
   config:
     name: Return a list per output
-    once: true
+    test: true
     payload: '0'
   wires: [[function-return-a-list-per-output-n0]]
 - id: function-return-a-list-per-output-tag0
@@ -204,10 +237,22 @@ nodes:
     name: 'check: Return a list per output'
     code:
       $file: function/function-return-a-list-per-output-check.py
-  wires: [[function-return-a-list-per-output-light, function-results, function-report]]
+  wires: [[function-return-a-list-per-output-assert, function-return-a-list-per-output-light, function-results,
+      function-report]]
+- id: function-return-a-list-per-output-assert
+  type: assert
+  x: 1840
+  y: 375
+  config:
+    name: Return a list per output
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: function-return-a-list-per-output-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 340
   config:
     name: Return a list per output
@@ -221,7 +266,7 @@ nodes:
   y: 570
   config:
     name: Return None sends nothing
-    once: true
+    test: true
     payload: 'null'
   wires: [[function-return-none-sends-nothing-feed]]
 - id: function-return-none-sends-nothing-feed
@@ -249,10 +294,22 @@ nodes:
     name: 'check: Return None sends nothing'
     code:
       $file: function/function-return-none-sends-nothing-check.py
-  wires: [[function-return-none-sends-nothing-light, function-results, function-report]]
+  wires: [[function-return-none-sends-nothing-assert, function-return-none-sends-nothing-light, function-results,
+      function-report]]
+- id: function-return-none-sends-nothing-assert
+  type: assert
+  x: 1840
+  y: 605
+  config:
+    name: Return None sends nothing
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: function-return-none-sends-nothing-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 570
   config:
     name: Return None sends nothing
@@ -266,7 +323,7 @@ nodes:
   y: 660
   config:
     name: Context keeps a total
-    once: true
+    test: true
     payload: 'null'
   wires: [[function-context-keeps-a-total-feed]]
 - id: function-context-keeps-a-total-feed
@@ -294,10 +351,22 @@ nodes:
     name: 'check: Context keeps a total'
     code:
       $file: function/function-context-keeps-a-total-check.py
-  wires: [[function-context-keeps-a-total-light, function-results, function-report]]
+  wires: [[function-context-keeps-a-total-assert, function-context-keeps-a-total-light, function-results,
+      function-report]]
+- id: function-context-keeps-a-total-assert
+  type: assert
+  x: 1840
+  y: 695
+  config:
+    name: Context keeps a total
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: function-context-keeps-a-total-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 660
   config:
     name: Context keeps a total
@@ -311,7 +380,7 @@ nodes:
   y: 750
   config:
     name: Flow context is shared
-    once: true
+    test: true
     payload: '5'
   wires: [[function-flow-context-is-shared-n0]]
 - id: function-flow-context-is-shared-n0
@@ -338,10 +407,22 @@ nodes:
     name: 'check: Flow context is shared'
     code:
       $file: function/function-flow-context-is-shared-check.py
-  wires: [[function-flow-context-is-shared-light, function-results, function-report]]
+  wires: [[function-flow-context-is-shared-assert, function-flow-context-is-shared-light, function-results,
+      function-report]]
+- id: function-flow-context-is-shared-assert
+  type: assert
+  x: 1840
+  y: 785
+  config:
+    name: Flow context is shared
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: function-flow-context-is-shared-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 750
   config:
     name: Flow context is shared
@@ -355,7 +436,7 @@ nodes:
   y: 840
   config:
     name: Global context is shared
-    once: true
+    test: true
     payload: '0'
   wires: [[function-global-context-is-shared-n0]]
 - id: function-global-context-is-shared-n0
@@ -382,10 +463,22 @@ nodes:
     name: 'check: Global context is shared'
     code:
       $file: function/function-global-context-is-shared-check.py
-  wires: [[function-global-context-is-shared-light, function-results, function-report]]
+  wires: [[function-global-context-is-shared-assert, function-global-context-is-shared-light, function-results,
+      function-report]]
+- id: function-global-context-is-shared-assert
+  type: assert
+  x: 1840
+  y: 875
+  config:
+    name: Global context is shared
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: function-global-context-is-shared-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 840
   config:
     name: Global context is shared
@@ -399,7 +492,7 @@ nodes:
   y: 930
   config:
     name: on_start runs first
-    once: true
+    test: true
     payload: '0'
   wires: [[function-on-start-runs-first-n0]]
 - id: function-on-start-runs-first-n0
@@ -418,10 +511,22 @@ nodes:
     name: 'check: on_start runs first'
     code:
       $file: function/function-on-start-runs-first-check.py
-  wires: [[function-on-start-runs-first-light, function-results, function-report]]
+  wires: [[function-on-start-runs-first-assert, function-on-start-runs-first-light, function-results,
+      function-report]]
+- id: function-on-start-runs-first-assert
+  type: assert
+  x: 1840
+  y: 965
+  config:
+    name: on_start runs first
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: function-on-start-runs-first-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 930
   config:
     name: on_start runs first
@@ -435,7 +540,7 @@ nodes:
   y: 1020
   config:
     name: An exception is caught
-    once: true
+    test: true
     payload: 'null'
   wires: [[function-an-exception-is-caught-bad]]
 - id: function-an-exception-is-caught-bad
@@ -463,10 +568,22 @@ nodes:
     name: 'check: An exception is caught'
     code:
       $file: function/function-an-exception-is-caught-check.py
-  wires: [[function-an-exception-is-caught-light, function-results, function-report]]
+  wires: [[function-an-exception-is-caught-assert, function-an-exception-is-caught-light, function-results,
+      function-report]]
+- id: function-an-exception-is-caught-assert
+  type: assert
+  x: 1840
+  y: 1055
+  config:
+    name: An exception is caught
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: function-an-exception-is-caught-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1020
   config:
     name: An exception is caught

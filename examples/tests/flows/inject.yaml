@@ -11,14 +11,14 @@ nodes:
   wires: []
 - id: inject-results
   type: debug
-  x: 1840
+  x: 2070
   y: -90
   config:
     name: Results
   wires: []
 - id: inject-report
   type: link-out
-  x: 2070
+  x: 2300
   y: -90
   config:
     name: to the summary
@@ -30,7 +30,7 @@ nodes:
   y: 0
   config:
     name: Number payload
-    once: true
+    test: true
     payload: '42'
   wires: [[inject-number-payload-check]]
 - id: inject-number-payload-check
@@ -41,10 +41,21 @@ nodes:
     name: 'check: Number payload'
     code:
       $file: inject/inject-number-payload-check.py
-  wires: [[inject-number-payload-light, inject-results, inject-report]]
+  wires: [[inject-number-payload-assert, inject-number-payload-light, inject-results, inject-report]]
+- id: inject-number-payload-assert
+  type: assert
+  x: 1840
+  y: 35
+  config:
+    name: Number payload
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: inject-number-payload-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 0
   config:
     name: Number payload
@@ -58,7 +69,7 @@ nodes:
   y: 90
   config:
     name: Object payload
-    once: true
+    test: true
     payload: '{"a": [1, true, null]}'
   wires: [[inject-object-payload-check]]
 - id: inject-object-payload-check
@@ -69,10 +80,21 @@ nodes:
     name: 'check: Object payload'
     code:
       $file: inject/inject-object-payload-check.py
-  wires: [[inject-object-payload-light, inject-results, inject-report]]
+  wires: [[inject-object-payload-assert, inject-object-payload-light, inject-results, inject-report]]
+- id: inject-object-payload-assert
+  type: assert
+  x: 1840
+  y: 125
+  config:
+    name: Object payload
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: inject-object-payload-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 90
   config:
     name: Object payload
@@ -86,7 +108,7 @@ nodes:
   y: 180
   config:
     name: Text that is not JSON
-    once: true
+    test: true
     payload: hello world
   wires: [[inject-text-that-is-not-json-check]]
 - id: inject-text-that-is-not-json-check
@@ -97,10 +119,21 @@ nodes:
     name: 'check: Text that is not JSON'
     code:
       $file: inject/inject-text-that-is-not-json-check.py
-  wires: [[inject-text-that-is-not-json-light, inject-results, inject-report]]
+  wires: [[inject-text-that-is-not-json-assert, inject-text-that-is-not-json-light, inject-results, inject-report]]
+- id: inject-text-that-is-not-json-assert
+  type: assert
+  x: 1840
+  y: 215
+  config:
+    name: Text that is not JSON
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: inject-text-that-is-not-json-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 180
   config:
     name: Text that is not JSON
@@ -114,7 +147,7 @@ nodes:
   y: 270
   config:
     name: Boolean payload
-    once: true
+    test: true
     payload: 'false'
   wires: [[inject-boolean-payload-check]]
 - id: inject-boolean-payload-check
@@ -125,10 +158,21 @@ nodes:
     name: 'check: Boolean payload'
     code:
       $file: inject/inject-boolean-payload-check.py
-  wires: [[inject-boolean-payload-light, inject-results, inject-report]]
+  wires: [[inject-boolean-payload-assert, inject-boolean-payload-light, inject-results, inject-report]]
+- id: inject-boolean-payload-assert
+  type: assert
+  x: 1840
+  y: 305
+  config:
+    name: Boolean payload
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: inject-boolean-payload-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 270
   config:
     name: Boolean payload
@@ -142,7 +186,7 @@ nodes:
   y: 360
   config:
     name: Topic
-    once: true
+    test: true
     payload: '1'
     topic: home/kitchen
   wires: [[inject-topic-check]]
@@ -154,10 +198,21 @@ nodes:
     name: 'check: Topic'
     code:
       $file: inject/inject-topic-check.py
-  wires: [[inject-topic-light, inject-results, inject-report]]
+  wires: [[inject-topic-assert, inject-topic-light, inject-results, inject-report]]
+- id: inject-topic-assert
+  type: assert
+  x: 1840
+  y: 395
+  config:
+    name: Topic
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: inject-topic-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 360
   config:
     name: Topic
@@ -171,7 +226,7 @@ nodes:
   y: 450
   config:
     name: Timestamp is now
-    once: true
+    test: true
   wires: [[inject-timestamp-is-now-check]]
 - id: inject-timestamp-is-now-check
   type: function
@@ -181,10 +236,21 @@ nodes:
     name: 'check: Timestamp is now'
     code:
       $file: inject/inject-timestamp-is-now-check.py
-  wires: [[inject-timestamp-is-now-light, inject-results, inject-report]]
+  wires: [[inject-timestamp-is-now-assert, inject-timestamp-is-now-light, inject-results, inject-report]]
+- id: inject-timestamp-is-now-assert
+  type: assert
+  x: 1840
+  y: 485
+  config:
+    name: Timestamp is now
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: inject-timestamp-is-now-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 450
   config:
     name: Timestamp is now
@@ -198,6 +264,7 @@ nodes:
   y: 540
   config:
     name: Repeat at an interval
+    test: true
     payload: '"tick"'
     repeat: interval
     interval: 0.2
@@ -210,10 +277,21 @@ nodes:
     name: 'check: Repeat at an interval'
     code:
       $file: inject/inject-repeat-at-an-interval-check.py
-  wires: [[inject-repeat-at-an-interval-light, inject-results, inject-report]]
+  wires: [[inject-repeat-at-an-interval-assert, inject-repeat-at-an-interval-light, inject-results, inject-report]]
+- id: inject-repeat-at-an-interval-assert
+  type: assert
+  x: 1840
+  y: 575
+  config:
+    name: Repeat at an interval
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: inject-repeat-at-an-interval-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 540
   config:
     name: Repeat at an interval
@@ -227,7 +305,7 @@ nodes:
   y: 630
   config:
     name: Debug finishes the message
-    once: true
+    test: true
     payload: '"seen"'
   wires: [[inject-debug-finishes-the-message-dbg]]
 - id: inject-debug-finishes-the-message-dbg
@@ -253,10 +331,22 @@ nodes:
     name: 'check: Debug finishes the message'
     code:
       $file: inject/inject-debug-finishes-the-message-check.py
-  wires: [[inject-debug-finishes-the-message-light, inject-results, inject-report]]
+  wires: [[inject-debug-finishes-the-message-assert, inject-debug-finishes-the-message-light, inject-results,
+      inject-report]]
+- id: inject-debug-finishes-the-message-assert
+  type: assert
+  x: 1840
+  y: 665
+  config:
+    name: Debug finishes the message
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: inject-debug-finishes-the-message-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 630
   config:
     name: Debug finishes the message

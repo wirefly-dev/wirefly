@@ -12,14 +12,14 @@ nodes:
   wires: []
 - id: charts-results
   type: debug
-  x: 1840
+  x: 2070
   y: -90
   config:
     name: Results
   wires: []
 - id: charts-report
   type: link-out
-  x: 2070
+  x: 2300
   y: -90
   config:
     name: to the summary
@@ -31,7 +31,7 @@ nodes:
   y: 0
   config:
     name: Line takes a number
-    once: true
+    test: true
     payload: '21.5'
   wires: [[charts-line-takes-a-number-w]]
 - id: charts-line-takes-a-number-w
@@ -59,10 +59,21 @@ nodes:
     name: 'check: Line takes a number'
     code:
       $file: charts/charts-line-takes-a-number-check.py
-  wires: [[charts-line-takes-a-number-light, charts-results, charts-report]]
+  wires: [[charts-line-takes-a-number-assert, charts-line-takes-a-number-light, charts-results, charts-report]]
+- id: charts-line-takes-a-number-assert
+  type: assert
+  x: 1840
+  y: 35
+  config:
+    name: Line takes a number
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: charts-line-takes-a-number-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 0
   config:
     name: Line takes a number
@@ -76,7 +87,7 @@ nodes:
   y: 90
   config:
     name: Series by topic
-    once: true
+    test: true
     payload: 'null'
   wires: [[charts-series-by-topic-feed]]
 - id: charts-series-by-topic-feed
@@ -113,10 +124,21 @@ nodes:
     name: 'check: Series by topic'
     code:
       $file: charts/charts-series-by-topic-check.py
-  wires: [[charts-series-by-topic-light, charts-results, charts-report]]
+  wires: [[charts-series-by-topic-assert, charts-series-by-topic-light, charts-results, charts-report]]
+- id: charts-series-by-topic-assert
+  type: assert
+  x: 1840
+  y: 125
+  config:
+    name: Series by topic
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: charts-series-by-topic-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 90
   config:
     name: Series by topic
@@ -130,7 +152,7 @@ nodes:
   y: 180
   config:
     name: An object is one point per series
-    once: true
+    test: true
     payload: '{"temp": 21, "hum": 40}'
   wires: [[charts-an-object-is-one-point-per-series-w]]
 - id: charts-an-object-is-one-point-per-series-w
@@ -158,10 +180,22 @@ nodes:
     name: 'check: An object is one point per series'
     code:
       $file: charts/charts-an-object-is-one-point-per-series-check.py
-  wires: [[charts-an-object-is-one-point-per-series-light, charts-results, charts-report]]
+  wires: [[charts-an-object-is-one-point-per-series-assert, charts-an-object-is-one-point-per-series-light,
+      charts-results, charts-report]]
+- id: charts-an-object-is-one-point-per-series-assert
+  type: assert
+  x: 1840
+  y: 215
+  config:
+    name: An object is one point per series
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: charts-an-object-is-one-point-per-series-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 180
   config:
     name: An object is one point per series
@@ -175,7 +209,7 @@ nodes:
   y: 270
   config:
     name: Text is not a number
-    once: true
+    test: true
     payload: '"warm"'
   wires: [[charts-text-is-not-a-number-w]]
 - id: charts-text-is-not-a-number-w
@@ -203,10 +237,21 @@ nodes:
     name: 'check: Text is not a number'
     code:
       $file: charts/charts-text-is-not-a-number-check.py
-  wires: [[charts-text-is-not-a-number-light, charts-results, charts-report]]
+  wires: [[charts-text-is-not-a-number-assert, charts-text-is-not-a-number-light, charts-results, charts-report]]
+- id: charts-text-is-not-a-number-assert
+  type: assert
+  x: 1840
+  y: 305
+  config:
+    name: Text is not a number
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: charts-text-is-not-a-number-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 270
   config:
     name: Text is not a number
@@ -220,7 +265,7 @@ nodes:
   y: 360
   config:
     name: Aggregates per period
-    once: true
+    test: true
     payload: 'null'
   wires: [[charts-aggregates-per-period-feed]]
 - id: charts-aggregates-per-period-feed
@@ -258,10 +303,21 @@ nodes:
     name: 'check: Aggregates per period'
     code:
       $file: charts/charts-aggregates-per-period-check.py
-  wires: [[charts-aggregates-per-period-light, charts-results, charts-report]]
+  wires: [[charts-aggregates-per-period-assert, charts-aggregates-per-period-light, charts-results, charts-report]]
+- id: charts-aggregates-per-period-assert
+  type: assert
+  x: 1840
+  y: 395
+  config:
+    name: Aggregates per period
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: charts-aggregates-per-period-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 360
   config:
     name: Aggregates per period
@@ -275,7 +331,7 @@ nodes:
   y: 450
   config:
     name: Bars take labels
-    once: true
+    test: true
     payload: '{"Salon": 21, "Cuisine": 19}'
   wires: [[charts-bars-take-labels-w]]
 - id: charts-bars-take-labels-w
@@ -303,10 +359,21 @@ nodes:
     name: 'check: Bars take labels'
     code:
       $file: charts/charts-bars-take-labels-check.py
-  wires: [[charts-bars-take-labels-light, charts-results, charts-report]]
+  wires: [[charts-bars-take-labels-assert, charts-bars-take-labels-light, charts-results, charts-report]]
+- id: charts-bars-take-labels-assert
+  type: assert
+  x: 1840
+  y: 485
+  config:
+    name: Bars take labels
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: charts-bars-take-labels-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 450
   config:
     name: Bars take labels
@@ -320,7 +387,7 @@ nodes:
   y: 540
   config:
     name: Pie takes one label per message
-    once: true
+    test: true
     payload: 'null'
   wires: [[charts-pie-takes-one-label-per-message-feed]]
 - id: charts-pie-takes-one-label-per-message-feed
@@ -357,10 +424,22 @@ nodes:
     name: 'check: Pie takes one label per message'
     code:
       $file: charts/charts-pie-takes-one-label-per-message-check.py
-  wires: [[charts-pie-takes-one-label-per-message-light, charts-results, charts-report]]
+  wires: [[charts-pie-takes-one-label-per-message-assert, charts-pie-takes-one-label-per-message-light,
+      charts-results, charts-report]]
+- id: charts-pie-takes-one-label-per-message-assert
+  type: assert
+  x: 1840
+  y: 575
+  config:
+    name: Pie takes one label per message
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: charts-pie-takes-one-label-per-message-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 540
   config:
     name: Pie takes one label per message
@@ -374,7 +453,7 @@ nodes:
   y: 630
   config:
     name: Several series by label
-    once: true
+    test: true
     payload: '{"2025": {"Jan": 3}, "2026": {"Jan": 5}}'
   wires: [[charts-several-series-by-label-w]]
 - id: charts-several-series-by-label-w
@@ -402,10 +481,22 @@ nodes:
     name: 'check: Several series by label'
     code:
       $file: charts/charts-several-series-by-label-check.py
-  wires: [[charts-several-series-by-label-light, charts-results, charts-report]]
+  wires: [[charts-several-series-by-label-assert, charts-several-series-by-label-light, charts-results,
+      charts-report]]
+- id: charts-several-series-by-label-assert
+  type: assert
+  x: 1840
+  y: 665
+  config:
+    name: Several series by label
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: charts-several-series-by-label-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 630
   config:
     name: Several series by label
@@ -419,7 +510,7 @@ nodes:
   y: 720
   config:
     name: Radar refuses a lone number
-    once: true
+    test: true
     payload: '3'
   wires: [[charts-radar-refuses-a-lone-number-w]]
 - id: charts-radar-refuses-a-lone-number-w
@@ -448,10 +539,22 @@ nodes:
     name: 'check: Radar refuses a lone number'
     code:
       $file: charts/charts-radar-refuses-a-lone-number-check.py
-  wires: [[charts-radar-refuses-a-lone-number-light, charts-results, charts-report]]
+  wires: [[charts-radar-refuses-a-lone-number-assert, charts-radar-refuses-a-lone-number-light, charts-results,
+      charts-report]]
+- id: charts-radar-refuses-a-lone-number-assert
+  type: assert
+  x: 1840
+  y: 755
+  config:
+    name: Radar refuses a lone number
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: charts-radar-refuses-a-lone-number-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 720
   config:
     name: Radar refuses a lone number
@@ -465,7 +568,7 @@ nodes:
   y: 810
   config:
     name: Reset is accepted
-    once: true
+    test: true
     payload: 'null'
   wires: [[charts-reset-is-accepted-feed]]
 - id: charts-reset-is-accepted-feed
@@ -502,10 +605,21 @@ nodes:
     name: 'check: Reset is accepted'
     code:
       $file: charts/charts-reset-is-accepted-check.py
-  wires: [[charts-reset-is-accepted-light, charts-results, charts-report]]
+  wires: [[charts-reset-is-accepted-assert, charts-reset-is-accepted-light, charts-results, charts-report]]
+- id: charts-reset-is-accepted-assert
+  type: assert
+  x: 1840
+  y: 845
+  config:
+    name: Reset is accepted
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: charts-reset-is-accepted-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 810
   config:
     name: Reset is accepted
@@ -519,7 +633,7 @@ nodes:
   y: 900
   config:
     name: Scatter takes a point
-    once: true
+    test: true
     payload: '{"x": 1, "y": 2}'
   wires: [[charts-scatter-takes-a-point-w]]
 - id: charts-scatter-takes-a-point-w
@@ -547,10 +661,21 @@ nodes:
     name: 'check: Scatter takes a point'
     code:
       $file: charts/charts-scatter-takes-a-point-check.py
-  wires: [[charts-scatter-takes-a-point-light, charts-results, charts-report]]
+  wires: [[charts-scatter-takes-a-point-assert, charts-scatter-takes-a-point-light, charts-results, charts-report]]
+- id: charts-scatter-takes-a-point-assert
+  type: assert
+  x: 1840
+  y: 935
+  config:
+    name: Scatter takes a point
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: charts-scatter-takes-a-point-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 900
   config:
     name: Scatter takes a point
@@ -564,7 +689,7 @@ nodes:
   y: 990
   config:
     name: Bubbles take a list
-    once: true
+    test: true
     payload: '[[1, 2, 3], [4, 5, 6]]'
   wires: [[charts-bubbles-take-a-list-w]]
 - id: charts-bubbles-take-a-list-w
@@ -592,10 +717,21 @@ nodes:
     name: 'check: Bubbles take a list'
     code:
       $file: charts/charts-bubbles-take-a-list-check.py
-  wires: [[charts-bubbles-take-a-list-light, charts-results, charts-report]]
+  wires: [[charts-bubbles-take-a-list-assert, charts-bubbles-take-a-list-light, charts-results, charts-report]]
+- id: charts-bubbles-take-a-list-assert
+  type: assert
+  x: 1840
+  y: 1025
+  config:
+    name: Bubbles take a list
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: charts-bubbles-take-a-list-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 990
   config:
     name: Bubbles take a list
@@ -609,7 +745,7 @@ nodes:
   y: 1080
   config:
     name: Heatmap takes a cell
-    once: true
+    test: true
     payload: '{"x": "8h", "y": "Mon", "value": 3}'
   wires: [[charts-heatmap-takes-a-cell-w]]
 - id: charts-heatmap-takes-a-cell-w
@@ -637,10 +773,21 @@ nodes:
     name: 'check: Heatmap takes a cell'
     code:
       $file: charts/charts-heatmap-takes-a-cell-check.py
-  wires: [[charts-heatmap-takes-a-cell-light, charts-results, charts-report]]
+  wires: [[charts-heatmap-takes-a-cell-assert, charts-heatmap-takes-a-cell-light, charts-results, charts-report]]
+- id: charts-heatmap-takes-a-cell-assert
+  type: assert
+  x: 1840
+  y: 1115
+  config:
+    name: Heatmap takes a cell
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: charts-heatmap-takes-a-cell-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1080
   config:
     name: Heatmap takes a cell
@@ -654,7 +801,7 @@ nodes:
   y: 1170
   config:
     name: Calendar takes a day by topic
-    once: true
+    test: true
     payload: 'null'
   wires: [[charts-calendar-takes-a-day-by-topic-feed]]
 - id: charts-calendar-takes-a-day-by-topic-feed
@@ -691,10 +838,22 @@ nodes:
     name: 'check: Calendar takes a day by topic'
     code:
       $file: charts/charts-calendar-takes-a-day-by-topic-check.py
-  wires: [[charts-calendar-takes-a-day-by-topic-light, charts-results, charts-report]]
+  wires: [[charts-calendar-takes-a-day-by-topic-assert, charts-calendar-takes-a-day-by-topic-light, charts-results,
+      charts-report]]
+- id: charts-calendar-takes-a-day-by-topic-assert
+  type: assert
+  x: 1840
+  y: 1205
+  config:
+    name: Calendar takes a day by topic
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: charts-calendar-takes-a-day-by-topic-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1170
   config:
     name: Calendar takes a day by topic
@@ -708,7 +867,7 @@ nodes:
   y: 1260
   config:
     name: Calendar refuses a bad date
-    once: true
+    test: true
     payload: '{"26/11/2026": 1}'
   wires: [[charts-calendar-refuses-a-bad-date-w]]
 - id: charts-calendar-refuses-a-bad-date-w
@@ -737,10 +896,22 @@ nodes:
     name: 'check: Calendar refuses a bad date'
     code:
       $file: charts/charts-calendar-refuses-a-bad-date-check.py
-  wires: [[charts-calendar-refuses-a-bad-date-light, charts-results, charts-report]]
+  wires: [[charts-calendar-refuses-a-bad-date-assert, charts-calendar-refuses-a-bad-date-light, charts-results,
+      charts-report]]
+- id: charts-calendar-refuses-a-bad-date-assert
+  type: assert
+  x: 1840
+  y: 1295
+  config:
+    name: Calendar refuses a bad date
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: charts-calendar-refuses-a-bad-date-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1260
   config:
     name: Calendar refuses a bad date
@@ -754,7 +925,7 @@ nodes:
   y: 1350
   config:
     name: Box plot takes numbers
-    once: true
+    test: true
     payload: 'null'
   wires: [[charts-box-plot-takes-numbers-feed]]
 - id: charts-box-plot-takes-numbers-feed
@@ -791,10 +962,22 @@ nodes:
     name: 'check: Box plot takes numbers'
     code:
       $file: charts/charts-box-plot-takes-numbers-check.py
-  wires: [[charts-box-plot-takes-numbers-light, charts-results, charts-report]]
+  wires: [[charts-box-plot-takes-numbers-assert, charts-box-plot-takes-numbers-light, charts-results,
+      charts-report]]
+- id: charts-box-plot-takes-numbers-assert
+  type: assert
+  x: 1840
+  y: 1385
+  config:
+    name: Box plot takes numbers
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: charts-box-plot-takes-numbers-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1350
   config:
     name: Box plot takes numbers
@@ -808,7 +991,7 @@ nodes:
   y: 1440
   config:
     name: Candlesticks take numbers
-    once: true
+    test: true
     payload: '21.5'
   wires: [[charts-candlesticks-take-numbers-w]]
 - id: charts-candlesticks-take-numbers-w
@@ -836,10 +1019,22 @@ nodes:
     name: 'check: Candlesticks take numbers'
     code:
       $file: charts/charts-candlesticks-take-numbers-check.py
-  wires: [[charts-candlesticks-take-numbers-light, charts-results, charts-report]]
+  wires: [[charts-candlesticks-take-numbers-assert, charts-candlesticks-take-numbers-light, charts-results,
+      charts-report]]
+- id: charts-candlesticks-take-numbers-assert
+  type: assert
+  x: 1840
+  y: 1475
+  config:
+    name: Candlesticks take numbers
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: charts-candlesticks-take-numbers-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1440
   config:
     name: Candlesticks take numbers
@@ -853,7 +1048,7 @@ nodes:
   y: 1530
   config:
     name: Sankey takes links
-    once: true
+    test: true
     payload: '[{"from": "Solar", "to": "House", "value": 3}]'
   wires: [[charts-sankey-takes-links-w]]
 - id: charts-sankey-takes-links-w
@@ -881,10 +1076,21 @@ nodes:
     name: 'check: Sankey takes links'
     code:
       $file: charts/charts-sankey-takes-links-check.py
-  wires: [[charts-sankey-takes-links-light, charts-results, charts-report]]
+  wires: [[charts-sankey-takes-links-assert, charts-sankey-takes-links-light, charts-results, charts-report]]
+- id: charts-sankey-takes-links-assert
+  type: assert
+  x: 1840
+  y: 1565
+  config:
+    name: Sankey takes links
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: charts-sankey-takes-links-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1530
   config:
     name: Sankey takes links
@@ -898,7 +1104,7 @@ nodes:
   y: 1620
   config:
     name: Sankey refuses a loop
-    once: true
+    test: true
     payload: '{"from": "A", "to": "A", "value": 1}'
   wires: [[charts-sankey-refuses-a-loop-w]]
 - id: charts-sankey-refuses-a-loop-w
@@ -927,10 +1133,21 @@ nodes:
     name: 'check: Sankey refuses a loop'
     code:
       $file: charts/charts-sankey-refuses-a-loop-check.py
-  wires: [[charts-sankey-refuses-a-loop-light, charts-results, charts-report]]
+  wires: [[charts-sankey-refuses-a-loop-assert, charts-sankey-refuses-a-loop-light, charts-results, charts-report]]
+- id: charts-sankey-refuses-a-loop-assert
+  type: assert
+  x: 1840
+  y: 1655
+  config:
+    name: Sankey refuses a loop
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: charts-sankey-refuses-a-loop-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1620
   config:
     name: Sankey refuses a loop
@@ -944,7 +1161,7 @@ nodes:
   y: 1710
   config:
     name: Funnel takes labels
-    once: true
+    test: true
     payload: '{"Visits": 100, "Carts": 30}'
   wires: [[charts-funnel-takes-labels-w]]
 - id: charts-funnel-takes-labels-w
@@ -972,10 +1189,21 @@ nodes:
     name: 'check: Funnel takes labels'
     code:
       $file: charts/charts-funnel-takes-labels-check.py
-  wires: [[charts-funnel-takes-labels-light, charts-results, charts-report]]
+  wires: [[charts-funnel-takes-labels-assert, charts-funnel-takes-labels-light, charts-results, charts-report]]
+- id: charts-funnel-takes-labels-assert
+  type: assert
+  x: 1840
+  y: 1745
+  config:
+    name: Funnel takes labels
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: charts-funnel-takes-labels-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1710
   config:
     name: Funnel takes labels
@@ -989,7 +1217,7 @@ nodes:
   y: 1800
   config:
     name: Treemap takes labels
-    once: true
+    test: true
     payload: '{"Heating": 12}'
   wires: [[charts-treemap-takes-labels-w]]
 - id: charts-treemap-takes-labels-w
@@ -1017,10 +1245,21 @@ nodes:
     name: 'check: Treemap takes labels'
     code:
       $file: charts/charts-treemap-takes-labels-check.py
-  wires: [[charts-treemap-takes-labels-light, charts-results, charts-report]]
+  wires: [[charts-treemap-takes-labels-assert, charts-treemap-takes-labels-light, charts-results, charts-report]]
+- id: charts-treemap-takes-labels-assert
+  type: assert
+  x: 1840
+  y: 1835
+  config:
+    name: Treemap takes labels
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: charts-treemap-takes-labels-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1800
   config:
     name: Treemap takes labels
@@ -1034,7 +1273,7 @@ nodes:
   y: 1890
   config:
     name: 'Kept after restart: the setting is accepted'
-    once: true
+    test: true
     payload: '1'
   wires: [[charts-kept-after-restart-the-setting-is-accept-w]]
 - id: charts-kept-after-restart-the-setting-is-accept-w
@@ -1063,10 +1302,22 @@ nodes:
     name: 'check: Kept after restart: the setting is accepted'
     code:
       $file: charts/charts-kept-after-restart-the-setting-is-accept-check.py
-  wires: [[charts-kept-after-restart-the-setting-is-accept-light, charts-results, charts-report]]
+  wires: [[charts-kept-after-restart-the-setting-is-accept-assert, charts-kept-after-restart-the-setting-is-accept-light,
+      charts-results, charts-report]]
+- id: charts-kept-after-restart-the-setting-is-accept-assert
+  type: assert
+  x: 1840
+  y: 1925
+  config:
+    name: 'Kept after restart: the setting is accepted'
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: charts-kept-after-restart-the-setting-is-accept-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1890
   config:
     name: 'Kept after restart: the setting is accepted'
@@ -1080,7 +1331,7 @@ nodes:
   y: 1980
   config:
     name: Histogram counts numbers
-    once: true
+    test: true
     payload: 'null'
   wires: [[charts-histogram-counts-numbers-feed]]
 - id: charts-histogram-counts-numbers-feed
@@ -1118,10 +1369,22 @@ nodes:
     name: 'check: Histogram counts numbers'
     code:
       $file: charts/charts-histogram-counts-numbers-check.py
-  wires: [[charts-histogram-counts-numbers-light, charts-results, charts-report]]
+  wires: [[charts-histogram-counts-numbers-assert, charts-histogram-counts-numbers-light, charts-results,
+      charts-report]]
+- id: charts-histogram-counts-numbers-assert
+  type: assert
+  x: 1840
+  y: 2015
+  config:
+    name: Histogram counts numbers
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: charts-histogram-counts-numbers-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1980
   config:
     name: Histogram counts numbers

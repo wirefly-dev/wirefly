@@ -53,11 +53,13 @@ INJECT = Family(
         Case(
             "Repeat at an interval",
             [],
-            inject={"payload": '"tick"', "once": False, "repeat": "interval", "interval": 0.2},
-            count=2,
+            inject={"payload": '"tick"', "repeat": "interval", "interval": 0.2},
+            count=3,
             exact=False,
-            expect=["tick", "tick"],
-            verdict=TIME_GAP.format(min=0.1),  # the inject itself is measured: no feed, so no SETTLE
+            expect=["tick", "tick", "tick"],
+            # the first message is the test input firing the inject, at any moment of its interval: the gap
+            # measured is the one between two ticks of the interval (the inject itself: no feed, no SETTLE)
+            verdict="gap = times[2] - times[1]\nreturn got == EXPECTED and gap >= 0.1, (got, round(gap, 2))",
         ),
         Case("Debug finishes the message", [N("debug", {"output": "msg"}, id="dbg", to=[]), N("complete", {"nodes": ["@dbg"]})], send="seen", expect="seen"),
     ],

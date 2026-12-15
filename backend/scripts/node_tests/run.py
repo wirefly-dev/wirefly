@@ -4,8 +4,9 @@
 
 - `--build` regenerates the project from cases.py first;
 - an MQTT broker is started on localhost:1883 for the tab MQTT, unless one already listens there;
-- then `wirefly run ../examples/tests`: the editor on http://localhost:<port>, the dashboard pages
-  Tests (one Light per check), Widgets and Light colours. Ctrl+C stops everything.
+- then `wirefly run ../examples/tests`: the editor on http://localhost:<port>; its Tests tab › Run all
+  runs every check (one Assert each), and the dashboard page Tests shows one Light per check. The pages
+  Widgets and Light colours are there to look at. Ctrl+C stops everything.
 
 Other options (--port, --ui, --host, --log-level) go to `wirefly run`.
 """

@@ -2,8 +2,8 @@ import asyncio
 import time
 
 LABEL = 'Inject & Debug · Repeat at an interval'
-EXPECTED = ['tick', 'tick']
-COUNT, EXACT, PICK, SETTLE = 2, False, 'payload', 0.25
+EXPECTED = ['tick', 'tick', 'tick']
+COUNT, EXACT, PICK, SETTLE = 3, False, 'payload', 0.25
 
 
 def pick(msg):
@@ -18,8 +18,8 @@ def pick(msg):
 
 
 def verdict(got, times):
-    gaps = [b - a for a, b in zip(times, times[1:])]
-    return got == EXPECTED and all(g >= 0.1 for g in gaps), (got, [round(g, 2) for g in gaps])
+    gap = times[2] - times[1]
+    return got == EXPECTED and gap >= 0.1, (got, round(gap, 2))
 
 
 def result(ok, shown):
@@ -32,10 +32,15 @@ async def decide(send):
     got, times = context.get("got"), context.get("times")
     if EXACT and len(got) > COUNT:
         return
+    context.set("done", True)
     await send(result(*verdict(got[:COUNT], times[:COUNT])))
 
 
 async def on_message(msg, send):
+    if context.get("done"):  # a new run of the test: start from nothing
+        context.set("got", [])
+        context.set("times", [])
+        context.set("done", False)
     if not EXACT and len(context.get("got", [])) >= COUNT:
         return None  # enough: the others are ignored
     got = context.get("got", []) + [pick(msg)]
@@ -47,5 +52,6 @@ async def on_message(msg, send):
     elif len(got) == COUNT:
         context.set("task", asyncio.ensure_future(decide(send)))
     elif EXACT:
+        context.set("done", True)
         return result(False, f"{len(got)} messages, expected {COUNT}: {got!r}")
     return None

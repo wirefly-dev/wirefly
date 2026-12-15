@@ -5,6 +5,16 @@ import { groupResults, summarize, type TestResult } from './testresults';
 
 export type { TestResult } from './testresults';
 
+const FRESH = 'bn-tests-fresh';
+
+function readFresh(): boolean {
+  try {
+    return localStorage.getItem(FRESH) !== '0'; // on unless turned off
+  } catch {
+    return true;
+  }
+}
+
 interface Report {
   running: boolean;
   inputs: number;
@@ -18,6 +28,17 @@ class Tests {
   /** the Injects marked Test input */
   inputs = $state(0);
   loaded = $state(false);
+  /** start the nodes of the tabs under test again before a run, as a deploy leaves them (remembered) */
+  #fresh = $state(readFresh());
+  get fresh() {
+    return this.#fresh;
+  }
+  set fresh(v: boolean) {
+    this.#fresh = v;
+    try {
+      localStorage.setItem(FRESH, v ? '1' : '0');
+    } catch {}
+  }
 
   list = $derived([...this.results.values()]);
   summary = $derived(summarize(this.list));
@@ -31,7 +52,7 @@ class Tests {
     this.running = true;
     try {
       // the verdicts come one by one on the live connection; the answer has them all
-      const report = await api.post<Report>('/api/tests/run', tab ? { tab } : {});
+      const report = await api.post<Report>('/api/tests/run', { ...(tab ? { tab } : {}), fresh: this.fresh });
       if (tab) for (const r of report.results) this.results.set(r.node, r);
       else this.apply(report);
     } finally {
