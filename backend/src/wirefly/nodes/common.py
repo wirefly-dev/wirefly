@@ -5,10 +5,12 @@ from __future__ import annotations
 import asyncio
 import json
 import time
+from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import Field
+from pydantic import Field, ValidationInfo, field_validator
 
+from .. import cron as cronlib
 from ..node import Msg, Node, SendFn, node_list_field, show_if, text_field
 
 
@@ -36,17 +38,24 @@ class Inject(Node):
       1970. Valid JSON is parsed (`42`, `true`, `null`, `{"a": 1}`); any other text is sent as text.
     - **Topic** — sent as `msg.topic`. Empty by default.
     - **Repeat** — `none` (default: only the button, or **Inject once at start**), `interval` (every
-      **Interval (s)** seconds) or `cron` (not implemented yet, see Details).
+      **Interval (s)** seconds) or `cron` (at the times of **Cron**).
     - **Interval (s)** — seconds between two injections when **Repeat** is `interval`. Minimum 0.1,
       default 60. The first injection comes one interval after the deploy, not at once.
+    - **Cron** — when **Repeat** is `cron`: five fields, *minute hour day-of-month month day-of-week*,
+      in the server's local time. Default `0 8 * * *` (every day at 8:00). Each field takes `*`, a
+      value, a range `1-5`, a list `1,15`, a step `*/15`; months and days also take names
+      (`jan`, `mon-fri`). `@hourly`, `@daily`, `@weekly`, `@monthly` and `@yearly` are shorthands.
     - **Inject once at start** — send one message about 0.1 s after the flow is deployed. Off by default.
     - **Test input** — also send a message when tests are run (the Tests tab of the editor, or
       `wirefly test`): the start of a test checked by Assert nodes. Off by default.
 
     ### Details
     - With `interval`, the status under the node reads `every 60s` (grey).
-    - `cron` is not supported yet: the node shows a yellow status `cron not supported yet` and sends
-      nothing on a schedule. The button still works.
+    - With `cron`, the status shows the next time it fires (`next 08:00`, `next Mon 08:00`). A cron that
+      cannot be read, or a date that never comes (`0 0 30 2 *`), is refused at deploy.
+    - Examples: `*/5 * * * *` every 5 minutes; `30 7 * * mon-fri` at 7:30 on weekdays; `0 0 1 * *` at
+      midnight on the first of each month. When both day fields are set, either one matches (as in crontab).
+    - A time skipped by a daylight saving change fires at the next match; a repeated hour fires once.
     - Timers stop when the node is removed or the flow is redeployed.
     """
 
@@ -62,8 +71,22 @@ class Inject(Node):
         topic: str = Field(default="", title="Topic")
         repeat: Literal["none", "interval", "cron"] = Field(default="none", title="Repeat")
         interval: float = Field(default=60, title="Interval (s)", ge=0.1, json_schema_extra=show_if(repeat="interval"))
+        cron: str = Field(
+            default="0 8 * * *",
+            title="Cron",
+            max_length=cronlib.MAX_LEN,
+            json_schema_extra={"hint": "minute hour day month weekday, e.g. 30 7 * * mon-fri", **show_if(repeat="cron")},
+        )
         once: bool = Field(default=False, title="Inject once at start")
         test: bool = Field(default=False, title="Test input")
+
+        @field_validator("cron")
+        @classmethod
+        def _cron(cls, v: str, info: ValidationInfo) -> str:
+            # only read when it is used: a leftover text from an earlier setting does not block a deploy
+            if info.data.get("repeat") == "cron":
+                cronlib.parse(v)
+            return v
 
     async def on_start(self) -> None:
         cfg = self.config
@@ -73,7 +96,11 @@ class Inject(Node):
             self.create_task(self._every(cfg.interval))
             self.status("grey", f"every {cfg.interval:g}s")
         elif cfg.repeat == "cron":
-            self.status("yellow", "cron not supported yet")
+            cron = cronlib.parse(cfg.cron)
+            now = local_now()
+            if (nxt := cron.next_after(now)) is not None:
+                self.status("grey", f"next {when(nxt, now)}")  # at once, not when the task first runs
+            self.create_task(self._on_schedule(cron))
 
     async def _later(self, delay: float) -> None:
         await asyncio.sleep(delay)
@@ -84,8 +111,44 @@ class Inject(Node):
             await asyncio.sleep(seconds)
             await self.trigger()
 
+    async def _on_schedule(self, cron: cronlib.Cron) -> None:
+        last: datetime | None = None
+        while True:
+            now = local_now()
+            # after a fire, never before it again: the hour repeated when clocks go back fires once
+            nxt = cron.next_after(max(now, last) if last else now)
+            if nxt is None:  # parse() refused these: kept for safety
+                self.status("red", "never happens")
+                return
+            self.status("grey", f"next {when(nxt, now)}")
+            # short sleeps against the wall clock: a suspended machine or a changed clock catches up
+            while (left := nxt.timestamp() - local_now().timestamp()) > 0:
+                await asyncio.sleep(min(left, CRON_TICK))
+            last = nxt
+            await self.trigger()
+
     async def trigger(self) -> None:
         await self.send(self.new_message(parse_value(self.config.payload), self.config.topic))
+
+
+CRON_TICK = 30.0
+
+
+def local_now() -> datetime:
+    """The server's local time, naive (cron fields are local). Tests replace it."""
+    return datetime.now()
+
+
+def when(at: datetime, now: datetime) -> str:
+    """`08:00` today, `Mon 08:00` within a week, `15 Mar 08:00` later, with the year when it is not this one."""
+    hm = at.strftime("%H:%M")
+    days = (at.date() - now.date()).days
+    if days == 0:
+        return hm
+    if days < 7:
+        return f"{cronlib.DAYS[(at.weekday() + 1) % 7].capitalize()} {hm}"
+    year = f" {at.year}" if at.year != now.year else ""
+    return f"{at.day} {cronlib.MONTHS[at.month - 1].capitalize()}{year} {hm}"
 
 
 class Debug(Node):
