@@ -17,7 +17,8 @@ from typing import TYPE_CHECKING, Any
 
 from .events import EventBus, sanitize
 from .fields import FieldError, validate_config
-from .node import NODE_FAILURES, Context, Msg, Node, new_msgid
+from .context import Context, ContextStores
+from .node import NODE_FAILURES, Msg, Node, new_msgid
 from .registry import Registry
 
 if TYPE_CHECKING:
@@ -204,8 +205,7 @@ class Runtime:
         self.widget_exists: Callable[[str], bool] = lambda _name: True  # HTML widget files (set by the server)
         self.widget_series: dict[str, dict[str, list[dict[str, float]]]] = {}  # node -> series -> points
         self.debug_log: deque[dict[str, Any]] = deque(maxlen=DEBUG_BUFFER)
-        self.global_context = Context()
-        self._flow_ctx: dict[str, Context] = {}
+        self.contexts = ContextStores(self.bus.emit)
         self._seq = 0
         self._lock = asyncio.Lock()
         self.rev = 0
@@ -252,8 +252,7 @@ class Runtime:
             self.scope_parents = expansion.parents
             self.scope_tabs = expansion.tabs
             self.edge_alias = expansion.edges
-            for gone in set(self._flow_ctx) - set(expansion.tabs):
-                del self._flow_ctx[gone]
+            self.contexts.prune(expansion.tabs, new_defs)
             # statuses of instances that could not be expanded (a subflow containing itself)
             for nid in [n for n in self.statuses if n not in new_defs and n not in expansion.errors]:
                 if self.statuses[nid].get("text", "").startswith("cannot expand"):
@@ -427,6 +426,7 @@ class Runtime:
     async def stop(self) -> None:
         async with self._lock:
             await self._stop_nodes(list(self.nodes))
+            self.contexts.flush()  # what the nodes kept, written before Wirefly quits
 
     # ----------------------------------------------------------------- routing
 
@@ -600,8 +600,15 @@ class Runtime:
         """Used by Debug nodes."""
         self._log(node, value if isinstance(value, dict) else {"payload": value}, "debug", 0)
 
+    @property
+    def global_context(self) -> Context:
+        return self.contexts.global_
+
     def flow_context(self, flow_id: str) -> Context:
-        return self._flow_ctx.setdefault(flow_id, Context())
+        return self.contexts.flow(flow_id)
+
+    def node_context(self, node_id: str) -> Context:
+        return self.contexts.node(node_id)
 
     def set_widget_value(self, node_id: str, value: Any) -> None:
         self.widget_values[node_id] = value
