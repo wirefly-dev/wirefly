@@ -15,7 +15,8 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from .node import Context, Msg, Node
+from .context import Context, ContextStores
+from .node import Msg, Node
 from .runtime import add_chart_point
 
 
@@ -30,8 +31,8 @@ class FakeRuntime:
         self.point_events: list[dict[str, Any]] = []
         self.toasts: list[tuple[str, str]] = []
         self.debugged: list[Msg] = []
-        self.global_context = Context()
-        self._flow_ctx: dict[str, Context] = {}
+        self.contexts = ContextStores()
+        self.global_context = self.contexts.global_
         self.services: dict[str, Any] = {}
         self.error_hooks: list[Any] = []
         self.completions: list[tuple[str, Msg]] = []
@@ -60,7 +61,10 @@ class FakeRuntime:
         self.links.append(("return", "", msg))
 
     def flow_context(self, flow_id: str) -> Context:
-        return self._flow_ctx.setdefault(flow_id, Context())
+        return self.contexts.flow(flow_id)
+
+    def node_context(self, node_id: str) -> Context:
+        return self.contexts.node(node_id)
 
     def set_widget_value(self, node_id: str, value: Any) -> None:
         self.widget_values[node_id] = value

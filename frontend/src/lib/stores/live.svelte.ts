@@ -56,6 +56,7 @@ type Event =
   | { t: 'toast'; text: string; level: Toast['level']; duration?: number }
   | { t: 'notified'; id: string }
   | { t: 'deployed'; rev: number }
+  | { t: 'context'; scope: 'global' | 'flow' | 'node'; id: string }
   | { t: 'ai-change'; id: string; tab: string; label: string; action: 'created' | 'updated' | 'deleted'; undo?: boolean }
   | { t: 'dashboard'; data: unknown }
   | { t: 'catalog' }
@@ -81,6 +82,8 @@ class Live {
   toasts = $state<Toast[]>([]);
   /** counts the notifications sent (or answered) since the page loaded: the bell reloads its list on it */
   notified = $state(0);
+  /** scope:id → how many times that context changed (the Context tab reads it again on a change) */
+  contextRev = new SvelteMap<string, number>();
 
   private ws: WebSocket | null = null;
   private retry = 500;
@@ -156,6 +159,10 @@ class Live {
       }
       case 'deployed':
         flows.deployedElsewhere(ev.rev);
+        break;
+      case 'context':
+        // what a node keeps changed: the Context tab reads it again if it shows it
+        this.contextRev.set(`${ev.scope}:${ev.id}`, (this.contextRev.get(`${ev.scope}:${ev.id}`) ?? 0) + 1);
         break;
       case 'catalog':
         // a node was saved/removed in the Node Studio

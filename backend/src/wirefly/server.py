@@ -32,6 +32,7 @@ from pydantic import (
 )
 
 from . import __version__
+from .context import SCOPES, Context, context_rows, storable
 from .events import sanitize
 from .fields import FieldError, validate_config
 from .importers.nodered import convert as convert_node_red
@@ -452,12 +453,16 @@ class _McpEndpoint:
         await self.inner(scope, receive, send)
 
 
+MAX_CONTEXT_KEY = 200
+
+
 def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry | None = None, auth: AuthConfig | None = None) -> FastAPI:
     """The Wirefly app of a project. `auth`: how sign-in works (None: no sign-in, as for tests and embedding;
     `wirefly run` asks for it)."""
     registry = registry or default_registry()
     runtime = Runtime(registry)
     runtime.project_root = project_dir
+    runtime.contexts.open(project_dir)  # what the nodes kept before the last stop
     project = Project(project_dir, registry)
     history = DeployHistory(project_dir)
     studio = Studio(project_dir, registry, runtime.bus)
@@ -1057,6 +1062,47 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         data = settings.model_dump()
         runtime.bus.emit({"t": "settings", "data": data})
         return data
+
+    # ---- Context: what the nodes keep (global, per flow, per node) ----------
+    def context_of(scope: str, id: str) -> Context:
+        if scope == "global":
+            return runtime.contexts.global_
+        if scope == "flow" and id in runtime.scope_tabs:
+            return runtime.contexts.flow(id)
+        if scope == "node" and id in runtime.defs:
+            return runtime.contexts.node(id)
+        if scope not in SCOPES:
+            raise HTTPException(404, f"no context scope {scope!r}: {', '.join(SCOPES)}")
+        raise HTTPException(404, f"no deployed {scope} {id!r}")
+
+    def check_key(key: str) -> str:
+        if not key or len(key) > MAX_CONTEXT_KEY:
+            raise HTTPException(422, f"a context key is 1 to {MAX_CONTEXT_KEY} characters")
+        return key
+
+    @app.get("/api/context/{scope}")
+    async def get_context(scope: str, id: str = "") -> dict[str, Any]:
+        return {"scope": scope, "id": id, "values": context_rows(context_of(scope, id))}
+
+    @app.put("/api/context/{scope}")
+    async def put_context(scope: str, key: str, id: str = "", body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+        ctx = context_of(scope, id)
+        if "value" not in body:
+            raise HTTPException(422, 'the body is {"value": ...}')
+        if not storable(body["value"]):
+            raise HTTPException(422, "the value must be JSON (no NaN or Infinity)")
+        ctx.set(check_key(key), body["value"])
+        return {"scope": scope, "id": id, "values": context_rows(ctx)}
+
+    @app.delete("/api/context/{scope}")
+    async def delete_context(scope: str, id: str = "", key: str | None = None) -> dict[str, Any]:
+        """One key, or (no key) every key of the context."""
+        ctx = context_of(scope, id)
+        if key is None:
+            ctx.clear()
+        else:
+            ctx.delete(key)
+        return {"scope": scope, "id": id, "values": context_rows(ctx)}
 
     # ---- endpoints created by "WebSocket" nodes in server mode --------------
     @app.websocket("/{path:path}")

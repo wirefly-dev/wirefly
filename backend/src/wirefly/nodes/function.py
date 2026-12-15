@@ -43,8 +43,10 @@ class Function(Node):
     - `env` holds the parameters of the subflow instance the node runs in (a dict of strings;
       empty outside a subflow). Inside a subflow, `flow` is the instance's own store.
     - The stores `context` (this node only), `flow` (every node of the same flow tab) and `global_` (every
-      node) have `get(key, default=None)`, `set(key, value)`, `delete(key)` and `keys()`. They live in
-      memory and are lost when Wirefly restarts.
+      node) have `get(key, default=None)`, `set(key, value)`, `delete(key)`, `keys()` and `clear()`. They
+      are saved in the project (`context/`, kept out of git) and survive a restart of Wirefly, as long as the
+      values are JSON (numbers, text, lists, dicts…): anything else is kept in memory only. `context` is kept
+      when the node is redeployed and dropped when it is removed. The Context tab of the editor shows them.
     - `node.status(color, text)` shows a status under the node (`green`, `blue`, `yellow`, `red` or `grey`);
       `node.clear_status()` removes it; `node.log` is a logger for the server log.
     - Return value: `None` sends nothing; a dict is sent on output 1; a list sends one message per output,
