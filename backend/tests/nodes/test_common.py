@@ -115,7 +115,7 @@ def test_default_config_is_valid(cls):
 
 def test_inject_describe_matches_its_schema_fields():
     props = Inject.describe()["config"]["properties"]
-    assert set(props) == {"name", "payload", "topic", "repeat", "interval", "once"}
+    assert set(props) == {"name", "payload", "topic", "repeat", "interval", "once", "test"}
     assert props["repeat"]["enum"] == ["none", "interval", "cron"]
     assert props["interval"]["minimum"] == 0.1
 
