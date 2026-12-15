@@ -395,10 +395,124 @@ nodes:
     label: Dashboard widgets · Gauge takes a number
     property: ok
   wires: []
-- id: widgets-chart-ignores-text-in
+- id: widgets-energy-flow-takes-powers-in
   type: inject
   x: 0
   y: 630
+  config:
+    name: Energy flow takes powers
+    test: true
+    payload: '{"solar": 1460, "grid": -320, "home": 1130}'
+  wires: [[widgets-energy-flow-takes-powers-w]]
+- id: widgets-energy-flow-takes-powers-w
+  type: ui-energy-flow
+  x: 230
+  y: 630
+  config:
+    group: Widgets
+    label: Test energy
+  wires: []
+- id: widgets-energy-flow-takes-powers-n1
+  type: status
+  x: 460
+  y: 630
+  config:
+    scope: selected nodes
+    nodes:
+    - widgets-energy-flow-takes-powers-w
+  wires: [[widgets-energy-flow-takes-powers-check]]
+- id: widgets-energy-flow-takes-powers-check
+  type: function
+  x: 1610
+  y: 630
+  config:
+    name: 'check: Energy flow takes powers'
+    code:
+      $file: widgets/widgets-energy-flow-takes-powers-check.py
+  wires: [[widgets-energy-flow-takes-powers-assert, widgets-energy-flow-takes-powers-light, widgets-results,
+      widgets-report]]
+- id: widgets-energy-flow-takes-powers-assert
+  type: assert
+  x: 1840
+  y: 665
+  config:
+    name: Energy flow takes powers
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
+- id: widgets-energy-flow-takes-powers-light
+  type: ui-light
+  x: 2070
+  y: 630
+  config:
+    name: Energy flow takes powers
+    group: Tests
+    label: Dashboard widgets · Energy flow takes powers
+    property: ok
+  wires: []
+- id: widgets-energy-flow-refuses-text-in
+  type: inject
+  x: 0
+  y: 720
+  config:
+    name: Energy flow refuses text
+    test: true
+    payload: '"sunny"'
+  wires: [[widgets-energy-flow-refuses-text-w]]
+- id: widgets-energy-flow-refuses-text-w
+  type: ui-energy-flow
+  x: 230
+  y: 720
+  config:
+    group: Widgets
+    label: Test energy 2
+  wires: []
+- id: widgets-energy-flow-refuses-text-n1
+  type: status
+  x: 460
+  y: 720
+  config:
+    scope: selected nodes
+    nodes:
+    - widgets-energy-flow-refuses-text-w
+  wires: [[widgets-energy-flow-refuses-text-check]]
+- id: widgets-energy-flow-refuses-text-check
+  type: function
+  x: 1610
+  y: 720
+  config:
+    name: 'check: Energy flow refuses text'
+    code:
+      $file: widgets/widgets-energy-flow-refuses-text-check.py
+  wires: [[widgets-energy-flow-refuses-text-assert, widgets-energy-flow-refuses-text-light, widgets-results,
+      widgets-report]]
+- id: widgets-energy-flow-refuses-text-assert
+  type: assert
+  x: 1840
+  y: 755
+  config:
+    name: Energy flow refuses text
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
+- id: widgets-energy-flow-refuses-text-light
+  type: ui-light
+  x: 2070
+  y: 720
+  config:
+    name: Energy flow refuses text
+    group: Tests
+    label: Dashboard widgets · Energy flow refuses text
+    property: ok
+  wires: []
+- id: widgets-chart-ignores-text-in
+  type: inject
+  x: 0
+  y: 810
   config:
     name: Chart ignores text
     test: true
@@ -407,7 +521,7 @@ nodes:
 - id: widgets-chart-ignores-text-w
   type: ui-chart
   x: 230
-  y: 630
+  y: 810
   config:
     group: Widgets
     label: Test chart
@@ -415,7 +529,7 @@ nodes:
 - id: widgets-chart-ignores-text-n1
   type: status
   x: 460
-  y: 630
+  y: 810
   config:
     scope: selected nodes
     nodes:
@@ -424,7 +538,7 @@ nodes:
 - id: widgets-chart-ignores-text-check
   type: function
   x: 1610
-  y: 630
+  y: 810
   config:
     name: 'check: Chart ignores text'
     code:
@@ -433,7 +547,7 @@ nodes:
 - id: widgets-chart-ignores-text-assert
   type: assert
   x: 1840
-  y: 665
+  y: 845
   config:
     name: Chart ignores text
     property: msg.ok
@@ -444,7 +558,7 @@ nodes:
 - id: widgets-chart-ignores-text-light
   type: ui-light
   x: 2070
-  y: 630
+  y: 810
   config:
     name: Chart ignores text
     group: Tests
@@ -454,7 +568,7 @@ nodes:
 - id: widgets-notification-in
   type: inject
   x: 0
-  y: 720
+  y: 900
   config:
     name: Notification
     test: true
@@ -463,7 +577,7 @@ nodes:
 - id: widgets-notification-w
   type: ui-notification
   x: 230
-  y: 720
+  y: 900
   config:
     level: success
     duration: 1
@@ -471,7 +585,7 @@ nodes:
 - id: widgets-notification-n1
   type: complete
   x: 460
-  y: 720
+  y: 900
   config:
     nodes:
     - widgets-notification-w
@@ -479,7 +593,7 @@ nodes:
 - id: widgets-notification-check
   type: function
   x: 1610
-  y: 720
+  y: 900
   config:
     name: 'check: Notification'
     code:
@@ -488,7 +602,7 @@ nodes:
 - id: widgets-notification-assert
   type: assert
   x: 1840
-  y: 755
+  y: 935
   config:
     name: Notification
     property: msg.ok
@@ -499,7 +613,7 @@ nodes:
 - id: widgets-notification-light
   type: ui-light
   x: 2070
-  y: 720
+  y: 900
   config:
     name: Notification
     group: Tests

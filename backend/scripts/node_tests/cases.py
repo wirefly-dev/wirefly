@@ -696,6 +696,8 @@ WIDGETS = Family(
         Case("Text renders Markdown", [widget("ui-text", {"label": "Test Markdown", "render": "markdown", "format": "**IP** `{{ payload }}`"}, id="w", to=[]), N("complete", {"nodes": ["@w"]})], send="1.2.3.4", expect="1.2.3.4"),
         Case("Gauge refuses text", [widget("ui-gauge", {"label": "Test gauge"}, id="w", to=[]), N("status", {"scope": "selected nodes", "nodes": ["@w"]})], send="warm", expect="payload is not a number"),
         Case("Gauge takes a number", [widget("ui-gauge", {"label": "Test gauge 2"}, id="w", to=[]), N("complete", {"nodes": ["@w"]})], send=42, expect=42),
+        Case("Energy flow takes powers", [widget("ui-energy-flow", {"label": "Test energy"}, id="w", to=[]), N("status", {"scope": "selected nodes", "nodes": ["@w"]})], send={"solar": 1460, "grid": -320, "home": 1130}, expect="solar 1.5 kW · home 1.1 kW · grid -320 W"),
+        Case("Energy flow refuses text", [widget("ui-energy-flow", {"label": "Test energy 2"}, id="w", to=[]), N("status", {"scope": "selected nodes", "nodes": ["@w"]})], send="sunny", pick="status.color", expect="yellow"),
         Case("Chart ignores text", [widget("ui-chart", {"label": "Test chart"}, id="w", to=[]), N("status", {"scope": "selected nodes", "nodes": ["@w"]})], send="warm", pick="status.color", expect="yellow"),
         Case("Notification", [N("ui-notification", {"level": "success", "duration": 1}, id="w", to=[]), N("complete", {"nodes": ["@w"]})], send="Node tests: a notification", expect="Node tests: a notification"),
     ],

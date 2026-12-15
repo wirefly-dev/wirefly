@@ -9,11 +9,14 @@ Sections follow the checklist in tests/README.md:
 from __future__ import annotations
 
 import asyncio
+import json
 import math
 import time
 from typing import Any
 
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 from jinja2 import TemplateSyntaxError
 from pydantic import ValidationError
 
@@ -24,6 +27,7 @@ from wirefly.nodes.dashboard import (
     UiChart,
     UiFlow,
     UiHtml,
+    UiEnergyFlow,
     UiGauge,
     UiLight,
     UiNotification,
@@ -36,7 +40,19 @@ from wirefly.runtime import FlowDef, NodeDef, Runtime
 from wirefly.testing import NodeHarness
 
 REG = default_registry()
-ALL_WIDGETS = [UiButton, UiSwitch, UiSlider, UiText, UiLight, UiGauge, UiChart, UiNotification, UiFlow, UiHtml]
+ALL_WIDGETS = [
+    UiButton,
+    UiSwitch,
+    UiSlider,
+    UiText,
+    UiLight,
+    UiGauge,
+    UiEnergyFlow,
+    UiChart,
+    UiNotification,
+    UiFlow,
+    UiHtml,
+]
 
 
 # ----------------------------------------------------------------- helpers
@@ -100,6 +116,7 @@ async def rt():
         (UiText, "ui-text", "text", 1, 0),
         (UiLight, "ui-light", "light", 1, 0),
         (UiGauge, "ui-gauge", "gauge", 1, 0),
+        (UiEnergyFlow, "ui-energy-flow", "energy-flow", 1, 0),
         (UiChart, "ui-chart", "chart", 1, 0),
         (UiNotification, "ui-notification", "notification", 1, 0),
         (UiFlow, "ui-flow", "flow", 0, 0),
@@ -194,6 +211,8 @@ def test_notification_levels_are_accepted(level) -> None:
         (UiSlider, "step", [1]),
         (UiGauge, "min", "zero"),
         (UiGauge, "max", {"v": 1}),
+        (UiEnergyFlow, "grid", "both"),
+        (UiEnergyFlow, "battery", "maybe"),
     ],
 )
 def test_wrong_types_are_rejected(cls, field, bad) -> None:
@@ -1118,3 +1137,146 @@ async def test_light_is_fed_by_an_inject_node(rt: Runtime) -> None:
     await until(lambda: "l" in rt.widget_values)
     assert rt.widget_values["l"] == {"color": "#ef4444", "label": "Door"}
     assert rt.statuses["l"] == {"color": "red", "text": "Door"}
+
+
+# ------------------------------------------------ energy flow
+
+
+def energy(**config: Any) -> NodeHarness:
+    return NodeHarness(UiEnergyFlow, config)
+
+
+def shown(h: NodeHarness) -> dict[str, Any]:
+    return h.rt.widget_values[h.node.id]
+
+
+async def test_energy_flow_takes_every_power_of_a_payload() -> None:
+    h = energy()
+    await h.start()
+    await h.input({"payload": {"solar": 1460, "grid": "-320", "home": 1130}})
+    assert shown(h) == {"solar": 1460.0, "grid": -320.0, "home": 1130.0}
+    assert h.status == {"color": "green", "text": "solar 1.5 kW · home 1.1 kW · grid -320 W"}
+    assert h.sent == []
+
+
+async def test_energy_flow_keeps_what_a_message_does_not_give() -> None:
+    h = energy()
+    await h.start()
+    await h.input({"payload": {"solar": 800}})
+    await h.input({"topic": "grid", "payload": 150})
+    await h.input({"topic": " Home ", "payload": "950"})
+    assert shown(h) == {"solar": 800.0, "grid": 150.0, "home": 950.0}
+
+
+async def test_energy_flow_works_out_the_home() -> None:
+    h = energy()
+    await h.start()
+    await h.input({"payload": {"solar": 1000, "grid": -300}})
+    assert shown(h) == {"solar": 1000.0, "grid": -300.0, "home": 700.0, "home_worked_out": True}
+    await h.input({"payload": {"solar": 0, "grid": -50}})  # a meter that lags: never a negative home
+    assert shown(h)["home"] == 0.0
+
+
+async def test_energy_flow_grid_given_positive() -> None:
+    h = energy(grid="given")
+    await h.start()
+    await h.input({"payload": {"solar": 1000, "grid": 300}})
+    assert shown(h)["grid"] == -300.0 and shown(h)["home"] == 700.0
+
+
+async def test_energy_flow_solar_never_below_zero() -> None:
+    h = energy()
+    await h.start()
+    await h.input({"payload": {"solar": -5, "grid": 200}})
+    assert shown(h)["solar"] == 0.0 and shown(h)["home"] == 200.0
+
+
+async def test_energy_flow_battery_only_when_shown() -> None:
+    h = energy()
+    await h.start()
+    await h.input({"payload": {"solar": 500, "grid": 0, "battery": 300}})
+    assert "battery" not in shown(h) and shown(h)["home"] == 500.0
+    b = energy(battery=True)
+    await b.start()
+    await b.input({"payload": {"solar": 500, "grid": 0, "battery": 300}})
+    assert shown(b)["battery"] == 300.0 and shown(b)["home"] == 800.0
+    assert b.status["text"] == "solar 500 W · home 800 W · grid 0 W · battery 300 W"
+
+
+async def test_energy_flow_reset_forgets_everything() -> None:
+    h = energy()
+    await h.start()
+    await h.input({"payload": {"solar": 500}})
+    await h.input({"reset": True})
+    assert shown(h) == {} and h.status is None
+    await h.input({"payload": {"grid": 100}})
+    assert shown(h) == {"grid": 100.0, "home": 100.0, "home_worked_out": True}
+
+
+@pytest.mark.parametrize(
+    "msg",
+    [
+        {"payload": 42},
+        {"payload": "warm"},
+        {"payload": {}},
+        {"payload": {"sun": 5}},
+        {"payload": {"solar": "lots", "grid": None}},
+        {"payload": {"solar": float("nan")}},
+        {"payload": {"solar": True}},
+        {"topic": "wind", "payload": 3},
+        {"topic": "solar", "payload": "x"},
+        {"topic": 5, "payload": 3},
+        {},
+    ],
+)
+async def test_energy_flow_without_a_power_is_yellow_and_keeps_its_values(msg) -> None:
+    h = energy()
+    await h.start()
+    await h.input({"payload": {"solar": 300}})
+    await h.input(msg)
+    assert h.status["color"] == "yellow" and "no power" in h.status["text"]
+    assert shown(h)["solar"] == 300.0
+
+
+async def test_energy_flow_ignores_unknown_keys_next_to_a_power() -> None:
+    h = energy()
+    await h.start()
+    await h.input({"payload": {"solar": 300, "wind": 50, "grid": "?"}})
+    assert shown(h) == {"solar": 300.0, "home": 300.0, "home_worked_out": True}
+
+
+@pytest.mark.parametrize(
+    ("w", "text"), [(0, "0 W"), (999.4, "999 W"), (1000, "1.0 kW"), (-1460, "-1.5 kW"), (12345, "12 kW")]
+)
+def test_watts(w, text) -> None:
+    from wirefly.nodes.dashboard import _watts
+
+    assert _watts(w) == text
+
+
+@settings(max_examples=200, deadline=None)
+@given(
+    st.lists(
+        st.fixed_dictionaries(
+            {},
+            optional={
+                k: st.one_of(st.none(), st.floats(), st.integers(), st.text(max_size=5), st.booleans())
+                for k in ("solar", "grid", "home", "battery", "x")
+            },
+        ),
+        max_size=6,
+    ),
+    st.booleans(),
+    st.sampled_from(["taken", "given"]),
+)
+async def test_energy_flow_fuzz_always_shows_json_and_a_home(payloads, battery, grid) -> None:
+    h = energy(battery=battery, grid=grid)
+    await h.start()
+    for p in payloads:
+        await h.input({"payload": p})
+        if h.node.id in h.rt.widget_values:
+            v = shown(h)
+            json.dumps(v, allow_nan=False)
+            assert v["home"] >= 0 or "home_worked_out" not in v
+            assert v.get("solar", 0) >= 0
+            assert battery or "battery" not in v

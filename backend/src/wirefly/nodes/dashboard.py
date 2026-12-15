@@ -459,6 +459,104 @@ class UiGauge(Node):
         self.ui.set(v)
 
 
+ENERGY_SOURCES = ("solar", "grid", "home", "battery")
+
+
+def _watts(w: float) -> str:
+    """420 W, 1.2 kW, 12 kW: the way the widget writes a power."""
+    a = abs(w)
+    if a >= 10_000:
+        return f"{w / 1000:.0f} kW"
+    if a >= 1000:
+        return f"{w / 1000:.1f} kW"
+    return f"{w:.0f} W"
+
+
+class UiEnergyFlow(Node):
+    """Shows where the power goes, animated: solar panels, grid, battery and home.
+
+    Each line carries a moving dash, faster with more power: solar to home, solar to the grid (export),
+    grid to home, and with **Battery**, solar to the battery and the battery to the home.
+
+    ### Inputs
+    - `payload` — the powers in W, all or some of them: `{"solar": 1460, "grid": -320, "home": 1130}`.
+      What is missing keeps its last value: the panels and the meter can come from different flows.
+    - `topic` `solar`, `grid`, `home` or `battery` with a number in `payload`: that one power.
+    - `reset` true — forget every value.
+
+    ### Configuration
+    - **Dashboard page** — the dashboard page where the widget appears. Default `Home`.
+    - **Label** — caption of the widget. Default `Energy`.
+    - **Grid** — what a positive grid power means: `taken` from the grid (default, as most meters say it)
+      or `given` to the grid.
+    - **Battery** — show a battery: a positive power is the battery giving to the home, a negative one
+      charging it. Off by default.
+
+    ### Details
+    - **solar** never goes below 0. Without **home**, the home is worked out: solar + grid + battery.
+    - The status shows the powers: `solar 1.5 kW · home 1.1 kW · grid -320 W` (a negative grid power is
+      what goes to the grid).
+    - A message without any power is not shown, and the node shows a yellow status.
+    - This node has no output.
+    """
+
+    type = "ui-energy-flow"
+    label = "Energy flow"
+    category = "dashboard"
+    icon = "zap"
+    outputs = 0
+    widget = "energy-flow"
+
+    class Config(Node.Config):
+        group: str = page_field()
+        label: str = Field(default="Energy", title="Label", max_length=200)
+        grid: Literal["taken", "given"] = Field(default="taken", title="Grid", hint="what a positive grid power means")
+        battery: bool = Field(default=False, title="Battery")
+
+    _powers: dict[str, float] | None = None  # the last power of each source, in W (grid: taken positive)
+
+    def _given(self, msg: Msg) -> dict[str, float]:
+        payload = msg.get("payload")
+        if isinstance(payload, dict):
+            found = {k: _num(payload.get(k)) for k in ENERGY_SOURCES if k in payload}
+            return {k: v for k, v in found.items() if v is not None}
+        topic = msg.get("topic")
+        if isinstance(topic, str) and topic.strip().lower() in ENERGY_SOURCES:
+            v = _num(payload)
+            return {topic.strip().lower(): v} if v is not None else {}
+        return {}
+
+    async def on_message(self, msg: Msg, send: SendFn) -> None:
+        if msg.get("reset") is True:
+            self._powers = {}
+            self.clear_status()
+            self.ui.set({})
+            return
+        given = self._given(msg)
+        if not given:
+            self.status("yellow", "no power in the message: payload {solar, grid, home} in W")
+            return
+        if "grid" in given and self.config.grid == "given":
+            given["grid"] = -given["grid"]
+        if "solar" in given:
+            given["solar"] = max(0.0, given["solar"])
+        self._powers = {**(self._powers or {}), **given}
+        shown = self.shown()
+        self.ui.set(shown)
+        parts = [f"{k} {_watts(shown[k])}" for k in ("solar", "home", "grid", "battery") if k in shown]
+        self.status("green", " · ".join(parts))
+
+    def shown(self) -> dict[str, Any]:
+        """What the widget draws: the powers in W, grid taken positive, the home worked out when not given."""
+        p: dict[str, Any] = dict(self._powers or {})
+        if not self.config.battery:
+            p.pop("battery", None)
+        if "home" not in p:
+            p["home"] = max(0.0, p.get("solar", 0.0) + p.get("grid", 0.0) + p.get("battery", 0.0))
+            p["home_worked_out"] = True
+        return p
+
+
 TIME_KINDS = [k for k, v in KINDS.items() if v.shape == "time"]
 KEEP_KINDS = [k for k, v in KINDS.items() if v.shape in ("time", "xy")]
 AXIS_KINDS = [k for k, v in KINDS.items() if v.family in ("time", "categories", "xy", "stats")]
@@ -833,4 +931,16 @@ class UiHtml(Node):
             await send({"payload": value})
 
 
-NODES = [UiButton, UiSwitch, UiSlider, UiText, UiLight, UiGauge, UiChart, UiNotification, UiFlow, UiHtml]
+NODES = [
+    UiButton,
+    UiSwitch,
+    UiSlider,
+    UiText,
+    UiLight,
+    UiGauge,
+    UiEnergyFlow,
+    UiChart,
+    UiNotification,
+    UiFlow,
+    UiHtml,
+]

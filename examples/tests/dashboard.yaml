@@ -955,13 +955,23 @@ layouts:
     y: 52
     w: 3
     h: 1
-  - id: widgets-chart-ignores-text-light
+  - id: widgets-energy-flow-takes-powers-light
     x: 9
     y: 52
     w: 3
     h: 1
-  - id: widgets-notification-light
+  - id: widgets-energy-flow-refuses-text-light
     x: 0
+    y: 53
+    w: 3
+    h: 1
+  - id: widgets-chart-ignores-text-light
+    x: 3
+    y: 53
+    w: 3
+    h: 1
+  - id: widgets-notification-light
+    x: 6
     y: 53
     w: 3
     h: 1
