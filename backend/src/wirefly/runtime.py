@@ -15,7 +15,7 @@ from pathlib import Path
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from .events import EventBus, sanitize
+from .events import WIDGET_MAX_ITEMS, EventBus, sanitize
 from .fields import FieldError, validate_config
 from .context import Context, ContextStores
 from .node import NODE_FAILURES, Msg, Node, new_msgid
@@ -641,7 +641,7 @@ class Runtime:
 
     def set_widget_value(self, node_id: str, value: Any) -> None:
         self.widget_values[node_id] = value
-        self.bus.emit({"t": "value", "node": node_id, "value": sanitize(value)})
+        self.bus.emit({"t": "value", "node": node_id, "value": sanitize(value, max_items=WIDGET_MAX_ITEMS)})
 
     def append_widget_point(
         self,
@@ -701,7 +701,7 @@ class Runtime:
             "t": "snapshot",
             "rev": self.rev,
             "statuses": self.statuses,
-            "values": {k: sanitize(v) for k, v in self.widget_values.items()},
+            "values": {k: sanitize(v, max_items=WIDGET_MAX_ITEMS) for k, v in self.widget_values.items()},
             "series": self.widget_series,
             "log": list(self.debug_log)[-200:],
         }
