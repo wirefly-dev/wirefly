@@ -19,10 +19,12 @@ MAX_STR = 4000
 MAX_BYTES_PREVIEW = 512
 MAX_DEPTH = 8
 MAX_ITEMS = 200
+# widget values: the node bounds its own data (table rows, map traces, chart labels…), the dashboard needs it whole
+WIDGET_MAX_ITEMS = 20_000
 MAX_INT = 2**53  # integers JavaScript represents exactly
 
 
-def sanitize(value: Any, depth: int = 0) -> Any:
+def sanitize(value: Any, depth: int = 0, max_items: int = MAX_ITEMS) -> Any:
     """Make any message value JSON-serializable and reasonably small."""
     if value is None or isinstance(value, bool):
         return value
@@ -42,16 +44,16 @@ def sanitize(value: Any, depth: int = 0) -> Any:
     if isinstance(value, dict):
         out = {}
         for i, (k, v) in enumerate(value.items()):
-            if i >= MAX_ITEMS:
-                out["…"] = f"{len(value) - MAX_ITEMS} more keys"
+            if i >= max_items:
+                out["…"] = f"{len(value) - max_items} more keys"
                 break
-            out[_key(k)] = sanitize(v, depth + 1)
+            out[_key(k)] = sanitize(v, depth + 1, max_items)
         return out
     if isinstance(value, list | tuple | set | frozenset):
         items = list(value)
-        out_list = [sanitize(v, depth + 1) for v in items[:MAX_ITEMS]]
-        if len(items) > MAX_ITEMS:
-            out_list.append(f"… {len(items) - MAX_ITEMS} more items")
+        out_list = [sanitize(v, depth + 1, max_items) for v in items[:max_items]]
+        if len(items) > max_items:
+            out_list.append(f"… {len(items) - max_items} more items")
         return out_list
     return _repr(value)
 

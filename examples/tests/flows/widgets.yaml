@@ -509,10 +509,235 @@ nodes:
     label: Dashboard widgets · Energy flow refuses text
     property: ok
   wires: []
-- id: widgets-chart-ignores-text-in
+- id: widgets-table-takes-rows-in
   type: inject
   x: 0
   y: 810
+  config:
+    name: Table takes rows
+    test: true
+    payload: '[{"name": "nginx", "state": "running"}, {"name": "db", "state": "exited"}]'
+  wires: [[widgets-table-takes-rows-w]]
+- id: widgets-table-takes-rows-w
+  type: ui-table
+  x: 230
+  y: 810
+  config:
+    group: Widgets
+    label: Test table
+    key: name
+  wires: [[]]
+- id: widgets-table-takes-rows-n1
+  type: status
+  x: 460
+  y: 810
+  config:
+    scope: selected nodes
+    nodes:
+    - widgets-table-takes-rows-w
+  wires: [[widgets-table-takes-rows-check]]
+- id: widgets-table-takes-rows-check
+  type: function
+  x: 1610
+  y: 810
+  config:
+    name: 'check: Table takes rows'
+    code:
+      $file: widgets/widgets-table-takes-rows-check.py
+  wires: [[widgets-table-takes-rows-assert, widgets-table-takes-rows-light, widgets-results, widgets-report]]
+- id: widgets-table-takes-rows-assert
+  type: assert
+  x: 1840
+  y: 845
+  config:
+    name: Table takes rows
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
+- id: widgets-table-takes-rows-light
+  type: ui-light
+  x: 2070
+  y: 810
+  config:
+    name: Table takes rows
+    group: Tests
+    label: Dashboard widgets · Table takes rows
+    property: ok
+  wires: []
+- id: widgets-table-refuses-text-in
+  type: inject
+  x: 0
+  y: 900
+  config:
+    name: Table refuses text
+    test: true
+    payload: '"nginx"'
+  wires: [[widgets-table-refuses-text-w]]
+- id: widgets-table-refuses-text-w
+  type: ui-table
+  x: 230
+  y: 900
+  config:
+    group: Widgets
+    label: Test table 2
+  wires: [[]]
+- id: widgets-table-refuses-text-n1
+  type: status
+  x: 460
+  y: 900
+  config:
+    scope: selected nodes
+    nodes:
+    - widgets-table-refuses-text-w
+  wires: [[widgets-table-refuses-text-check]]
+- id: widgets-table-refuses-text-check
+  type: function
+  x: 1610
+  y: 900
+  config:
+    name: 'check: Table refuses text'
+    code:
+      $file: widgets/widgets-table-refuses-text-check.py
+  wires: [[widgets-table-refuses-text-assert, widgets-table-refuses-text-light, widgets-results, widgets-report]]
+- id: widgets-table-refuses-text-assert
+  type: assert
+  x: 1840
+  y: 935
+  config:
+    name: Table refuses text
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
+- id: widgets-table-refuses-text-light
+  type: ui-light
+  x: 2070
+  y: 900
+  config:
+    name: Table refuses text
+    group: Tests
+    label: Dashboard widgets · Table refuses text
+    property: ok
+  wires: []
+- id: widgets-map-takes-a-position-in
+  type: inject
+  x: 0
+  y: 990
+  config:
+    name: Map takes a position
+    test: true
+    payload: '{"lat": 48.8584, "lon": 2.2945}'
+  wires: [[widgets-map-takes-a-position-w]]
+- id: widgets-map-takes-a-position-w
+  type: ui-map
+  x: 230
+  y: 990
+  config:
+    group: Widgets
+    label: Test map
+  wires: []
+- id: widgets-map-takes-a-position-n1
+  type: status
+  x: 460
+  y: 990
+  config:
+    scope: selected nodes
+    nodes:
+    - widgets-map-takes-a-position-w
+  wires: [[widgets-map-takes-a-position-check]]
+- id: widgets-map-takes-a-position-check
+  type: function
+  x: 1610
+  y: 990
+  config:
+    name: 'check: Map takes a position'
+    code:
+      $file: widgets/widgets-map-takes-a-position-check.py
+  wires: [[widgets-map-takes-a-position-assert, widgets-map-takes-a-position-light, widgets-results, widgets-report]]
+- id: widgets-map-takes-a-position-assert
+  type: assert
+  x: 1840
+  y: 1025
+  config:
+    name: Map takes a position
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
+- id: widgets-map-takes-a-position-light
+  type: ui-light
+  x: 2070
+  y: 990
+  config:
+    name: Map takes a position
+    group: Tests
+    label: Dashboard widgets · Map takes a position
+    property: ok
+  wires: []
+- id: widgets-map-refuses-text-in
+  type: inject
+  x: 0
+  y: 1080
+  config:
+    name: Map refuses text
+    test: true
+    payload: '"Paris"'
+  wires: [[widgets-map-refuses-text-w]]
+- id: widgets-map-refuses-text-w
+  type: ui-map
+  x: 230
+  y: 1080
+  config:
+    group: Widgets
+    label: Test map 2
+  wires: []
+- id: widgets-map-refuses-text-n1
+  type: status
+  x: 460
+  y: 1080
+  config:
+    scope: selected nodes
+    nodes:
+    - widgets-map-refuses-text-w
+  wires: [[widgets-map-refuses-text-check]]
+- id: widgets-map-refuses-text-check
+  type: function
+  x: 1610
+  y: 1080
+  config:
+    name: 'check: Map refuses text'
+    code:
+      $file: widgets/widgets-map-refuses-text-check.py
+  wires: [[widgets-map-refuses-text-assert, widgets-map-refuses-text-light, widgets-results, widgets-report]]
+- id: widgets-map-refuses-text-assert
+  type: assert
+  x: 1840
+  y: 1115
+  config:
+    name: Map refuses text
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
+- id: widgets-map-refuses-text-light
+  type: ui-light
+  x: 2070
+  y: 1080
+  config:
+    name: Map refuses text
+    group: Tests
+    label: Dashboard widgets · Map refuses text
+    property: ok
+  wires: []
+- id: widgets-chart-ignores-text-in
+  type: inject
+  x: 0
+  y: 1170
   config:
     name: Chart ignores text
     test: true
@@ -521,7 +746,7 @@ nodes:
 - id: widgets-chart-ignores-text-w
   type: ui-chart
   x: 230
-  y: 810
+  y: 1170
   config:
     group: Widgets
     label: Test chart
@@ -529,7 +754,7 @@ nodes:
 - id: widgets-chart-ignores-text-n1
   type: status
   x: 460
-  y: 810
+  y: 1170
   config:
     scope: selected nodes
     nodes:
@@ -538,7 +763,7 @@ nodes:
 - id: widgets-chart-ignores-text-check
   type: function
   x: 1610
-  y: 810
+  y: 1170
   config:
     name: 'check: Chart ignores text'
     code:
@@ -547,7 +772,7 @@ nodes:
 - id: widgets-chart-ignores-text-assert
   type: assert
   x: 1840
-  y: 845
+  y: 1205
   config:
     name: Chart ignores text
     property: msg.ok
@@ -558,7 +783,7 @@ nodes:
 - id: widgets-chart-ignores-text-light
   type: ui-light
   x: 2070
-  y: 810
+  y: 1170
   config:
     name: Chart ignores text
     group: Tests
@@ -568,7 +793,7 @@ nodes:
 - id: widgets-notification-in
   type: inject
   x: 0
-  y: 900
+  y: 1260
   config:
     name: Notification
     test: true
@@ -577,7 +802,7 @@ nodes:
 - id: widgets-notification-w
   type: ui-notification
   x: 230
-  y: 900
+  y: 1260
   config:
     level: success
     duration: 1
@@ -585,7 +810,7 @@ nodes:
 - id: widgets-notification-n1
   type: complete
   x: 460
-  y: 900
+  y: 1260
   config:
     nodes:
     - widgets-notification-w
@@ -593,7 +818,7 @@ nodes:
 - id: widgets-notification-check
   type: function
   x: 1610
-  y: 900
+  y: 1260
   config:
     name: 'check: Notification'
     code:
@@ -602,7 +827,7 @@ nodes:
 - id: widgets-notification-assert
   type: assert
   x: 1840
-  y: 935
+  y: 1295
   config:
     name: Notification
     property: msg.ok
@@ -613,7 +838,7 @@ nodes:
 - id: widgets-notification-light
   type: ui-light
   x: 2070
-  y: 900
+  y: 1260
   config:
     name: Notification
     group: Tests
