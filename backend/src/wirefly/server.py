@@ -9,6 +9,7 @@ import logging
 import math
 import os
 import secrets
+import time
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 from dataclasses import asdict
@@ -31,7 +32,10 @@ from pydantic import (
 )
 
 from . import __version__
+from .context import SCOPES, Context, context_rows, storable
 from .events import sanitize
+from .flowtests import tests_of
+from . import flowtemplates, vcs
 from .fields import FieldError, validate_config
 from .importers.nodered import convert as convert_node_red
 from .jsonutil import jsonable
@@ -39,12 +43,13 @@ from .nodes.http import BodyTooLarge, max_body, max_pending, read_body
 from .palette.routes import register as palette_register
 from .palette.updates import UpdateChecker
 from .auth import Auth, AuthConfig
-from .auth.middleware import AuthGate, identify
+from .auth.middleware import LOOPBACK, AuthGate, identify, host_only
 from .auth.roles import visible as visible_to_dashboard
 from .auth.routes import register as auth_register
 from .palette.startup import ensure_deps, swap_pending, waiting_packs
 from .project import ID_PATTERN, Project
 from .registry import Registry, default_registry
+from .history import DeployHistory
 from .push import service as push_service
 from .runtime import ENV_SLOT, FlowDef, GroupDef, NodeDef, Runtime
 from .servers import migrate_defs
@@ -109,6 +114,15 @@ class PushSubscription(BaseModel):
     endpoint: str = Field(max_length=2000)
     keys: PushKeys
     name: str = Field(default="", max_length=80)
+
+
+class PushAnswer(BaseModel):
+    """A tap on a notification's button: the notification, its token, the button, the device."""
+
+    id: str = Field(max_length=40)
+    token: str = Field(max_length=100)
+    action: int = Field(ge=0, le=10)
+    endpoint: str = Field(default="", max_length=2000)
 
 
 class ApiGroup(BaseModel):
@@ -313,6 +327,7 @@ def flows_to_api(flows: list[FlowDef], subflows: list[SubflowDef] | None = None)
                 params=[ApiParam(name=p.name, label=p.label, type=p.type, default=p.default) for p in sf.params],
                 nodes=nodes,
                 edges=edges,
+                groups=[ApiGroup(id=g.id, label=g.label, color=g.color, nodes=g.nodes) for g in sf.groups],
             )
         )
     return ApiFlows(tabs=tabs, subflows=subs)
@@ -375,6 +390,7 @@ def api_to_subflows(data: ApiFlows, registry: Registry) -> list[SubflowDef]:
             icon=s.icon,
             params=[SubflowParam(p.name, p.label, p.type, p.default) for p in s.params],
             nodes=_graph_defs(s, registry),
+            groups=[GroupDef(id=g.id, label=g.label, color=g.color, nodes=list(g.nodes)) for g in s.groups],
         )
         for s in data.subflows
     ]
@@ -384,16 +400,6 @@ def api_to_subflows(data: ApiFlows, registry: Registry) -> list[SubflowDef]:
 # The API has no login: any page the user visits could otherwise talk to a Wirefly on
 # localhost (a WebSocket is not bound by the browser's same-origin policy, and a plain
 # POST needs no preflight). Requests carrying an Origin must come from Wirefly's own page.
-
-LOOPBACK = {"localhost", "127.0.0.1", "::1"}
-
-
-def _host_only(netloc: str) -> str:
-    host = netloc.rsplit("@", 1)[-1]
-    if host.startswith("["):  # [::1]:1890
-        return host[1:].split("]", 1)[0]
-    return host.rsplit(":", 1)[0] if ":" in host else host
-
 
 def same_origin(headers: Any) -> bool:
     """True when the request does not come from another website.
@@ -409,7 +415,7 @@ def same_origin(headers: Any) -> bool:
     host = (headers.get("host") or "").lower()
     if netloc == host:
         return True
-    if _host_only(netloc) in LOOPBACK and _host_only(host) in LOOPBACK:
+    if host_only(netloc) in LOOPBACK and host_only(host) in LOOPBACK:
         return True
     allowed = {o.strip().lower().rstrip("/") for o in os.environ.get("WIREFLY_ALLOWED_ORIGINS", "").split(",") if o.strip()}
     return origin.lower().rstrip("/") in allowed
@@ -439,13 +445,45 @@ class _McpEndpoint:
         await self.inner(scope, receive, send)
 
 
+MAX_CONTEXT_KEY = 200
+
+
+class GitCommit(BaseModel):
+    message: str = Field(max_length=vcs.MAX_MESSAGE)
+
+
+class GitRemote(BaseModel):
+    url: str = Field(max_length=2000)
+
+
+class Breakpoint(BaseModel):
+    on: bool
+
+
+class ContinueHeld(BaseModel):
+    """A held message goes on: as it was, or as `msg` (changed in the editor); `step`: hold what comes out next."""
+
+    msg: dict[str, Any] | None = None
+    step: bool = False
+
+
+class RunTests(BaseModel):
+    """What POST /api/tests/run runs: one flow tab, or every tab."""
+
+    tab: str | None = None
+    # start the nodes of the tabs under test again first (node context emptied): as after a deploy
+    fresh: bool = False
+
+
 def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry | None = None, auth: AuthConfig | None = None) -> FastAPI:
     """The Wirefly app of a project. `auth`: how sign-in works (None: no sign-in, as for tests and embedding;
     `wirefly run` asks for it)."""
     registry = registry or default_registry()
     runtime = Runtime(registry)
     runtime.project_root = project_dir
+    runtime.contexts.open(project_dir)  # what the nodes kept before the last stop
     project = Project(project_dir, registry)
+    history = DeployHistory(project_dir)
     studio = Studio(project_dir, registry, runtime.bus)
     widgets = WidgetStore(project_dir, studio.packs_dir)
     runtime.widget_exists = widgets.exists
@@ -472,6 +510,7 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
             log.info("flows migrated to MQTT broker nodes and saved")
         sync_types(registry, subflows)
         await runtime.deploy(flows, subflows)
+        await keep_in_history("", "as Wirefly started")  # the files may have been changed by hand meanwhile
         await watchdog.start()
         # packs whose dependencies are not installed for this machine: install them, then start their nodes
         installing = asyncio.create_task(install_waiting(waiting_packs(studio)))
@@ -617,8 +656,8 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
             except Exception:  # one pack must not keep the others from installing
                 log.exception("pack %s: dependencies or redeploy failed", pack)
 
-    async def deploy_locked(data: ApiFlows) -> dict[str, Any]:
-        """Deploy and save. The caller holds `deploying`."""
+    async def deploy_locked(data: ApiFlows, by: str = "", note: str = "") -> dict[str, Any]:
+        """Deploy, save, and keep in the history. The caller holds `deploying`."""
         subflows = api_to_subflows(data, registry)
         # instance node types follow their subflow (palette, outputs, parameter form)
         if sync_types(registry, subflows):
@@ -626,6 +665,8 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         flows = api_to_flows(data, registry)
         res = await runtime.deploy(flows, subflows)
         await asyncio.to_thread(project.save_flows, flows, subflows)
+        await keep_in_history(by, note)
+        await autocommit(by, note)
         return {
             "rev": runtime.rev,
             "started": res.started,
@@ -640,8 +681,39 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     def current_flows() -> ApiFlows:
         return flows_to_api(runtime.flows, runtime.subflows)
 
+    async def autocommit(by: str, note: str) -> None:
+        """Settings › Commit at every deploy: the deploy becomes a commit (when the project is in a repository)."""
+        if not read_settings(project.settings()).git_autocommit:
+            return
+        message = f"Deploy{f' by {by}' if by else ''}{f': {note}' if note else ''}"
+        try:
+            await asyncio.to_thread(vcs.commit, project_dir, message, by)
+        except vcs.GitError as exc:
+            if not str(exc).startswith("nothing to commit"):
+                log.warning("deploy not committed: %s", exc)
+                runtime.toast(f"Deploy not committed: {exc}", "warning", admins=True)
+
+    async def reload_from_disk(by: str, note: str) -> dict[str, Any]:
+        """The project's files changed under Wirefly (a git pull): run them, and tell every editor."""
+        async with deploying:
+            subflows = await asyncio.to_thread(project.load_subflows)
+            flows = await asyncio.to_thread(project.load_flows)
+            if sync_types(registry, subflows):
+                runtime.bus.emit({"t": "catalog"})
+            res = await runtime.deploy(flows, subflows)
+            await keep_in_history(by, note)
+            dashboard = await asyncio.to_thread(project.load_dashboard)
+            runtime.bus.emit({"t": "dashboard", "data": dashboard})
+            return {"rev": runtime.rev, "errors": res.errors}
+
+    async def keep_in_history(by: str, note: str = "") -> None:
+        try:
+            await asyncio.to_thread(history.record, current_flows().model_dump(mode="json"), by, runtime.rev, note)
+        except OSError as exc:  # the deploy is done: a full disk must not turn it into an error
+            log.warning("deploy history not kept: %s", exc)
+
     # the same lock as the editor's deploy: an AI change reads what is deployed and applies it in one go
-    ai = AiWorkspace(current=current_flows, apply=deploy_locked, bus=runtime.bus, lock=deploying)
+    ai = AiWorkspace(current=current_flows, apply=lambda data: deploy_locked(data, "AI"), bus=runtime.bus, lock=deploying)
     app.state.ai = ai
 
     # the MCP server, at /mcp: an AI client builds and runs flows in its own tabs through the workspace
@@ -663,12 +735,37 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     app.mount("/mcp", mcp_endpoint)
 
     @app.put("/api/flows")
-    async def deploy(data: ApiFlows, base: int | None = None) -> dict[str, Any]:
+    async def deploy(data: ApiFlows, request: Request, base: int | None = None) -> dict[str, Any]:
         """Deploy. `base`: the deploy the editor started from — refused (409) if another editor deployed since."""
         async with deploying:
             if base is not None and base != runtime.rev:
                 raise HTTPException(409, f"the flows were deployed from another editor (rev {runtime.rev}, yours {base})")
-            return await deploy_locked(data)
+            return await deploy_locked(data, (request.scope.get("wirefly.who") or {}).get("user") or "")
+
+    # ---- Deploy history: the last deploys, to compare or deploy again -------------
+    @app.get("/api/history")
+    async def history_list() -> dict[str, Any]:
+        return {"entries": await asyncio.to_thread(history.entries)}
+
+    @app.get("/api/history/{entry_id}")
+    async def history_get(entry_id: str) -> dict[str, Any]:
+        found = await asyncio.to_thread(history.get, entry_id)
+        if found is None:
+            raise HTTPException(404, "no such deploy in the history")
+        return found
+
+    @app.post("/api/history/{entry_id}/restore")
+    async def history_restore(entry_id: str, request: Request) -> dict[str, Any]:
+        found = await asyncio.to_thread(history.get, entry_id)
+        if found is None:
+            raise HTTPException(404, "no such deploy in the history")
+        try:
+            data = ApiFlows.model_validate(found["flows"])
+        except ValidationError as exc:
+            raise HTTPException(422, f"this deploy can no longer be read: {exc.error_count()} problem(s)") from exc
+        when = time.strftime("%Y-%m-%d %H:%M", time.localtime(found["meta"]["time"]))
+        async with deploying:
+            return await deploy_locked(data, (request.scope.get("wirefly.who") or {}).get("user") or "", f"restored the deploy of {when}")
 
     @app.post("/api/ai/undo/{change_id}")
     async def ai_undo(change_id: str) -> dict[str, int]:
@@ -944,6 +1041,27 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         user, admin = _who(request)
         return {"devices": [d.public() for d in push_service(runtime).devices if admin or d.user == user]}
 
+    @app.get("/api/account/push/sent")
+    async def push_sent(request: Request) -> dict[str, Any]:
+        """The notifications sent to this account's devices (an admin, or no sign-in: all of them)."""
+        user, admin = _who(request)
+        return {"notifications": push_service(runtime).sent_to(user, admin)}
+
+    @app.post("/api/account/push/answer")
+    async def push_answer(body: PushAnswer, request: Request) -> dict[str, Any]:
+        """A tap on a notification's button, sent by the service worker with the notification's token."""
+        user, _ = _who(request)
+        try:
+            record, answer = push_service(runtime).answer(body.id, body.token, body.action, user, body.endpoint)
+        except (KeyError, IndexError) as exc:
+            raise HTTPException(404, "no such notification or button") from exc
+        node = runtime.nodes.get(record.get("node", ""))
+        handler = getattr(node, "on_answer", None)
+        if handler is not None:
+            await handler(record, answer)
+        runtime.bus.emit({"t": "notified", "id": record["id"]})
+        return {"ok": True, "delivered": handler is not None}
+
     @app.post("/api/account/push/key")
     async def push_key() -> dict[str, Any]:
         """The project's public key, for a browser to subscribe with (made the first time)."""
@@ -989,6 +1107,160 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         data = settings.model_dump()
         runtime.bus.emit({"t": "settings", "data": data})
         return data
+
+    # ---- Context: what the nodes keep (global, per flow, per node) ----------
+    def context_of(scope: str, id: str, *, read: bool = False) -> Context:
+        """The context of a deployed flow or node; `read`: an empty stand-in when it has none yet (a read
+        creates nothing)."""
+        stores = runtime.contexts
+        if scope == "global":
+            return stores.global_
+        if scope == "flow" and id in runtime.scope_tabs:
+            return stores.flows.get(id) or Context() if read else stores.flow(id)
+        if scope == "node" and id in runtime.defs:
+            return stores.nodes.get(id) or Context() if read else stores.node(id)
+        if scope not in SCOPES:
+            raise HTTPException(404, f"no context scope {scope!r}: {', '.join(SCOPES)}")
+        raise HTTPException(404, f"no deployed {scope} {id!r}")
+
+    def check_key(key: str) -> str:
+        if not key or len(key) > MAX_CONTEXT_KEY:
+            raise HTTPException(422, f"a context key is 1 to {MAX_CONTEXT_KEY} characters")
+        return key
+
+    @app.get("/api/context/{scope}")
+    async def get_context(scope: str, id: str = "") -> dict[str, Any]:
+        return {"scope": scope, "id": id, "values": context_rows(context_of(scope, id, read=True))}
+
+    @app.put("/api/context/{scope}")
+    async def put_context(scope: str, key: str, id: str = "", body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+        ctx = context_of(scope, id)
+        if "value" not in body:
+            raise HTTPException(422, 'the body is {"value": ...}')
+        if not storable(body["value"]):
+            raise HTTPException(422, "the value must be JSON (no NaN or Infinity)")
+        ctx.set(check_key(key), body["value"])
+        return {"scope": scope, "id": id, "values": context_rows(ctx)}
+
+    @app.delete("/api/context/{scope}")
+    async def delete_context(scope: str, id: str = "", key: str | None = None) -> dict[str, Any]:
+        """One key, or (no key) every key of the context."""
+        ctx = context_of(scope, id)
+        if key is None:
+            ctx.clear()
+        else:
+            ctx.delete(key)
+        return {"scope": scope, "id": id, "values": context_rows(ctx)}
+
+    # ---- Tests: Assert nodes, started by the Injects marked Test input ------
+    def tests_tab(tab: str | None) -> str | None:
+        if tab is not None and tab not in {f.id for f in runtime.flows}:
+            raise HTTPException(404, f"no flow tab {tab!r}")
+        return tab
+
+    def tests_out(report: dict[str, Any]) -> dict[str, Any]:
+        # row by row: sanitize() would cut the list of results at its item limit (a big test project has more)
+        return {**sanitize({k: v for k, v in report.items() if k != "results"}), "results": [sanitize(r) for r in report["results"]]}
+
+    @app.get("/api/tests")
+    async def get_tests(tab: str | None = None) -> dict[str, Any]:
+        return tests_out(tests_of(runtime).report(tests_tab(tab)))
+
+    @app.post("/api/tests/run")
+    async def run_tests(body: RunTests | None = Body(None)) -> dict[str, Any]:
+        return tests_out(await tests_of(runtime).run(tests_tab(body.tab if body else None), fresh=bool(body and body.fresh)))
+
+    # ---- Version control: the project in git ---------------------------------
+    def git_call(fn: Callable[..., Any], *args: Any) -> Any:
+        try:
+            return fn(project_dir, *args)
+        except vcs.GitError as exc:
+            raise HTTPException(exc.status, str(exc)) from exc
+
+    def who(request: Request) -> str:
+        return (request.scope.get("wirefly.who") or {}).get("user") or ""
+
+    @app.get("/api/git")
+    async def git_status() -> dict[str, Any]:
+        st = await asyncio.to_thread(git_call, vcs.status)
+        st["log"] = await asyncio.to_thread(git_call, vcs.log) if st.get("repository") else []
+        return st
+
+    @app.post("/api/git/init")
+    async def git_init() -> dict[str, Any]:
+        return await asyncio.to_thread(git_call, vcs.init)
+
+    @app.post("/api/git/commit")
+    async def git_commit(request: Request, body: GitCommit) -> dict[str, Any]:
+        return await asyncio.to_thread(git_call, vcs.commit, body.message, who(request))
+
+    @app.put("/api/git/remote")
+    async def git_remote(body: GitRemote) -> dict[str, Any]:
+        return await asyncio.to_thread(git_call, vcs.set_remote, body.url)
+
+    @app.post("/api/git/push")
+    async def git_push() -> dict[str, Any]:
+        return await asyncio.to_thread(git_call, vcs.push)
+
+    @app.post("/api/git/pull")
+    async def git_pull(request: Request) -> dict[str, Any]:
+        before = await asyncio.to_thread(git_call, vcs.log, 1)
+        st = await asyncio.to_thread(git_call, vcs.pull)
+        after = await asyncio.to_thread(git_call, vcs.log, 1)
+        if before != after:  # new commits: run what they hold
+            st["deploy"] = await reload_from_disk(who(request), f"pulled {after[0]['short']} from git")
+        return st
+
+    # ---- Debugger: breakpoints and the messages they hold --------------------
+    @app.get("/api/debugger")
+    async def debugger_state() -> dict[str, Any]:
+        return runtime.debugger.report()
+
+    @app.put("/api/debugger/breakpoints/{node_id}")
+    async def set_breakpoint(node_id: str, body: Breakpoint) -> dict[str, Any]:
+        if body.on and node_id not in runtime.defs:
+            raise HTTPException(404, f"no deployed node {node_id!r}: deploy it first")
+        runtime.debugger.set_breakpoint(node_id, body.on)
+        return runtime.debugger.report()
+
+    @app.delete("/api/debugger/breakpoints")
+    async def clear_breakpoints() -> dict[str, Any]:
+        """Every breakpoint removed; what they held goes on."""
+        runtime.debugger.clear()
+        return runtime.debugger.report()
+
+    @app.post("/api/debugger/held/{held_id}/continue")
+    async def continue_held(held_id: int, body: ContinueHeld | None = Body(None)) -> dict[str, Any]:
+        try:
+            runtime.debugger.release(held_id, body.msg if body else None, step=bool(body and body.step))
+        except KeyError as exc:
+            raise HTTPException(404, "this message is no longer held") from exc
+        return runtime.debugger.report()
+
+    @app.post("/api/debugger/held/{held_id}/drop")
+    async def drop_held(held_id: int) -> dict[str, Any]:
+        try:
+            runtime.debugger.drop(held_id)
+        except KeyError as exc:
+            raise HTTPException(404, "this message is no longer held") from exc
+        return runtime.debugger.report()
+
+    @app.post("/api/debugger/continue")
+    async def continue_all() -> dict[str, Any]:
+        runtime.debugger.release_all()
+        return runtime.debugger.report()
+
+    # ---- Flow templates: ready-made tabs to start from -----------------------
+    @app.get("/api/flow-templates")
+    async def list_flow_templates() -> dict[str, Any]:
+        return {"templates": await asyncio.to_thread(flowtemplates.listing, registry)}
+
+    @app.get("/api/flow-templates/{tid}")
+    async def get_flow_template(tid: str) -> dict[str, Any]:
+        found = await asyncio.to_thread(flowtemplates.get, tid, registry)
+        if found is None:
+            raise HTTPException(404, f"no flow template {tid!r}")
+        return found
 
     # ---- endpoints created by "WebSocket" nodes in server mode --------------
     @app.websocket("/{path:path}")

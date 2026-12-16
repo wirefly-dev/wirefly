@@ -10,6 +10,7 @@
   import PalettePreview from './PalettePreview.svelte';
   import DuplicateForm from './DuplicateForm.svelte';
   import PackCard from './PackCard.svelte';
+  import PackCatalog from './PackCatalog.svelte';
   import { packUpdates } from '../stores/updates.svelte';
   import { checkedText, EVERY_CHOICES } from '../stores/packupdates';
   import { palette, afterChange, openInStudio, studioFileOf, type Pack, type Preview } from './paletteactions';
@@ -141,6 +142,15 @@
     if (!gitUrl.trim()) return;
     await run(async () => {
       preview = await palette.previewGit(gitUrl.trim(), gitRef);
+    });
+  }
+
+  /** Install… on a catalogue entry: the git preview of its repository, with every check. */
+  async function installFromCatalog(url: string, ref: string) {
+    gitUrl = url;
+    gitRef = ref;
+    await run(async () => {
+      preview = await palette.previewGit(url, ref);
     });
   }
 
@@ -308,6 +318,7 @@
         <p class="none">No node yet.</p>
       {/each}
     {:else if tab === 'install'}
+      <PackCatalog {busy} installed={packs.map((p) => p.pack)} oninstall={installFromCatalog} />
       <div class="cards">
         <div class="card">
           <h3><FileUp size={16} /> From a file</h3>

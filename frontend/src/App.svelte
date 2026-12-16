@@ -10,6 +10,9 @@
   import Studio from './lib/studio/Studio.svelte';
   import CommandPalette from './lib/editor/CommandPalette.svelte';
   import ImportDialog from './lib/editor/ImportDialog.svelte';
+  import HistoryDialog from './lib/editor/HistoryDialog.svelte';
+  import GitDialog from './lib/editor/GitDialog.svelte';
+  import TemplatesDialog from './lib/editor/TemplatesDialog.svelte';
   import ManagePalette from './lib/editor/ManagePalette.svelte';
   import SettingsDialog from './lib/SettingsDialog.svelte';
   import { packUpdates } from './lib/stores/updates.svelte';
@@ -213,6 +216,15 @@
 {/if}
 {#if ui.importOpen}
   <ImportDialog onclose={() => (ui.importOpen = false)} />
+{/if}
+{#if ui.historyOpen}
+  <HistoryDialog onclose={() => (ui.historyOpen = false)} />
+{/if}
+{#if ui.gitOpen}
+  <GitDialog onclose={() => (ui.gitOpen = false)} />
+{/if}
+{#if ui.templatesOpen}
+  <TemplatesDialog onclose={() => (ui.templatesOpen = false)} />
 {/if}
 {#if ui.manageTab}
   <ManagePalette initial={ui.manageTab} onclose={() => (ui.manageTab = null)} />

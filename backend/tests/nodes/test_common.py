@@ -21,12 +21,14 @@ import logging
 import re
 import time
 import warnings
+from datetime import datetime, timedelta
 
 import pytest
 from pydantic import BaseModel, Field, ValidationError
 
 from wirefly.node import node_list_field, show_if
-from wirefly.nodes.common import Catch, Comment, Debug, Inject, Status, parse_value
+from wirefly.nodes import common as common_mod
+from wirefly.nodes.common import Catch, Comment, Debug, Inject, Status, parse_value, when
 from wirefly.nodes.logic import Change
 from wirefly.registry import default_registry
 from wirefly.runtime import FlowDef, NodeDef, Runtime
@@ -115,7 +117,7 @@ def test_default_config_is_valid(cls):
 
 def test_inject_describe_matches_its_schema_fields():
     props = Inject.describe()["config"]["properties"]
-    assert set(props) == {"name", "payload", "topic", "repeat", "interval", "once"}
+    assert set(props) == {"name", "payload", "topic", "repeat", "interval", "cron", "once", "test"}
     assert props["repeat"]["enum"] == ["none", "interval", "cron"]
     assert props["interval"]["minimum"] == 0.1
 
@@ -293,13 +295,129 @@ async def test_interval_mode_shows_grey_status_with_period():
     await h.stop()
 
 
-async def test_cron_mode_is_not_implemented_and_says_so():
-    h = NodeHarness(Inject, {"repeat": "cron"})
+class FakeClock:
+    """Local time that starts at `start` and runs at real speed; CRON_TICK is shortened to match."""
+
+    def __init__(self, monkeypatch, start: datetime) -> None:
+        self.base = start
+        self.t0 = time.monotonic()
+        monkeypatch.setattr(common_mod, "local_now", self.now)
+        monkeypatch.setattr(common_mod, "CRON_TICK", 0.02)
+
+    def now(self) -> datetime:
+        return self.base + timedelta(seconds=time.monotonic() - self.t0)
+
+    def jump(self, seconds: float) -> None:
+        self.base += timedelta(seconds=seconds)
+
+
+async def test_cron_fires_at_the_next_matching_minute(monkeypatch):
+    FakeClock(monkeypatch, datetime(2026, 12, 15, 7, 59, 59, 900_000))
+    h = NodeHarness(Inject, {"repeat": "cron", "cron": "0 8 * * *", "payload": "tick", "topic": "t"})
     await h.start()
-    assert h.status == {"color": "yellow", "text": "cron not supported yet"}
-    await h.wait(0.15)
+    assert h.status == {"color": "grey", "text": "next 08:00"}
     assert h.sent == []
+    await h.wait(0.25)
+    assert [(out, m["payload"], m["topic"]) for out, m in h.sent] == [(0, "tick", "t")]
+    assert h.status == {"color": "grey", "text": "next Wed 08:00"}  # the next one: tomorrow
     await h.stop()
+
+
+async def test_cron_fires_every_minute_and_each_message_is_new(monkeypatch):
+    clock = FakeClock(monkeypatch, datetime(2026, 12, 15, 10, 0, 59, 950_000))
+    h = NodeHarness(Inject, {"repeat": "cron", "cron": "* * * * *", "payload": '{"a": 1}'})
+    await h.start()
+    await h.wait(0.15)
+    assert len(h.sent) == 1
+    clock.jump(60)  # a minute later (as after a suspend): it catches up at the next tick
+    await h.wait(0.15)
+    assert len(h.sent) == 2
+    first, second = (m for _, m in h.sent)
+    assert first["_msgid"] != second["_msgid"] and first["payload"] == second["payload"] == {"a": 1}
+    assert first["payload"] is not second["payload"]
+    await h.stop()
+
+
+async def test_cron_clock_going_back_does_not_fire_twice(monkeypatch):
+    clock = FakeClock(monkeypatch, datetime(2026, 10, 25, 2, 29, 59, 950_000))
+    h = NodeHarness(Inject, {"repeat": "cron", "cron": "30 2 * * *"})
+    await h.start()
+    await h.wait(0.15)
+    assert len(h.sent) == 1
+    clock.jump(-60)  # 02:30 comes again (daylight saving time ends)
+    await h.wait(0.15)
+    assert len(h.sent) == 1
+    assert h.status["text"] == "next Mon 02:30"
+    await h.stop()
+
+
+async def test_cron_nothing_after_stop_and_restart_works(monkeypatch):
+    FakeClock(monkeypatch, datetime(2026, 12, 15, 10, 0, 59, 900_000))
+    h = NodeHarness(Inject, {"repeat": "cron", "cron": "* * * * *"})
+    await h.start()
+    await h.stop()
+    await h.wait(0.2)
+    assert h.sent == []
+    FakeClock(monkeypatch, datetime(2026, 12, 15, 10, 1, 59, 950_000))
+    await h.start()
+    await h.wait(0.15)
+    assert len(h.sent) == 1
+    await h.stop()
+
+
+async def test_cron_with_once_sends_at_start_too(monkeypatch):
+    FakeClock(monkeypatch, datetime(2026, 12, 15, 10, 0, 0))
+    h = NodeHarness(Inject, {"repeat": "cron", "cron": "@daily", "once": True})
+    await h.start()
+    assert h.status == {"color": "grey", "text": "next Wed 00:00"}
+    await h.wait(0.2)
+    assert len(h.sent) == 1
+    await h.stop()
+
+
+@pytest.mark.parametrize(
+    ("at", "text"),
+    [
+        (datetime(2026, 12, 15, 23, 59), "23:59"),
+        (datetime(2026, 12, 16, 8, 0), "Wed 08:00"),
+        (datetime(2026, 12, 21, 8, 0), "Mon 08:00"),
+        (datetime(2026, 12, 22, 8, 0), "22 Dec 08:00"),
+        (datetime(2027, 1, 1, 0, 0), "1 Jan 2027 00:00"),
+    ],
+)
+def test_cron_status_says_when(at, text):
+    assert when(at, datetime(2026, 12, 15, 10, 0)) == text
+
+
+@pytest.mark.parametrize("bad", ["", "nope", "60 * * * *", "0 0 30 2 *", "* * * *", "x" * 201])
+def test_inject_refuses_a_bad_cron_when_it_is_used(bad):
+    with pytest.raises(ValidationError, match="cron"):
+        Inject.Config.model_validate({"repeat": "cron", "cron": bad})
+
+
+@pytest.mark.parametrize("repeat", ["none", "interval"])
+def test_inject_ignores_a_leftover_bad_cron_when_not_repeating_on_cron(repeat):
+    assert Inject.Config.model_validate({"repeat": repeat, "cron": "nope"}).cron == "nope"
+
+
+def test_inject_cron_default_and_field():
+    props = Inject.describe()["config"]["properties"]
+    assert props["cron"]["default"] == "0 8 * * *"
+    assert props["cron"]["x-show-if"] == {"repeat": "cron"}
+    assert Inject.Config.model_validate({"repeat": "cron"}).cron == "0 8 * * *"
+
+
+async def test_inject_bad_cron_is_reported_at_deploy(rt):
+    res = await rt.deploy(flow(nd("inj", "inject", repeat="cron", cron="0 0 31 4 *")))
+    assert "never happens" in res.errors["inj"]
+    assert rt.statuses["inj"]["color"] == "red"
+
+
+async def test_inject_cron_in_a_runtime_reaches_debug(rt, monkeypatch):
+    FakeClock(monkeypatch, datetime(2026, 12, 15, 10, 0, 59, 950_000))
+    await rt.deploy(flow(nd("inj", "inject", [["dbg"]], repeat="cron", cron="*/1 * * * *", payload="7"), nd("dbg", "debug")))
+    await asyncio.sleep(0.2)
+    assert [v.get("payload") if isinstance(v, dict) else v for v in debug_values(rt)] == [7]
 
 
 # ============================================================ 4. Inject: input edge cases

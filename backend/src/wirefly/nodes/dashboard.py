@@ -459,6 +459,464 @@ class UiGauge(Node):
         self.ui.set(v)
 
 
+ENERGY_SOURCES = ("solar", "grid", "home", "battery")
+
+
+def _watts(w: float) -> str:
+    """420 W, 1.2 kW, 12 kW: the way the widget writes a power."""
+    a = abs(w)
+    if a >= 10_000:
+        return f"{w / 1000:.0f} kW"
+    if a >= 1000:
+        return f"{w / 1000:.1f} kW"
+    return f"{w:.0f} W"
+
+
+class UiEnergyFlow(Node):
+    """Shows where the power goes, animated: solar panels, grid, battery and home.
+
+    Each line carries a moving dash, faster with more power: solar to home, solar to the grid (export),
+    grid to home, and with **Battery**, solar to the battery and the battery to the home.
+
+    ### Inputs
+    - `payload` — the powers in W, all or some of them: `{"solar": 1460, "grid": -320, "home": 1130}`.
+      What is missing keeps its last value: the panels and the meter can come from different flows.
+    - `topic` `solar`, `grid`, `home` or `battery` with a number in `payload`: that one power.
+    - `reset` true — forget every value.
+
+    ### Configuration
+    - **Dashboard page** — the dashboard page where the widget appears. Default `Home`.
+    - **Label** — caption of the widget. Default `Energy`.
+    - **Grid** — what a positive grid power means: `taken` from the grid (default, as most meters say it)
+      or `given` to the grid.
+    - **Battery** — show a battery: a positive power is the battery giving to the home, a negative one
+      charging it. Off by default.
+
+    ### Details
+    - **solar** never goes below 0. Without **home**, the home is worked out: solar + grid + battery.
+    - The status shows the powers: `solar 1.5 kW · home 1.1 kW · grid -320 W` (a negative grid power is
+      what goes to the grid).
+    - A message without any power is not shown, and the node shows a yellow status.
+    - This node has no output.
+    """
+
+    type = "ui-energy-flow"
+    label = "Energy flow"
+    category = "dashboard"
+    icon = "zap"
+    outputs = 0
+    widget = "energy-flow"
+
+    class Config(Node.Config):
+        group: str = page_field()
+        label: str = Field(default="Energy", title="Label", max_length=200)
+        grid: Literal["taken", "given"] = Field(default="taken", title="Grid", hint="what a positive grid power means")
+        battery: bool = Field(default=False, title="Battery")
+
+    _powers: dict[str, float] | None = None  # the last power of each source, in W (grid: taken positive)
+
+    def _given(self, msg: Msg) -> dict[str, float]:
+        payload = msg.get("payload")
+        if isinstance(payload, dict):
+            found = {k: _num(payload.get(k)) for k in ENERGY_SOURCES if k in payload}
+            return {k: v for k, v in found.items() if v is not None}
+        topic = msg.get("topic")
+        if isinstance(topic, str) and topic.strip().lower() in ENERGY_SOURCES:
+            v = _num(payload)
+            return {topic.strip().lower(): v} if v is not None else {}
+        return {}
+
+    async def on_message(self, msg: Msg, send: SendFn) -> None:
+        if msg.get("reset") is True:
+            self._powers = {}
+            self.clear_status()
+            self.ui.set({})
+            return
+        given = self._given(msg)
+        if not given:
+            self.status("yellow", "no power in the message: payload {solar, grid, home} in W")
+            return
+        if "grid" in given and self.config.grid == "given":
+            given["grid"] = -given["grid"]
+        if "solar" in given:
+            given["solar"] = max(0.0, given["solar"])
+        self._powers = {**(self._powers or {}), **given}
+        shown = self.shown()
+        self.ui.set(shown)
+        parts = [f"{k} {_watts(shown[k])}" for k in ("solar", "home", "grid", "battery") if k in shown]
+        self.status("green", " · ".join(parts))
+
+    def shown(self) -> dict[str, Any]:
+        """What the widget draws: the powers in W, grid taken positive, the home worked out when not given."""
+        p: dict[str, Any] = dict(self._powers or {})
+        if not self.config.battery:
+            p.pop("battery", None)
+        if "home" not in p:
+            p["home"] = max(0.0, p.get("solar", 0.0) + p.get("grid", 0.0) + p.get("battery", 0.0))
+            p["home_worked_out"] = True
+        return p
+
+
+class _Throttle:
+    """Pushes a widget's value at most every `every` seconds; the last state always goes."""
+
+    def __init__(self, node: Node, push: Any, every: float = 0.25) -> None:
+        self._node = node
+        self._push = push
+        self._every = every
+        self._sent_at = 0.0
+        self._pending: asyncio.Task[None] | None = None
+
+    def __call__(self) -> None:
+        wait = self._sent_at + self._every - time.monotonic()
+        if wait <= 0 and self._pending is None:
+            self.now()
+        elif self._pending is None:
+            self._pending = self._node.create_task(self._later(max(wait, 0.0)))
+
+    def now(self) -> None:
+        self._sent_at = time.monotonic()
+        self._push()
+
+    async def _later(self, wait: float) -> None:
+        await asyncio.sleep(wait)
+        self._pending = None
+        self.now()
+
+    def cancel(self) -> None:
+        if self._pending is not None:
+            self._pending.cancel()
+            self._pending = None
+
+
+def _columns(text: str) -> list[dict[str, str]]:
+    """`name, state:State, stats.cpu:CPU %` → [{field, title}]; the title is the field when not given."""
+    out: list[dict[str, str]] = []
+    for part in text.split(","):
+        if not part.strip():
+            continue
+        field, _, title = part.partition(":")
+        field = field.strip()
+        if not field:
+            raise ValueError(f"{part.strip()!r}: a column needs a field name, as in `state:State`")
+        out.append({"field": field, "title": title.strip() or field})
+    return out
+
+
+class UiTable(Node):
+    """A table on the dashboard: sorted by a click on a column, filtered by a search box.
+
+    Lists rows of data, such as Docker containers, torrents or the rows of a database query. A click on a
+    row sends that row into the flow.
+
+    ### Inputs
+    - `payload` a list of objects — replaces every row: `[{"name": "nginx", "state": "running"}, ...]`.
+      An item that is not an object becomes a row `{"value": item}`.
+    - `payload` an object whose values are all objects — replaces every row, one per key, the key in the
+      column **Key** (or `key`): `{"nginx": {"state": "running"}, "db": {"state": "exited"}}`.
+    - `payload` one object — one row: with a **Key**, the row with the same key is replaced (or added);
+      without, it is added at the end, as in a log.
+    - `remove` true — removes the row whose **Key** is `payload` (a value, or a row).
+    - `reset` true — removes every row.
+
+    ### Outputs
+    - **Output** — one message per click on a row: `payload` is the row, `topic` the **Label**.
+
+    ### Configuration
+    - **Dashboard page** — the dashboard page where the table appears. Default `Home`.
+    - **Label** — caption of the widget, also the `topic` of its messages. Default `Table`.
+    - **Columns** — the columns, in order, separated by commas, each `field` or `field:Title`:
+      `name, state:State, stats.cpu:CPU %` (a dot reads inside an object). Empty (default): every field of
+      the rows.
+    - **Key** — the field that names a row (`name`, `id`…): a single row replaces the one with the same key.
+      Empty by default.
+    - **Sort by** — the column sorted at first, `-` before it for descending: `-cpu`. Empty (default):
+      the order of the rows. A click on a column header sorts by it.
+    - **Search box** — shows a box that keeps the rows containing its text. On by default.
+    - **Rows kept** — at most this many rows, from 1 to 5000: a list keeps its first rows, a log drops its
+      oldest. Default 500.
+
+    ### Details
+    - The status shows the number of rows: `12 rows`. A payload that is not a row (a number, text…) is not
+      shown, and the node shows a yellow status.
+    - Numbers are aligned right, `true` / `false` shown as ✓ / ✗, objects as JSON.
+    - The rows are kept in memory: they are lost when the runtime restarts or the node is redeployed.
+    - Read-only dashboard accounts see the table but a click sends nothing.
+    """
+
+    type = "ui-table"
+    label = "Table"
+    category = "dashboard"
+    icon = "table"
+    widget = "table"
+
+    class Config(Node.Config):
+        group: str = page_field()
+        label: str = Field(default="Table", title="Label", max_length=200)
+        columns: str = Field(default="", title="Columns", hint="name, state:State, stats.cpu:CPU % — empty for every field")
+        key: str = Field(default="", title="Key", hint="the field that names a row, such as name or id")
+        sort: str = Field(default="", title="Sort by", hint="a column, -column for descending")
+        search: bool = Field(default=True, title="Search box")
+        rows: int = Field(default=500, ge=1, le=5000, title="Rows kept")
+
+        @field_validator("columns")
+        @classmethod
+        def _check_columns(cls, v: str) -> str:
+            _columns(v)
+            return v
+
+    _rows: list[dict[str, Any]]
+
+    async def on_start(self) -> None:
+        self._rows = []
+        self._push = _Throttle(self, self._show)
+        self._show()
+
+    async def on_stop(self) -> None:
+        self._push.cancel()
+
+    def _key_of(self, row: dict[str, Any]) -> Any:
+        return _lookup({"payload": row}, f"payload.{self.config.key}") if self.config.key else None
+
+    def _index(self, key: Any) -> int | None:
+        for i, row in enumerate(self._rows):
+            if self._key_of(row) == key:
+                return i
+        return None
+
+    async def on_message(self, msg: Msg, send: SendFn) -> None:
+        payload = msg.get("payload")
+        limit = self.config.rows
+        if msg.get("reset") is True:
+            self._rows = []
+        elif msg.get("remove") is True:
+            if not self.config.key:
+                self.status("yellow", "remove needs a Key")
+                return
+            key = self._key_of(payload) if isinstance(payload, dict) else payload
+            i = self._index(key)
+            if i is not None:
+                del self._rows[i]
+        elif isinstance(payload, list):
+            self._rows = [r if isinstance(r, dict) else {"value": r} for r in payload[:limit]]
+        elif isinstance(payload, dict) and payload and all(isinstance(v, dict) for v in payload.values()):
+            name = self.config.key.split(".")[0] if self.config.key else "key"
+            self._rows = [{name: k, **v} for k, v in list(payload.items())[:limit]]
+        elif isinstance(payload, dict):
+            i = self._index(self._key_of(payload)) if self.config.key else None
+            if i is None:
+                self._rows.append(payload)
+                del self._rows[:-limit]
+            else:
+                self._rows[i] = payload
+        else:
+            self.status("yellow", "payload is not a row: a list of objects, or one object")
+            return
+        n = len(self._rows)
+        self.status("green", f"{n} row{'' if n == 1 else 's'}")
+        self._push()
+
+    def _show(self) -> None:
+        self.ui.set({"rows": list(self._rows)})
+
+    async def on_widget(self, value: Any, send: SendFn) -> None:
+        """A click: `{"index": i, "key": k}` — the row with key k (with a Key), else the row at i."""
+        if not isinstance(value, dict):
+            return
+        row: dict[str, Any] | None = None
+        if self.config.key and "key" in value:
+            i = self._index(value["key"])
+            row = self._rows[i] if i is not None else None
+        else:
+            i = value.get("index")
+            if isinstance(i, int) and not isinstance(i, bool) and 0 <= i < len(self._rows):
+                row = self._rows[i]
+        if row is not None:
+            await send(self.new_message(json.loads(json.dumps(row, default=str)), self.config.label))
+
+
+OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+OSM_ATTRIBUTION = "© OpenStreetMap contributors"
+
+
+def _position(value: Any) -> tuple[float, float] | None:
+    """`{lat, lon}` (or lng, latitude, longitude) or `[lat, lon]` → (lat, lon) on the Earth, else None."""
+    if isinstance(value, dict):
+        lat = next((value[k] for k in ("lat", "latitude") if k in value), None)
+        lon = next((value[k] for k in ("lon", "lng", "long", "longitude") if k in value), None)
+    elif isinstance(value, list | tuple) and len(value) == 2:
+        lat, lon = value
+    else:
+        return None
+    la, lo = _num(lat), _num(lon)
+    if la is None or lo is None or not (-90 <= la <= 90 and -180 <= lo <= 180):
+        return None
+    return la, lo
+
+
+class UiMap(Node):
+    """A map on the dashboard: where things are, and where they went.
+
+    Shows one marker per `topic` (a car, a phone, a bike) on an OpenStreetMap map, with the trace of its
+    last positions.
+
+    ### Inputs
+    - `payload` `{"lat": 48.8584, "lon": 2.2945}` (also `lng`, `latitude`, `longitude`, numbers or numeric
+      text) or `[48.8584, 2.2945]` — moves the marker named by `msg.topic` there and adds the point to its
+      trace. A `label` in the payload is shown on the marker.
+    - `payload` a list of positions, each `{lat, lon}` or `[lat, lon]` — replaces that marker's trace (a
+      recorded ride, say); the last one is where the marker stands.
+    - `remove` true — removes the marker named by `msg.topic`.
+    - `reset` true — removes every marker.
+
+    ### Configuration
+    - **Dashboard page** — the dashboard page where the map appears. Default `Home`.
+    - **Label** — caption of the widget. Default `Map`.
+    - **Trace** — the positions kept per marker and drawn as a line, from 0 (no line) to 5000. Default 100.
+    - **Follow** — the map moves to keep the markers in view as they move. On by default; off, it only
+      fits them when the first position arrives, and stays where it is moved.
+    - **Zoom** — the zoom with one marker, from 1 (the world) to 19 (a street). Default 15.
+    - **Tiles** — the address of the map's tiles, `{z}`, `{x}`, `{y}` in it. Default OpenStreetMap's.
+    - **Attribution** — the credit shown in the corner, as the tiles' owner asks. Default OpenStreetMap's.
+    - **Keep after restart** — keeps the markers and their traces in the project (`maps/` folder, out of
+      git): they are back after a restart or a redeploy. Off by default.
+
+    ### Details
+    - A marker without a `topic` is named `position`. 50 markers at most: a new one beyond is an error.
+    - The same position twice in a row is not added to the trace again (a parked car).
+    - A payload that is not a position (or outside -90…90, -180…180) is not shown, and the node shows a
+      yellow status. The status shows the last position: `car 48.85840, 2.29450`.
+    - The tiles are loaded by the browser showing the dashboard, from the **Tiles** address.
+    - This node has no output.
+    """
+
+    type = "ui-map"
+    label = "Map"
+    category = "dashboard"
+    icon = "map"
+    outputs = 0
+    widget = "map"
+
+    MAX_MARKERS = 50
+    SAVE_EVERY = 5.0
+
+    class Config(Node.Config):
+        group: str = page_field()
+        label: str = Field(default="Map", title="Label", max_length=200)
+        trace: int = Field(default=100, ge=0, le=5000, title="Trace", hint="positions kept per marker")
+        follow: bool = Field(default=True, title="Follow")
+        zoom: int = Field(default=15, ge=1, le=19, title="Zoom")
+        tiles: str = Field(default=OSM_TILES, title="Tiles", min_length=1)
+        attribution: str = Field(default=OSM_ATTRIBUTION, title="Attribution")
+        persist: bool = Field(default=False, title="Keep after restart")
+
+        @field_validator("tiles")
+        @classmethod
+        def _check_tiles(cls, v: str) -> str:
+            v = v.strip()
+            if not re.match(r"^(https?:)?//", v) or not all(p in v for p in ("{z}", "{x}", "{y}")):
+                raise ValueError("an http(s) address with {z}, {x} and {y} in it")
+            return v
+
+    async def on_start(self) -> None:
+        # name -> {"pos": [lat, lon], "trace": [[lat, lon], ...], "label"?: str, "t": ms}
+        self._markers: dict[str, dict[str, Any]] = {}
+        self._push = _Throttle(self, self._show)
+        self._saving: asyncio.Task[None] | None = None
+        if self.config.persist:
+            self._restore()
+        self._show()
+
+    async def on_stop(self) -> None:
+        self._push.cancel()
+        if self._saving is not None:
+            self._saving.cancel()
+            self._saving = None
+            self._save_now()
+
+    async def on_message(self, msg: Msg, send: SendFn) -> None:
+        topic = msg.get("topic")
+        name = str(topic).strip() if topic not in (None, "") else "position"
+        payload = msg.get("payload")
+        if msg.get("reset") is True:
+            self._markers = {}
+            self.clear_status()
+        elif msg.get("remove") is True:
+            self._markers.pop(name, None)
+            self.clear_status()
+        else:
+            if name not in self._markers and len(self._markers) >= self.MAX_MARKERS:
+                raise ValueError(f"{self.MAX_MARKERS} markers at most: {name!r} is one too many")
+            # a list of positions (lists or objects) is a trace; [lat, lon] is one position
+            if isinstance(payload, list) and payload and any(isinstance(x, list | tuple | dict) for x in payload):
+                points = [p for p in (_position(x) for x in payload) if p is not None]
+                if not points:
+                    self.status("yellow", "no position in the list: [{lat, lon}, ...]")
+                    return
+                marker = self._markers.setdefault(name, {})
+                marker["trace"] = [list(p) for p in points[-self.config.trace :]] if self.config.trace else []
+                pos = points[-1]
+            else:
+                pos = _position(payload)
+                if pos is None:
+                    self.status("yellow", "payload is not a position: {lat, lon}")
+                    return
+                marker = self._markers.setdefault(name, {"trace": []})
+                trace = marker.setdefault("trace", [])
+                if self.config.trace and (not trace or trace[-1] != list(pos)):
+                    trace.append(list(pos))
+                    del trace[: -self.config.trace]
+            marker["pos"] = list(pos)
+            marker["t"] = int(time.time() * 1000)
+            label = payload.get("label") if isinstance(payload, dict) else None
+            if isinstance(label, str | int | float) and not isinstance(label, bool):
+                marker["label"] = str(label)[:200]
+            self.status("green", f"{name} {pos[0]:.5f}, {pos[1]:.5f}")
+        self._push()
+        if self.config.persist and self._saving is None:
+            self._saving = self.create_task(self._save_later())
+
+    def _show(self) -> None:
+        self.ui.set({"markers": {k: dict(v) for k, v in self._markers.items()}})
+
+    # ---- keep after restart: data_dir("maps")/<node id>.json = {"markers": {...}}
+
+    def _file(self) -> Path:
+        return self.data_dir("maps") / f"{self.id}.json"
+
+    def _restore(self) -> None:
+        path = self._file()
+        if not path.is_file():
+            return
+        try:
+            saved = json.loads(path.read_text(encoding="utf-8"))["markers"]
+            for name, m in list(saved.items())[: self.MAX_MARKERS]:
+                pos = _position(m["pos"])
+                if pos is None:
+                    continue
+                trace = [list(p) for p in (_position(x) for x in m.get("trace", [])) if p is not None]
+                marker: dict[str, Any] = {"pos": list(pos), "trace": trace[-self.config.trace :] if self.config.trace else []}
+                if isinstance(m.get("label"), str):
+                    marker["label"] = m["label"]
+                if isinstance(m.get("t"), int):
+                    marker["t"] = m["t"]
+                self._markers[str(name)] = marker
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+            self.log.warning("map data in %s not read, the map starts empty: %s", path, exc)
+            self._markers = {}
+
+    async def _save_later(self) -> None:
+        await asyncio.sleep(self.SAVE_EVERY)
+        self._saving = None
+        self._save_now()
+
+    def _save_now(self) -> None:
+        try:
+            write_file(self._file(), json.dumps({"markers": self._markers}))
+        except (OSError, ValueError) as exc:
+            self.log.warning("map data not saved: %s", exc)
+
+
 TIME_KINDS = [k for k, v in KINDS.items() if v.shape == "time"]
 KEEP_KINDS = [k for k, v in KINDS.items() if v.shape in ("time", "xy")]
 AXIS_KINDS = [k for k, v in KINDS.items() if v.family in ("time", "categories", "xy", "stats")]
@@ -833,4 +1291,18 @@ class UiHtml(Node):
             await send({"payload": value})
 
 
-NODES = [UiButton, UiSwitch, UiSlider, UiText, UiLight, UiGauge, UiChart, UiNotification, UiFlow, UiHtml]
+NODES = [
+    UiButton,
+    UiSwitch,
+    UiSlider,
+    UiText,
+    UiLight,
+    UiGauge,
+    UiEnergyFlow,
+    UiTable,
+    UiMap,
+    UiChart,
+    UiNotification,
+    UiFlow,
+    UiHtml,
+]

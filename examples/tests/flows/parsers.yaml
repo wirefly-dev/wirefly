@@ -11,14 +11,14 @@ nodes:
   wires: []
 - id: parsers-results
   type: debug
-  x: 1840
+  x: 2070
   y: -90
   config:
     name: Results
   wires: []
 - id: parsers-report
   type: link-out
-  x: 2070
+  x: 2300
   y: -90
   config:
     name: to the summary
@@ -30,7 +30,7 @@ nodes:
   y: 0
   config:
     name: JSON text to object
-    once: true
+    test: true
     payload: '"{\"a\": [1, 2]}"'
   wires: [[parsers-json-text-to-object-n0]]
 - id: parsers-json-text-to-object-n0
@@ -47,10 +47,21 @@ nodes:
     name: 'check: JSON text to object'
     code:
       $file: parsers/parsers-json-text-to-object-check.py
-  wires: [[parsers-json-text-to-object-light, parsers-results, parsers-report]]
+  wires: [[parsers-json-text-to-object-assert, parsers-json-text-to-object-light, parsers-results, parsers-report]]
+- id: parsers-json-text-to-object-assert
+  type: assert
+  x: 1840
+  y: 35
+  config:
+    name: JSON text to object
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: parsers-json-text-to-object-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 0
   config:
     name: JSON text to object
@@ -64,7 +75,7 @@ nodes:
   y: 90
   config:
     name: JSON object to text
-    once: true
+    test: true
     payload: '{"a": 1}'
   wires: [[parsers-json-object-to-text-n0]]
 - id: parsers-json-object-to-text-n0
@@ -81,10 +92,21 @@ nodes:
     name: 'check: JSON object to text'
     code:
       $file: parsers/parsers-json-object-to-text-check.py
-  wires: [[parsers-json-object-to-text-light, parsers-results, parsers-report]]
+  wires: [[parsers-json-object-to-text-assert, parsers-json-object-to-text-light, parsers-results, parsers-report]]
+- id: parsers-json-object-to-text-assert
+  type: assert
+  x: 1840
+  y: 125
+  config:
+    name: JSON object to text
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: parsers-json-object-to-text-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 90
   config:
     name: JSON object to text
@@ -98,7 +120,7 @@ nodes:
   y: 180
   config:
     name: JSON pretty
-    once: true
+    test: true
     payload: '{"a": 1}'
   wires: [[parsers-json-pretty-n0]]
 - id: parsers-json-pretty-n0
@@ -116,10 +138,21 @@ nodes:
     name: 'check: JSON pretty'
     code:
       $file: parsers/parsers-json-pretty-check.py
-  wires: [[parsers-json-pretty-light, parsers-results, parsers-report]]
+  wires: [[parsers-json-pretty-assert, parsers-json-pretty-light, parsers-results, parsers-report]]
+- id: parsers-json-pretty-assert
+  type: assert
+  x: 1840
+  y: 215
+  config:
+    name: JSON pretty
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: parsers-json-pretty-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 180
   config:
     name: JSON pretty
@@ -133,7 +166,7 @@ nodes:
   y: 270
   config:
     name: JSON keeps accents
-    once: true
+    test: true
     payload: '{"t": "\u00e9t\u00e9"}'
   wires: [[parsers-json-keeps-accents-n0]]
 - id: parsers-json-keeps-accents-n0
@@ -150,10 +183,21 @@ nodes:
     name: 'check: JSON keeps accents'
     code:
       $file: parsers/parsers-json-keeps-accents-check.py
-  wires: [[parsers-json-keeps-accents-light, parsers-results, parsers-report]]
+  wires: [[parsers-json-keeps-accents-assert, parsers-json-keeps-accents-light, parsers-results, parsers-report]]
+- id: parsers-json-keeps-accents-assert
+  type: assert
+  x: 1840
+  y: 305
+  config:
+    name: JSON keeps accents
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: parsers-json-keeps-accents-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 270
   config:
     name: JSON keeps accents
@@ -167,7 +211,7 @@ nodes:
   y: 360
   config:
     name: JSON to object only
-    once: true
+    test: true
     payload: '{"a": 1}'
   wires: [[parsers-json-to-object-only-n0]]
 - id: parsers-json-to-object-only-n0
@@ -185,10 +229,21 @@ nodes:
     name: 'check: JSON to object only'
     code:
       $file: parsers/parsers-json-to-object-only-check.py
-  wires: [[parsers-json-to-object-only-light, parsers-results, parsers-report]]
+  wires: [[parsers-json-to-object-only-assert, parsers-json-to-object-only-light, parsers-results, parsers-report]]
+- id: parsers-json-to-object-only-assert
+  type: assert
+  x: 1840
+  y: 395
+  config:
+    name: JSON to object only
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: parsers-json-to-object-only-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 360
   config:
     name: JSON to object only
@@ -202,7 +257,7 @@ nodes:
   y: 450
   config:
     name: JSON of another property
-    once: true
+    test: true
     payload: 'null'
   wires: [[parsers-json-of-another-property-feed]]
 - id: parsers-json-of-another-property-feed
@@ -229,10 +284,22 @@ nodes:
     name: 'check: JSON of another property'
     code:
       $file: parsers/parsers-json-of-another-property-check.py
-  wires: [[parsers-json-of-another-property-light, parsers-results, parsers-report]]
+  wires: [[parsers-json-of-another-property-assert, parsers-json-of-another-property-light, parsers-results,
+      parsers-report]]
+- id: parsers-json-of-another-property-assert
+  type: assert
+  x: 1840
+  y: 485
+  config:
+    name: JSON of another property
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: parsers-json-of-another-property-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 450
   config:
     name: JSON of another property
@@ -246,7 +313,7 @@ nodes:
   y: 540
   config:
     name: Invalid JSON is an error
-    once: true
+    test: true
     payload: '"{oops"'
   wires: [[parsers-invalid-json-is-an-error-bad]]
 - id: parsers-invalid-json-is-an-error-bad
@@ -272,10 +339,22 @@ nodes:
     name: 'check: Invalid JSON is an error'
     code:
       $file: parsers/parsers-invalid-json-is-an-error-check.py
-  wires: [[parsers-invalid-json-is-an-error-light, parsers-results, parsers-report]]
+  wires: [[parsers-invalid-json-is-an-error-assert, parsers-invalid-json-is-an-error-light, parsers-results,
+      parsers-report]]
+- id: parsers-invalid-json-is-an-error-assert
+  type: assert
+  x: 1840
+  y: 575
+  config:
+    name: Invalid JSON is an error
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: parsers-invalid-json-is-an-error-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 540
   config:
     name: Invalid JSON is an error
@@ -289,7 +368,7 @@ nodes:
   y: 630
   config:
     name: YAML text to object
-    once: true
+    test: true
     payload: '"a: 1\nb: [x, y]\n"'
   wires: [[parsers-yaml-text-to-object-n0]]
 - id: parsers-yaml-text-to-object-n0
@@ -306,10 +385,21 @@ nodes:
     name: 'check: YAML text to object'
     code:
       $file: parsers/parsers-yaml-text-to-object-check.py
-  wires: [[parsers-yaml-text-to-object-light, parsers-results, parsers-report]]
+  wires: [[parsers-yaml-text-to-object-assert, parsers-yaml-text-to-object-light, parsers-results, parsers-report]]
+- id: parsers-yaml-text-to-object-assert
+  type: assert
+  x: 1840
+  y: 665
+  config:
+    name: YAML text to object
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: parsers-yaml-text-to-object-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 630
   config:
     name: YAML text to object
@@ -323,7 +413,7 @@ nodes:
   y: 720
   config:
     name: YAML keeps the key order
-    once: true
+    test: true
     payload: '{"b": 1, "a": 2}'
   wires: [[parsers-yaml-keeps-the-key-order-n0]]
 - id: parsers-yaml-keeps-the-key-order-n0
@@ -340,10 +430,22 @@ nodes:
     name: 'check: YAML keeps the key order'
     code:
       $file: parsers/parsers-yaml-keeps-the-key-order-check.py
-  wires: [[parsers-yaml-keeps-the-key-order-light, parsers-results, parsers-report]]
+  wires: [[parsers-yaml-keeps-the-key-order-assert, parsers-yaml-keeps-the-key-order-light, parsers-results,
+      parsers-report]]
+- id: parsers-yaml-keeps-the-key-order-assert
+  type: assert
+  x: 1840
+  y: 755
+  config:
+    name: YAML keeps the key order
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: parsers-yaml-keeps-the-key-order-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 720
   config:
     name: YAML keeps the key order
@@ -357,7 +459,7 @@ nodes:
   y: 810
   config:
     name: YAML tags are refused
-    once: true
+    test: true
     payload: '"!!python/object:os.system x"'
   wires: [[parsers-yaml-tags-are-refused-bad]]
 - id: parsers-yaml-tags-are-refused-bad
@@ -383,10 +485,22 @@ nodes:
     name: 'check: YAML tags are refused'
     code:
       $file: parsers/parsers-yaml-tags-are-refused-check.py
-  wires: [[parsers-yaml-tags-are-refused-light, parsers-results, parsers-report]]
+  wires: [[parsers-yaml-tags-are-refused-assert, parsers-yaml-tags-are-refused-light, parsers-results,
+      parsers-report]]
+- id: parsers-yaml-tags-are-refused-assert
+  type: assert
+  x: 1840
+  y: 845
+  config:
+    name: YAML tags are refused
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: parsers-yaml-tags-are-refused-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 810
   config:
     name: YAML tags are refused
@@ -400,7 +514,7 @@ nodes:
   y: 900
   config:
     name: XML text to object
-    once: true
+    test: true
     payload: '"<a x=\"1\"><b>hi</b><b>yo</b></a>"'
   wires: [[parsers-xml-text-to-object-n0]]
 - id: parsers-xml-text-to-object-n0
@@ -417,10 +531,21 @@ nodes:
     name: 'check: XML text to object'
     code:
       $file: parsers/parsers-xml-text-to-object-check.py
-  wires: [[parsers-xml-text-to-object-light, parsers-results, parsers-report]]
+  wires: [[parsers-xml-text-to-object-assert, parsers-xml-text-to-object-light, parsers-results, parsers-report]]
+- id: parsers-xml-text-to-object-assert
+  type: assert
+  x: 1840
+  y: 935
+  config:
+    name: XML text to object
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: parsers-xml-text-to-object-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 900
   config:
     name: XML text to object
@@ -434,7 +559,7 @@ nodes:
   y: 990
   config:
     name: XML round trip
-    once: true
+    test: true
     payload: '"<a x=\"1\"><b>hi</b></a>"'
   wires: [[parsers-xml-round-trip-n0]]
 - id: parsers-xml-round-trip-n0
@@ -463,10 +588,21 @@ nodes:
     name: 'check: XML round trip'
     code:
       $file: parsers/parsers-xml-round-trip-check.py
-  wires: [[parsers-xml-round-trip-light, parsers-results, parsers-report]]
+  wires: [[parsers-xml-round-trip-assert, parsers-xml-round-trip-light, parsers-results, parsers-report]]
+- id: parsers-xml-round-trip-assert
+  type: assert
+  x: 1840
+  y: 1025
+  config:
+    name: XML round trip
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: parsers-xml-round-trip-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 990
   config:
     name: XML round trip
@@ -480,7 +616,7 @@ nodes:
   y: 1080
   config:
     name: Invalid XML is an error
-    once: true
+    test: true
     payload: '"<a><b></a>"'
   wires: [[parsers-invalid-xml-is-an-error-bad]]
 - id: parsers-invalid-xml-is-an-error-bad
@@ -506,10 +642,22 @@ nodes:
     name: 'check: Invalid XML is an error'
     code:
       $file: parsers/parsers-invalid-xml-is-an-error-check.py
-  wires: [[parsers-invalid-xml-is-an-error-light, parsers-results, parsers-report]]
+  wires: [[parsers-invalid-xml-is-an-error-assert, parsers-invalid-xml-is-an-error-light, parsers-results,
+      parsers-report]]
+- id: parsers-invalid-xml-is-an-error-assert
+  type: assert
+  x: 1840
+  y: 1115
+  config:
+    name: Invalid XML is an error
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: parsers-invalid-xml-is-an-error-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1080
   config:
     name: Invalid XML is an error
@@ -523,7 +671,7 @@ nodes:
   y: 1170
   config:
     name: CSV text to rows
-    once: true
+    test: true
     payload: '"room,temp\nkitchen,21\nbedroom,19.5\n"'
   wires: [[parsers-csv-text-to-rows-n0]]
 - id: parsers-csv-text-to-rows-n0
@@ -541,10 +689,21 @@ nodes:
     name: 'check: CSV text to rows'
     code:
       $file: parsers/parsers-csv-text-to-rows-check.py
-  wires: [[parsers-csv-text-to-rows-light, parsers-results, parsers-report]]
+  wires: [[parsers-csv-text-to-rows-assert, parsers-csv-text-to-rows-light, parsers-results, parsers-report]]
+- id: parsers-csv-text-to-rows-assert
+  type: assert
+  x: 1840
+  y: 1205
+  config:
+    name: CSV text to rows
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: parsers-csv-text-to-rows-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1170
   config:
     name: CSV text to rows
@@ -558,7 +717,7 @@ nodes:
   y: 1260
   config:
     name: CSV one message per row
-    once: true
+    test: true
     payload: '"t,h\n21.5,40\n22,41\n"'
   wires: [[parsers-csv-one-message-per-row-n0]]
 - id: parsers-csv-one-message-per-row-n0
@@ -575,10 +734,22 @@ nodes:
     name: 'check: CSV one message per row'
     code:
       $file: parsers/parsers-csv-one-message-per-row-check.py
-  wires: [[parsers-csv-one-message-per-row-light, parsers-results, parsers-report]]
+  wires: [[parsers-csv-one-message-per-row-assert, parsers-csv-one-message-per-row-light, parsers-results,
+      parsers-report]]
+- id: parsers-csv-one-message-per-row-assert
+  type: assert
+  x: 1840
+  y: 1295
+  config:
+    name: CSV one message per row
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: parsers-csv-one-message-per-row-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1260
   config:
     name: CSV one message per row
@@ -592,7 +763,7 @@ nodes:
   y: 1350
   config:
     name: CSV rows joined again
-    once: true
+    test: true
     payload: '"t\n1\n2\n"'
   wires: [[parsers-csv-rows-joined-again-n0]]
 - id: parsers-csv-rows-joined-again-n0
@@ -615,10 +786,22 @@ nodes:
     name: 'check: CSV rows joined again'
     code:
       $file: parsers/parsers-csv-rows-joined-again-check.py
-  wires: [[parsers-csv-rows-joined-again-light, parsers-results, parsers-report]]
+  wires: [[parsers-csv-rows-joined-again-assert, parsers-csv-rows-joined-again-light, parsers-results,
+      parsers-report]]
+- id: parsers-csv-rows-joined-again-assert
+  type: assert
+  x: 1840
+  y: 1385
+  config:
+    name: CSV rows joined again
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: parsers-csv-rows-joined-again-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1350
   config:
     name: CSV rows joined again
@@ -632,7 +815,7 @@ nodes:
   y: 1440
   config:
     name: CSV columns, numbers as text
-    once: true
+    test: true
     payload: '"1,2"'
   wires: [[parsers-csv-columns-numbers-as-text-n0]]
 - id: parsers-csv-columns-numbers-as-text-n0
@@ -652,10 +835,22 @@ nodes:
     name: 'check: CSV columns, numbers as text'
     code:
       $file: parsers/parsers-csv-columns-numbers-as-text-check.py
-  wires: [[parsers-csv-columns-numbers-as-text-light, parsers-results, parsers-report]]
+  wires: [[parsers-csv-columns-numbers-as-text-assert, parsers-csv-columns-numbers-as-text-light, parsers-results,
+      parsers-report]]
+- id: parsers-csv-columns-numbers-as-text-assert
+  type: assert
+  x: 1840
+  y: 1475
+  config:
+    name: CSV columns, numbers as text
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: parsers-csv-columns-numbers-as-text-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1440
   config:
     name: CSV columns, numbers as text
@@ -669,7 +864,7 @@ nodes:
   y: 1530
   config:
     name: CSV semicolons
-    once: true
+    test: true
     payload: '"a;b\n1;2\n"'
   wires: [[parsers-csv-semicolons-n0]]
 - id: parsers-csv-semicolons-n0
@@ -688,10 +883,21 @@ nodes:
     name: 'check: CSV semicolons'
     code:
       $file: parsers/parsers-csv-semicolons-check.py
-  wires: [[parsers-csv-semicolons-light, parsers-results, parsers-report]]
+  wires: [[parsers-csv-semicolons-assert, parsers-csv-semicolons-light, parsers-results, parsers-report]]
+- id: parsers-csv-semicolons-assert
+  type: assert
+  x: 1840
+  y: 1565
+  config:
+    name: CSV semicolons
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: parsers-csv-semicolons-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1530
   config:
     name: CSV semicolons
@@ -705,7 +911,7 @@ nodes:
   y: 1620
   config:
     name: CSV rows to text
-    once: true
+    test: true
     payload: '[{"room": "kitchen", "temp": 21}]'
   wires: [[parsers-csv-rows-to-text-n0]]
 - id: parsers-csv-rows-to-text-n0
@@ -723,10 +929,21 @@ nodes:
     name: 'check: CSV rows to text'
     code:
       $file: parsers/parsers-csv-rows-to-text-check.py
-  wires: [[parsers-csv-rows-to-text-light, parsers-results, parsers-report]]
+  wires: [[parsers-csv-rows-to-text-assert, parsers-csv-rows-to-text-light, parsers-results, parsers-report]]
+- id: parsers-csv-rows-to-text-assert
+  type: assert
+  x: 1840
+  y: 1655
+  config:
+    name: CSV rows to text
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: parsers-csv-rows-to-text-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1620
   config:
     name: CSV rows to text
@@ -740,7 +957,7 @@ nodes:
   y: 1710
   config:
     name: CSV quotes a separator
-    once: true
+    test: true
     payload: '[{"n": "a,b"}]'
   wires: [[parsers-csv-quotes-a-separator-n0]]
 - id: parsers-csv-quotes-a-separator-n0
@@ -757,10 +974,22 @@ nodes:
     name: 'check: CSV quotes a separator'
     code:
       $file: parsers/parsers-csv-quotes-a-separator-check.py
-  wires: [[parsers-csv-quotes-a-separator-light, parsers-results, parsers-report]]
+  wires: [[parsers-csv-quotes-a-separator-assert, parsers-csv-quotes-a-separator-light, parsers-results,
+      parsers-report]]
+- id: parsers-csv-quotes-a-separator-assert
+  type: assert
+  x: 1840
+  y: 1745
+  config:
+    name: CSV quotes a separator
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: parsers-csv-quotes-a-separator-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1710
   config:
     name: CSV quotes a separator
@@ -774,7 +1003,7 @@ nodes:
   y: 1800
   config:
     name: HTML select text
-    once: true
+    test: true
     payload: '"<ul><li>One</li><li class=''x''>Two <b>2</b></li></ul>"'
   wires: [[parsers-html-select-text-n0]]
 - id: parsers-html-select-text-n0
@@ -793,10 +1022,21 @@ nodes:
     name: 'check: HTML select text'
     code:
       $file: parsers/parsers-html-select-text-check.py
-  wires: [[parsers-html-select-text-light, parsers-results, parsers-report]]
+  wires: [[parsers-html-select-text-assert, parsers-html-select-text-light, parsers-results, parsers-report]]
+- id: parsers-html-select-text-assert
+  type: assert
+  x: 1840
+  y: 1835
+  config:
+    name: HTML select text
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: parsers-html-select-text-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1800
   config:
     name: HTML select text
@@ -810,7 +1050,7 @@ nodes:
   y: 1890
   config:
     name: HTML inner HTML
-    once: true
+    test: true
     payload: '"<ul><li>One <b>1</b></li><li>Two</li></ul>"'
   wires: [[parsers-html-inner-html-n0]]
 - id: parsers-html-inner-html-n0
@@ -828,10 +1068,21 @@ nodes:
     name: 'check: HTML inner HTML'
     code:
       $file: parsers/parsers-html-inner-html-check.py
-  wires: [[parsers-html-inner-html-light, parsers-results, parsers-report]]
+  wires: [[parsers-html-inner-html-assert, parsers-html-inner-html-light, parsers-results, parsers-report]]
+- id: parsers-html-inner-html-assert
+  type: assert
+  x: 1840
+  y: 1925
+  config:
+    name: HTML inner HTML
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: parsers-html-inner-html-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1890
   config:
     name: HTML inner HTML
@@ -845,7 +1096,7 @@ nodes:
   y: 1980
   config:
     name: HTML attributes
-    once: true
+    test: true
     payload: '"<a href=\"/x\" class=\"a b\">l</a>"'
   wires: [[parsers-html-attributes-n0]]
 - id: parsers-html-attributes-n0
@@ -864,10 +1115,21 @@ nodes:
     name: 'check: HTML attributes'
     code:
       $file: parsers/parsers-html-attributes-check.py
-  wires: [[parsers-html-attributes-light, parsers-results, parsers-report]]
+  wires: [[parsers-html-attributes-assert, parsers-html-attributes-light, parsers-results, parsers-report]]
+- id: parsers-html-attributes-assert
+  type: assert
+  x: 1840
+  y: 2015
+  config:
+    name: HTML attributes
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: parsers-html-attributes-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1980
   config:
     name: HTML attributes
@@ -881,7 +1143,7 @@ nodes:
   y: 2070
   config:
     name: HTML one message per element
-    once: true
+    test: true
     payload: '"<li>One</li><li>Two</li>"'
   wires: [[parsers-html-one-message-per-element-n0]]
 - id: parsers-html-one-message-per-element-n0
@@ -901,10 +1163,22 @@ nodes:
     name: 'check: HTML one message per element'
     code:
       $file: parsers/parsers-html-one-message-per-element-check.py
-  wires: [[parsers-html-one-message-per-element-light, parsers-results, parsers-report]]
+  wires: [[parsers-html-one-message-per-element-assert, parsers-html-one-message-per-element-light, parsers-results,
+      parsers-report]]
+- id: parsers-html-one-message-per-element-assert
+  type: assert
+  x: 1840
+  y: 2105
+  config:
+    name: HTML one message per element
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: parsers-html-one-message-per-element-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 2070
   config:
     name: HTML one message per element
@@ -918,7 +1192,7 @@ nodes:
   y: 2160
   config:
     name: HTML without a match
-    once: true
+    test: true
     payload: '"<div></div>"'
   wires: [[parsers-html-without-a-match-n0]]
 - id: parsers-html-without-a-match-n0
@@ -936,10 +1210,21 @@ nodes:
     name: 'check: HTML without a match'
     code:
       $file: parsers/parsers-html-without-a-match-check.py
-  wires: [[parsers-html-without-a-match-light, parsers-results, parsers-report]]
+  wires: [[parsers-html-without-a-match-assert, parsers-html-without-a-match-light, parsers-results, parsers-report]]
+- id: parsers-html-without-a-match-assert
+  type: assert
+  x: 1840
+  y: 2195
+  config:
+    name: HTML without a match
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: parsers-html-without-a-match-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 2160
   config:
     name: HTML without a match

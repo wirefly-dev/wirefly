@@ -7,6 +7,11 @@
     SunMoon,
     LayoutDashboard,
     Workflow,
+    Database,
+    FlaskConical,
+    FolderGit2,
+    LayoutTemplate,
+    CirclePause,
     Maximize,
     Wand2,
     Plus,
@@ -24,10 +29,16 @@
     PowerOff,
     Group,
     Ungroup,
+    History,
+    Link2,
   } from '@lucide/svelte';
   import { allTypes, typeOf } from '../catalog.svelte';
+  import { searchConfigs } from './configsearch';
   import { flows } from '../stores/flows.svelte';
+  import { tests } from '../stores/tests.svelte';
+  import { debug } from '../stores/debugger.svelte';
   import { ui } from '../stores/ui.svelte';
+  import { live } from '../stores/live.svelte';
   import { canvas } from './canvas';
   import { visibleTypes } from './palettefilter';
 
@@ -35,7 +46,7 @@
 
   interface Cmd {
     id: string;
-    group: 'Actions' | 'Add node' | 'Go to node';
+    group: 'Actions' | 'Add node' | 'Go to node' | 'In settings';
     label: string;
     hint?: string;
     icon: Component;
@@ -61,9 +72,64 @@
     { id: 'dash', group: 'Actions', label: 'Open dashboard', icon: LayoutDashboard, run: () => ui.setView('dashboard') },
     { id: 'flows', group: 'Actions', label: 'Open flow editor', icon: Workflow, run: () => ui.setView('editor') },
     { id: 'studio', group: 'Actions', label: 'Open Node Studio', icon: Code2, run: () => ui.setView('studio') },
+    {
+      id: 'context',
+      group: 'Actions',
+      label: 'Show context: what the nodes keep',
+      icon: Database,
+      run: inEditor(() => ((ui.sideTab = 'context'), (ui.sideOpen = true))),
+    },
+    ...(flows.selected && flows.active.kind === 'flow'
+      ? ([
+          {
+            id: 'breakpoint',
+            group: 'Actions',
+            label: debug.breakpoints.has(flows.selected.id) ? 'Remove the breakpoint of the selected node' : 'Breakpoint on the selected node',
+            hint: 'F9',
+            icon: CirclePause,
+            run: inEditor(() => flows.selected && debug.toggle(flows.selected.id).catch(() => {})),
+          },
+        ] satisfies Cmd[])
+      : []),
+    ...(debug.breakpoints.size || debug.held.length
+      ? ([
+          {
+            id: 'nobreakpoints',
+            group: 'Actions',
+            label: 'Stop debugging: remove every breakpoint',
+            icon: CirclePause,
+            run: () => debug.clear().catch(() => {}),
+          },
+        ] satisfies Cmd[])
+      : []),
+    {
+      id: 'tests',
+      group: 'Actions',
+      label: 'Run every test (Assert nodes)',
+      icon: FlaskConical,
+      run: inEditor(() => ((ui.sideTab = 'tests'), (ui.sideOpen = true), tests.run().catch(() => {}))),
+    },
     { id: 'fit', group: 'Actions', label: 'Fit view', icon: Maximize, run: inEditor(() => canvas.fitView()) },
     { id: 'layout', group: 'Actions', label: 'Auto-arrange current flow', icon: Wand2, run: inEditor(() => canvas.autoLayout()) },
     { id: 'newflow', group: 'Actions', label: 'New flow tab', icon: Plus, run: inEditor(() => flows.addTab()) },
+    ...(flows.selectedId
+      ? ([
+          {
+            id: 'nodelink',
+            group: 'Actions',
+            label: 'Copy link to the selected node',
+            hint: 'opens its tab and selects it',
+            icon: Link2,
+            run: () => {
+              const url = ui.nodeLink(flows.selectedId!);
+              navigator.clipboard?.writeText(url).then(
+                () => live.toast('Link to the node copied', 'success', 2),
+                () => live.toast(url, 'info', 8),
+              );
+            },
+          },
+        ] satisfies Cmd[])
+      : []),
     ...(flows.active?.kind === 'flow'
       ? ([
           { id: 'renameflow', group: 'Actions', label: 'Rename current flow tab', icon: Pencil, run: inEditor(() => (flows.renamingId = flows.activeId)) },
@@ -79,10 +145,10 @@
           { id: 'enablenodes', group: 'Actions', label: `Enable selected node${selectedIds.length > 1 ? 's' : ''}`, icon: Power, run: inEditor(() => flows.setDisabled(selectedIds, false)) },
         ] satisfies Cmd[])
       : []),
-    ...(selectedIds.length && flows.active?.kind === 'flow'
+    ...(selectedIds.length
       ? ([
           { id: 'groupnodes', group: 'Actions', label: 'Group selected nodes', hint: 'Ctrl G', icon: Group, run: inEditor(() => flows.groupSelection()) },
-          ...(flows.active.groups.some((g) => g.nodes.some((n) => selectedIds.includes(n)))
+          ...(flows.active!.groups.some((g) => g.nodes.some((n) => selectedIds.includes(n)))
             ? ([{ id: 'leavegroup', group: 'Actions', label: 'Remove selected nodes from their group', icon: Ungroup, run: inEditor(() => flows.removeFromGroups(selectedIds)) }] satisfies Cmd[])
             : []),
         ] satisfies Cmd[])
@@ -102,6 +168,30 @@
         ui.setView('editor');
         ui.importOpen = true;
       },
+    },
+    {
+      id: 'history',
+      group: 'Actions',
+      label: 'Deploy history…',
+      icon: History,
+      run: () => {
+        ui.setView('editor');
+        ui.historyOpen = true;
+      },
+    },
+    {
+      id: 'git',
+      group: 'Actions',
+      label: 'Version control: commit, push, pull…',
+      icon: FolderGit2,
+      run: () => (ui.gitOpen = true),
+    },
+    {
+      id: 'templates',
+      group: 'Actions',
+      label: 'New flow from a template…',
+      icon: LayoutTemplate,
+      run: () => (ui.templatesOpen = true),
     },
     {
       id: 'newsubflow',
@@ -176,14 +266,35 @@
     return i === q.length ? 1 : -1;
   }
 
+  // where the text is used in the nodes' settings, every flow and subflow (after the other results)
+  const settingHits = $derived.by(() =>
+    searchConfigs(
+      [...flows.tabs, ...flows.subflows].map((t) => ({ id: t.id, label: t.label, nodes: t.nodes.map((n) => ({ id: n.id, type: n.data.type, config: n.data.config })) })),
+      query,
+    ).map<Cmd>((h) => {
+      const t = typeOf(h.node.type);
+      const title = t.config.properties[h.field]?.title ?? h.field;
+      return {
+        id: `in-${h.tab.id}-${h.node.id}-${h.field}`,
+        group: 'In settings',
+        label: `${String(h.node.config.name || t.label)} · ${title}`,
+        hint: `${h.snippet} — ${h.tab.label}`,
+        icon: t.icon,
+        color: `var(--cat-${t.category}, var(--cat-pack))`,
+        run: inEditor(() => canvas.focusNode(h.node.id)),
+      };
+    }),
+  );
+
   const results = $derived.by(() => {
     const q = query.trim().toLowerCase();
-    return commands
+    const found = commands
       .map((c) => ({ c, s: score(c, q) }))
       .filter((r) => r.s >= 0)
       .sort((a, b) => b.s - a.s)
       .slice(0, q ? 40 : 14)
       .map((r) => r.c);
+    return [...found, ...settingHits];
   });
 
   const grouped = $derived.by(() => {

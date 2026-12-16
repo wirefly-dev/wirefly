@@ -15,9 +15,10 @@ from pathlib import Path
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from .events import EventBus, sanitize
+from .events import WIDGET_MAX_ITEMS, EventBus, sanitize
 from .fields import FieldError, validate_config
-from .node import NODE_FAILURES, Context, Msg, Node, new_msgid
+from .context import Context, ContextStores
+from .node import NODE_FAILURES, Msg, Node, new_msgid
 from .registry import Registry
 
 if TYPE_CHECKING:
@@ -204,14 +205,19 @@ class Runtime:
         self.widget_exists: Callable[[str], bool] = lambda _name: True  # HTML widget files (set by the server)
         self.widget_series: dict[str, dict[str, list[dict[str, float]]]] = {}  # node -> series -> points
         self.debug_log: deque[dict[str, Any]] = deque(maxlen=DEBUG_BUFFER)
-        self.global_context = Context()
-        self._flow_ctx: dict[str, Context] = {}
+        self.contexts = ContextStores(self.bus.emit)
         self._seq = 0
         self._lock = asyncio.Lock()
         self.rev = 0
         self._held_status_nodes: set[str] = set()
         # shared services that nodes may register into (HTTP routes, brokers…)
         self.services: dict[str, Any] = {}
+        from .flowtests import FlowTests
+
+        self.services["tests"] = FlowTests(self)  # Assert nodes report to it; the Tests tab runs them
+        from .debugger import Debugger
+
+        self.debugger = Debugger(self)  # breakpoints: messages held on their way into a node
         # called on every node error (e.g. the HTTP table answers pending requests with a 500)
         self.error_hooks: list[Callable[[Node, Exception, Msg | None], None]] = []
 
@@ -252,8 +258,8 @@ class Runtime:
             self.scope_parents = expansion.parents
             self.scope_tabs = expansion.tabs
             self.edge_alias = expansion.edges
-            for gone in set(self._flow_ctx) - set(expansion.tabs):
-                del self._flow_ctx[gone]
+            self.contexts.prune(expansion.tabs, new_defs)
+            self.debugger.prune(set(new_defs))
             # statuses of instances that could not be expanded (a subflow containing itself)
             for nid in [n for n in self.statuses if n not in new_defs and n not in expansion.errors]:
                 if self.statuses[nid].get("text", "").startswith("cannot expand"):
@@ -266,42 +272,46 @@ class Runtime:
             to_start = sorted(
                 (d for nid, d in new_defs.items() if nid not in self.nodes), key=lambda d: not self._is_server(d.type)
             )
-            # Status nodes started now get every status once, by replay after all nodes started,
-            # whatever the start order — so live delivery to them is held back meanwhile
-            self._held_status_nodes = {d.id for d in to_start if d.type == "status"}
-            try:
-                for d in to_start:
-                    err, field_errors = await self._start_node(d)
-                    if field_errors:
-                        res.field_errors[d.id] = field_errors
-                    if err:
-                        res.errors[d.id] = err
-                    else:
-                        res.started += 1
-            except BaseException:
-                self._held_status_nodes = set()  # never leave Status nodes muted
-                raise
-
-            # new Status nodes learn the statuses set before they existed (start order is arbitrary)
-            for d in to_start:
-                status_node = self.nodes.get(d.id)
-                if status_node is None or status_node.type != "status":
-                    continue
-                for nid, st in self.statuses.items():
-                    src = self.nodes.get(nid)
-                    if (
-                        src is not None
-                        and src.flow_id == status_node.flow_id
-                        and src is not status_node
-                        and self._watches(status_node, nid)
-                    ):
-                        status_node._deliver(self._status_msg(src, st))
-            self._held_status_nodes = set()
+            await self._start_defs(to_start, res)
 
             self.rev += 1
             self.bus.emit({"t": "deployed", "rev": self.rev})
             log.info("deployed rev %s: %s", self.rev, res)
             return res
+
+    async def _start_defs(self, to_start: list[NodeDef], res: DeployResult) -> None:
+        """Start these nodes (servers first), noting errors and starts in `res`."""
+        # Status nodes started now get every status once, by replay after all nodes started,
+        # whatever the start order — so live delivery to them is held back meanwhile
+        self._held_status_nodes = {d.id for d in to_start if d.type == "status"}
+        try:
+            for d in to_start:
+                err, field_errors = await self._start_node(d)
+                if field_errors:
+                    res.field_errors[d.id] = field_errors
+                if err:
+                    res.errors[d.id] = err
+                else:
+                    res.started += 1
+        except BaseException:
+            self._held_status_nodes = set()  # never leave Status nodes muted
+            raise
+
+        # new Status nodes learn the statuses set before they existed (start order is arbitrary)
+        for d in to_start:
+            status_node = self.nodes.get(d.id)
+            if status_node is None or status_node.type != "status":
+                continue
+            for nid, st in self.statuses.items():
+                src = self.nodes.get(nid)
+                if (
+                    src is not None
+                    and src.flow_id == status_node.flow_id
+                    and src is not status_node
+                    and self._watches(status_node, nid)
+                ):
+                    status_node._deliver(self._status_msg(src, st))
+        self._held_status_nodes = set()
 
     async def _start_node(self, d: NodeDef) -> tuple[str | None, list[FieldError]]:
         """Start one node. Returns the error (None if it started) and every config error found."""
@@ -415,6 +425,22 @@ class Runtime:
         except NODE_FAILURES:
             log.exception("error while stopping %s", node_id)
 
+    async def restart(self, ids: list[str], clear_context: bool = False) -> dict[str, str]:
+        """Stop these nodes and start them again from their definitions, as a new deploy would; with
+        `clear_context`, their node context is emptied in between. The errors of the nodes that do not start."""
+        async with self._lock:
+            asked = [nid for nid in dict.fromkeys(ids) if nid in self.defs]
+            # a node using a server that restarts holds its old connection: it restarts too (context kept)
+            ids = asked + [nid for nid in self._users_of(set(asked), self.defs) if nid not in asked]
+            await self._stop_nodes(ids)
+            if clear_context:
+                for nid in asked:
+                    if nid in self.contexts.nodes:
+                        self.contexts.nodes[nid].clear()
+            res = DeployResult()
+            await self._start_defs(sorted((self.defs[nid] for nid in ids), key=lambda d: not self._is_server(d.type)), res)
+            return res.errors
+
     async def _stop_nodes(self, ids: list[str]) -> None:
         """Stop nodes concurrently, but servers after the nodes that may still use their connection."""
         from .node import Server
@@ -427,6 +453,7 @@ class Runtime:
     async def stop(self) -> None:
         async with self._lock:
             await self._stop_nodes(list(self.nodes))
+            self.contexts.flush()  # what the nodes kept, written before Wirefly quits
 
     # ----------------------------------------------------------------- routing
 
@@ -442,10 +469,12 @@ class Runtime:
             return
         for i, target in enumerate(targets):
             # the first receiver gets the original, others a copy (bytes are shared: immutable)
-            target._deliver(msg if i == 0 else copy.deepcopy(msg))
+            target._deliver(msg if i == 0 else copy.deepcopy(msg), node.id)
             key = (node.id, output, target.id)
             edge = self.edge_alias.get(key) or f"{node.id}:{output}->{target.id}"
             self.bus.emit({"t": "wire", "edge": edge, "msg": clean})
+        if self.debugger.active:
+            self.debugger.sent_out(node.id)
 
     def inject(self, node_id: str, msg: Msg | None = None) -> bool:
         """Trigger a node from outside (inject button)."""
@@ -579,7 +608,7 @@ class Runtime:
 
     def link_deliver(self, src: Node, target: Node, msg: Msg) -> None:
         """Queue `msg` into a link in. Queued, not called: a link loop must not recurse."""
-        target._deliver(msg)
+        target._deliver(msg, src.id)
         self.bus.emit({"t": "wire", "edge": f"link:{src.id}->{target.id}", "msg": sanitize(msg)})
 
     def link_return(self, src: Node, msg: Msg) -> None:
@@ -600,12 +629,19 @@ class Runtime:
         """Used by Debug nodes."""
         self._log(node, value if isinstance(value, dict) else {"payload": value}, "debug", 0)
 
+    @property
+    def global_context(self) -> Context:
+        return self.contexts.global_
+
     def flow_context(self, flow_id: str) -> Context:
-        return self._flow_ctx.setdefault(flow_id, Context())
+        return self.contexts.flow(flow_id)
+
+    def node_context(self, node_id: str) -> Context:
+        return self.contexts.node(node_id)
 
     def set_widget_value(self, node_id: str, value: Any) -> None:
         self.widget_values[node_id] = value
-        self.bus.emit({"t": "value", "node": node_id, "value": sanitize(value)})
+        self.bus.emit({"t": "value", "node": node_id, "value": sanitize(value, max_items=WIDGET_MAX_ITEMS)})
 
     def append_widget_point(
         self,
@@ -665,7 +701,7 @@ class Runtime:
             "t": "snapshot",
             "rev": self.rev,
             "statuses": self.statuses,
-            "values": {k: sanitize(v) for k, v in self.widget_values.items()},
+            "values": {k: sanitize(v, max_items=WIDGET_MAX_ITEMS) for k, v in self.widget_values.items()},
             "series": self.widget_series,
             "log": list(self.debug_log)[-200:],
         }

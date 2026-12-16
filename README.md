@@ -58,13 +58,29 @@ The site has its own repository: [wirefly-dev/wirefly.dev](https://github.com/wi
 
 Work happens on `feature/*` branches from `develop`; open pull requests against `develop`.
 
+### Running the tests
+
+Everything the CI runs, in one command, on the last commit (in a clean worktree, so a file left out of the
+commit fails here as it would in CI):
+
 ```bash
-cd backend && uv run pytest        # the runtime and every node
-cd frontend && npm run check       # type-check the UI
+scripts/ci-local.sh             # backend + frontend, side by side (~3 min)
+scripts/ci-local.sh --docker    # the same, plus the Docker image for this machine
 ```
 
-Before pushing, `scripts/ci-local.sh` runs the CI's checks on the commit (in a clean worktree, add
-`--docker` to build the image too). To run it on every `git push`: `git config core.hooksPath .githooks`.
+To run it on every `git push`: `git config core.hooksPath .githooks`.
+
+Or one part at a time, on the working folder:
+
+```bash
+# backend: the runtime, every node, the API (fuzz tests included, 20 examples each)
+cd backend && uv run pytest -q
+cd backend && uv run pytest -q -k "not fuzz"            # quicker: without the fuzz tests
+cd backend && FUZZ_EXAMPLES=500 uv run pytest tests/fuzz  # a deep fuzz campaign (long)
+
+# frontend: types, then unit tests, then the build
+cd frontend && npm run check && npm test && npm run build
+```
 
 More in [Running the tests](https://wirefly.dev/contributing/tests/).
 

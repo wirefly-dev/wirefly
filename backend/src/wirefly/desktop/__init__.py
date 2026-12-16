@@ -16,6 +16,7 @@ import signal
 import socket
 import sys
 import threading
+import traceback
 from contextlib import suppress
 from pathlib import Path
 from typing import IO, TYPE_CHECKING
@@ -256,6 +257,14 @@ def _same_file(f: IO[str], path: Path) -> bool:
     return (a.st_dev, a.st_ino) == (b.st_dev, b.st_ino)
 
 
+def thread_stacks() -> str:
+    """Every thread's current stack: what a stop that hangs is waiting for."""
+    names = {t.ident: t.name for t in threading.enumerate()}
+    return "\n".join(
+        f"--- {names.get(ident, ident)}\n{''.join(traceback.format_stack(frame))}" for ident, frame in sys._current_frames().items()
+    )
+
+
 class EmbeddedServer:
     """The Wirefly server running in a background thread."""
 
@@ -302,6 +311,8 @@ class EmbeddedServer:
         """Stop the flows (lifespan shutdown) and the server."""
         self.server.should_exit = True
         self.thread.join(timeout)
+        if self.thread.is_alive():
+            log.warning("the server is still stopping after %ss; where each thread is:\n%s", timeout, thread_stacks())
         with suppress(OSError):
             self.sock.close()
 

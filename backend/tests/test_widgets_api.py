@@ -17,6 +17,9 @@ W = "/api/html-widgets"
 SAFE_GETS = {
     "/api/info",
     "/api/account/push",  # the devices, read from push/devices.json if it exists
+    "/api/account/push/sent",  # the notifications sent, read from push/sent.json if it exists
+    "/api/history",  # the kept deploys, read from history/ if it exists
+    "/api/history/{entry_id}",
     "/api/node-types",
     "/api/flows",
     "/api/html-widgets",
@@ -27,6 +30,7 @@ SAFE_GETS = {
     "/api/studio/nodes",
     "/api/studio/nodes/{name}",
     "/api/studio/nodes/{name}/export",
+    "/api/palette/catalog",  # reads wirefly.dev/packs.json, kept in memory an hour; writes nothing
     "/api/palette/packs",
     "/api/palette/packs/{pack}/tests",
     "/api/palette/updates",
@@ -35,6 +39,12 @@ SAFE_GETS = {
     "/api/auth/status",  # reads; may drop an expired session (bookkeeping)
     "/api/account",
     "/api/users",
+    "/api/context/{scope}",  # reads the store; a flow or node with no context gets an empty stand-in
+    "/api/tests",  # the Asserts' last verdicts; running them is a POST
+    "/api/git",  # git status and log, with GIT_OPTIONAL_LOCKS=0: not even the index's stat cache is written
+    "/api/debugger",  # the breakpoints and the messages they hold
+    "/api/flow-templates",  # files shipped with Wirefly, read
+    "/api/flow-templates/{tid}",
 }
 
 

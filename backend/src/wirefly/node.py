@@ -31,6 +31,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from wirefly.context import Context  # noqa: F401 — kept importable from here (packs)
 from wirefly.fields import Field, check_rule_fields
 
 if TYPE_CHECKING:
@@ -100,25 +101,6 @@ def _check_msg(msg: Any, output: int) -> Msg:
             f"send(): a message must be a dict such as {{'payload': ...}}, got {type(msg).__name__} on output {output}"
         )
     return msg
-
-
-class Context:
-    """Key/value store scoped to a node, a flow or the whole runtime."""
-
-    def __init__(self) -> None:
-        self._data: dict[str, Any] = {}
-
-    def get(self, key: str, default: Any = None) -> Any:
-        return self._data.get(key, default)
-
-    def set(self, key: str, value: Any) -> None:
-        self._data[key] = value
-
-    def delete(self, key: str) -> None:
-        self._data.pop(key, None)
-
-    def keys(self) -> list[str]:
-        return list(self._data)
 
 
 class WidgetHandle:
@@ -197,7 +179,7 @@ class Node:
         self._queue: asyncio.Queue[Msg] = asyncio.Queue(maxsize=1000)
         self._tasks: set[asyncio.Task[Any]] = set()
         self._worker: asyncio.Task[None] | None = None
-        self.context = Context()
+        self.context = runtime.node_context(id)  # kept across redeploys (and restarts, see context.py)
         self.env: dict[str, str] = {}  # parameters of the enclosing subflow instance
         self.ui = WidgetHandle(self)
         self.log = logging.getLogger(f"wirefly.{self.type}.{id}")
@@ -298,7 +280,12 @@ class Node:
 
     # ---- runtime plumbing (not for node authors) ----
 
-    def _deliver(self, msg: Msg) -> None:
+    def _deliver(self, msg: Msg, source: str = "", *, held: bool = False) -> None:
+        """Queue a message for on_message. `source`: the node it comes from; `held`: let in by the debugger
+        (a breakpoint does not hold it again)."""
+        debugger = getattr(self._rt, "debugger", None)
+        if not held and debugger is not None and debugger.active and debugger.hold(self, msg, source):
+            return
         try:
             self._queue.put_nowait(msg)
         except asyncio.QueueFull:

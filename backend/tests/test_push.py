@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import stat
 import struct
+import time
 from pathlib import Path
 
 import httpx
@@ -195,3 +196,51 @@ def test_a_test_notification_to_a_gone_device_says_so(tmp_path: Path):
         d = push.subscribe(phone.endpoint, name="", user=None, **phone.keys)
         r = c.post(f"/api/account/push/{d.id}/test")
         assert r.status_code == 502 and "unsubscribed" in r.json()["detail"]
+
+
+def _until(check, seconds: float = 3.0):
+    end = time.monotonic() + seconds
+    while not (found := check()) and time.monotonic() < end:
+        time.sleep(0.02)
+    return found
+
+
+def test_a_tap_on_a_button_reaches_the_notify_node_through_the_api(tmp_path: Path):
+    app = create_app(tmp_path)
+    seen: list[httpx.Request] = []
+    phone = Phone()
+    node = lambda id, type, **config: {"id": id, "type": type, "x": 0, "y": 0, "config": config}  # noqa: E731
+    flows = {
+        "tabs": [
+            {
+                "id": "f1",
+                "label": "F",
+                "nodes": [
+                    node("inj", "inject", payload="rang"),
+                    node("n", "notify", title="Gate", buttons="Open, Ignore"),
+                    node("dbg", "debug", complete="true"),
+                ],
+                "edges": [{"source": "inj", "output": 0, "target": "n"}, {"source": "n", "output": 1, "target": "dbg"}],
+            }
+        ]
+    }
+    with TestClient(app) as c:
+        rt = app.state.runtime
+        push = rt.services["push"] = PushService(tmp_path, transport=recorder({}, seen))
+        push.subscribe(phone.endpoint, name="Pixel", user=None, **phone.keys)
+        assert c.put("/api/flows", json=flows).status_code == 200
+        assert c.post("/api/nodes/inj/inject").status_code == 200
+        [note] = _until(lambda: c.get("/api/account/push/sent").json()["notifications"])
+        assert (note["title"], note["body"], note["actions"], note["devices"], note["node"]) == ("Gate", "rang", ["Open", "Ignore"], ["Pixel"], "n")
+        assert "token" not in note
+        token = json.loads(phone.decrypt(seen[-1].content))["token"]
+
+        tap = {"id": note["id"], "token": token, "action": 1, "endpoint": phone.endpoint}
+        assert c.post("/api/account/push/answer", json={**tap, "token": "forged"}).status_code == 404
+        assert c.post("/api/account/push/answer", json={**tap, "action": 5}).status_code == 404
+        r = c.post("/api/account/push/answer", json=tap)
+        assert r.json() == {"ok": True, "delivered": True}
+        [entry] = _until(lambda: [e for e in rt.debug_log if e["kind"] == "debug"])
+        assert (entry["value"]["payload"], entry["value"]["topic"], entry["value"]["device"]) == ("Ignore", "Gate", "Pixel")
+        [note] = c.get("/api/account/push/sent").json()["notifications"]
+        assert [(a["action"], a["device"]) for a in note["answers"]] == [("Ignore", "Pixel")]

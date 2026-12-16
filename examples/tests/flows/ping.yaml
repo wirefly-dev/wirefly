@@ -11,14 +11,14 @@ nodes:
   wires: []
 - id: ping-results
   type: debug
-  x: 1840
+  x: 2070
   y: -90
   config:
     name: Results
   wires: []
 - id: ping-report
   type: link-out
-  x: 2070
+  x: 2300
   y: -90
   config:
     name: to the summary
@@ -30,7 +30,7 @@ nodes:
   y: 0
   config:
     name: Localhost answers
-    once: true
+    test: true
     payload: '""'
   wires: [[ping-localhost-answers-n0]]
 - id: ping-localhost-answers-tag0
@@ -66,10 +66,21 @@ nodes:
     name: 'check: Localhost answers'
     code:
       $file: ping/ping-localhost-answers-check.py
-  wires: [[ping-localhost-answers-light, ping-results, ping-report]]
+  wires: [[ping-localhost-answers-assert, ping-localhost-answers-light, ping-results, ping-report]]
+- id: ping-localhost-answers-assert
+  type: assert
+  x: 1840
+  y: 35
+  config:
+    name: Localhost answers
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: ping-localhost-answers-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 0
   config:
     name: Localhost answers
@@ -83,7 +94,7 @@ nodes:
   y: 160
   config:
     name: Host from the payload
-    once: true
+    test: true
     payload: '"127.0.0.1"'
   wires: [[ping-host-from-the-payload-n0]]
 - id: ping-host-from-the-payload-tag0
@@ -118,10 +129,21 @@ nodes:
     name: 'check: Host from the payload'
     code:
       $file: ping/ping-host-from-the-payload-check.py
-  wires: [[ping-host-from-the-payload-light, ping-results, ping-report]]
+  wires: [[ping-host-from-the-payload-assert, ping-host-from-the-payload-light, ping-results, ping-report]]
+- id: ping-host-from-the-payload-assert
+  type: assert
+  x: 1840
+  y: 195
+  config:
+    name: Host from the payload
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: ping-host-from-the-payload-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 160
   config:
     name: Host from the payload
@@ -135,7 +157,7 @@ nodes:
   y: 320
   config:
     name: A dead address times out
-    once: true
+    test: true
     payload: '""'
   wires: [[ping-a-dead-address-times-out-n0]]
 - id: ping-a-dead-address-times-out-tag0
@@ -172,10 +194,21 @@ nodes:
     name: 'check: A dead address times out'
     code:
       $file: ping/ping-a-dead-address-times-out-check.py
-  wires: [[ping-a-dead-address-times-out-light, ping-results, ping-report]]
+  wires: [[ping-a-dead-address-times-out-assert, ping-a-dead-address-times-out-light, ping-results, ping-report]]
+- id: ping-a-dead-address-times-out-assert
+  type: assert
+  x: 1840
+  y: 355
+  config:
+    name: A dead address times out
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: ping-a-dead-address-times-out-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 320
   config:
     name: A dead address times out
@@ -189,7 +222,7 @@ nodes:
   y: 480
   config:
     name: Unknown host is an error
-    once: true
+    test: true
     payload: '""'
   wires: [[ping-unknown-host-is-an-error-bad]]
 - id: ping-unknown-host-is-an-error-bad
@@ -216,10 +249,21 @@ nodes:
     name: 'check: Unknown host is an error'
     code:
       $file: ping/ping-unknown-host-is-an-error-check.py
-  wires: [[ping-unknown-host-is-an-error-light, ping-results, ping-report]]
+  wires: [[ping-unknown-host-is-an-error-assert, ping-unknown-host-is-an-error-light, ping-results, ping-report]]
+- id: ping-unknown-host-is-an-error-assert
+  type: assert
+  x: 1840
+  y: 515
+  config:
+    name: Unknown host is an error
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: ping-unknown-host-is-an-error-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 480
   config:
     name: Unknown host is an error

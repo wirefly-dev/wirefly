@@ -12,14 +12,14 @@ nodes:
   wires: []
 - id: catch-all-results
   type: debug
-  x: 1840
+  x: 2070
   y: -90
   config:
     name: Results
   wires: []
 - id: catch-all-report
   type: link-out
-  x: 2070
+  x: 2300
   y: -90
   config:
     name: to the summary
@@ -31,7 +31,7 @@ nodes:
   y: 0
   config:
     name: Catch every node of the tab
-    once: true
+    test: true
     payload: '"x"'
   wires: [[catch-all-catch-every-node-of-the-tab-bad]]
 - id: catch-all-catch-every-node-of-the-tab-bad
@@ -54,10 +54,22 @@ nodes:
     name: 'check: Catch every node of the tab'
     code:
       $file: catch-all/catch-all-catch-every-node-of-the-tab-check.py
-  wires: [[catch-all-catch-every-node-of-the-tab-light, catch-all-results, catch-all-report]]
+  wires: [[catch-all-catch-every-node-of-the-tab-assert, catch-all-catch-every-node-of-the-tab-light,
+      catch-all-results, catch-all-report]]
+- id: catch-all-catch-every-node-of-the-tab-assert
+  type: assert
+  x: 1840
+  y: 35
+  config:
+    name: Catch every node of the tab
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: catch-all-catch-every-node-of-the-tab-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 0
   config:
     name: Catch every node of the tab

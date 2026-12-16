@@ -73,14 +73,22 @@ class UI {
   kiosk = $state(readQuery().has('kiosk'));
   /** dashboard page asked for in the URL */
   routePage = $state(readQuery().get('page'));
+  /** `#/editor?node=<id>`: a link to a node, opened (then cleared) by the canvas */
+  routeNode = $state(readView() === 'editor' ? readQuery().get('node') : null);
   paletteOpen = $state(false);
   importOpen = $state(false);
+  /** the deploy history dialog */
+  historyOpen = $state(false);
+  /** the Version control dialog */
+  gitOpen = $state(false);
+  /** the New flow from a template dialog */
+  templatesOpen = $state(false);
   /** the Manage palette dialog, open on this tab (null: closed) */
   manageTab = $state<'nodes' | 'install' | 'packs' | 'categories' | null>(null);
   settingsOpen = $state(false);
   /** the section the Settings dialog opens on */
   settingsSection = $state<'general' | 'account' | 'notifications' | 'users'>('general');
-  sideTab = $state<'inspector' | 'debug' | 'help'>('debug');
+  sideTab = $state<'inspector' | 'debug' | 'context' | 'tests' | 'help'>('debug');
   /** node type shown in the Help tab when picked from the palette (null = follow the selection) */
   helpType = $state<string | null>(null);
 
@@ -132,7 +140,13 @@ class UI {
       const q = readQuery();
       this.kiosk = q.has('kiosk');
       this.routePage = q.get('page');
+      if (this.view === 'editor' && q.get('node')) this.routeNode = q.get('node');
     });
+  }
+
+  /** the address of a node: `#/editor?node=<id>` (opens its tab, selects it, centres it) */
+  nodeLink(id: string): string {
+    return `${location.origin}${location.pathname}#/editor?node=${encodeURIComponent(id)}`;
   }
 
   setView(v: View) {

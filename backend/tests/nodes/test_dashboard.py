@@ -9,11 +9,14 @@ Sections follow the checklist in tests/README.md:
 from __future__ import annotations
 
 import asyncio
+import json
 import math
 import time
 from typing import Any
 
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 from jinja2 import TemplateSyntaxError
 from pydantic import ValidationError
 
@@ -24,11 +27,14 @@ from wirefly.nodes.dashboard import (
     UiChart,
     UiFlow,
     UiHtml,
+    UiEnergyFlow,
     UiGauge,
     UiLight,
+    UiMap,
     UiNotification,
     UiSlider,
     UiSwitch,
+    UiTable,
     UiText,
 )
 from wirefly.registry import default_registry
@@ -36,7 +42,21 @@ from wirefly.runtime import FlowDef, NodeDef, Runtime
 from wirefly.testing import NodeHarness
 
 REG = default_registry()
-ALL_WIDGETS = [UiButton, UiSwitch, UiSlider, UiText, UiLight, UiGauge, UiChart, UiNotification, UiFlow, UiHtml]
+ALL_WIDGETS = [
+    UiButton,
+    UiSwitch,
+    UiSlider,
+    UiText,
+    UiLight,
+    UiGauge,
+    UiEnergyFlow,
+    UiTable,
+    UiMap,
+    UiChart,
+    UiNotification,
+    UiFlow,
+    UiHtml,
+]
 
 
 # ----------------------------------------------------------------- helpers
@@ -100,6 +120,9 @@ async def rt():
         (UiText, "ui-text", "text", 1, 0),
         (UiLight, "ui-light", "light", 1, 0),
         (UiGauge, "ui-gauge", "gauge", 1, 0),
+        (UiEnergyFlow, "ui-energy-flow", "energy-flow", 1, 0),
+        (UiTable, "ui-table", "table", 1, 1),
+        (UiMap, "ui-map", "map", 1, 0),
         (UiChart, "ui-chart", "chart", 1, 0),
         (UiNotification, "ui-notification", "notification", 1, 0),
         (UiFlow, "ui-flow", "flow", 0, 0),
@@ -194,6 +217,8 @@ def test_notification_levels_are_accepted(level) -> None:
         (UiSlider, "step", [1]),
         (UiGauge, "min", "zero"),
         (UiGauge, "max", {"v": 1}),
+        (UiEnergyFlow, "grid", "both"),
+        (UiEnergyFlow, "battery", "maybe"),
     ],
 )
 def test_wrong_types_are_rejected(cls, field, bad) -> None:
@@ -1118,3 +1143,546 @@ async def test_light_is_fed_by_an_inject_node(rt: Runtime) -> None:
     await until(lambda: "l" in rt.widget_values)
     assert rt.widget_values["l"] == {"color": "#ef4444", "label": "Door"}
     assert rt.statuses["l"] == {"color": "red", "text": "Door"}
+
+
+# ------------------------------------------------ energy flow
+
+
+def energy(**config: Any) -> NodeHarness:
+    return NodeHarness(UiEnergyFlow, config)
+
+
+def shown(h: NodeHarness) -> dict[str, Any]:
+    return h.rt.widget_values[h.node.id]
+
+
+async def test_energy_flow_takes_every_power_of_a_payload() -> None:
+    h = energy()
+    await h.start()
+    await h.input({"payload": {"solar": 1460, "grid": "-320", "home": 1130}})
+    assert shown(h) == {"solar": 1460.0, "grid": -320.0, "home": 1130.0}
+    assert h.status == {"color": "green", "text": "solar 1.5 kW · home 1.1 kW · grid -320 W"}
+    assert h.sent == []
+
+
+async def test_energy_flow_keeps_what_a_message_does_not_give() -> None:
+    h = energy()
+    await h.start()
+    await h.input({"payload": {"solar": 800}})
+    await h.input({"topic": "grid", "payload": 150})
+    await h.input({"topic": " Home ", "payload": "950"})
+    assert shown(h) == {"solar": 800.0, "grid": 150.0, "home": 950.0}
+
+
+async def test_energy_flow_works_out_the_home() -> None:
+    h = energy()
+    await h.start()
+    await h.input({"payload": {"solar": 1000, "grid": -300}})
+    assert shown(h) == {"solar": 1000.0, "grid": -300.0, "home": 700.0, "home_worked_out": True}
+    await h.input({"payload": {"solar": 0, "grid": -50}})  # a meter that lags: never a negative home
+    assert shown(h)["home"] == 0.0
+
+
+async def test_energy_flow_grid_given_positive() -> None:
+    h = energy(grid="given")
+    await h.start()
+    await h.input({"payload": {"solar": 1000, "grid": 300}})
+    assert shown(h)["grid"] == -300.0 and shown(h)["home"] == 700.0
+
+
+async def test_energy_flow_solar_never_below_zero() -> None:
+    h = energy()
+    await h.start()
+    await h.input({"payload": {"solar": -5, "grid": 200}})
+    assert shown(h)["solar"] == 0.0 and shown(h)["home"] == 200.0
+
+
+async def test_energy_flow_battery_only_when_shown() -> None:
+    h = energy()
+    await h.start()
+    await h.input({"payload": {"solar": 500, "grid": 0, "battery": 300}})
+    assert "battery" not in shown(h) and shown(h)["home"] == 500.0
+    b = energy(battery=True)
+    await b.start()
+    await b.input({"payload": {"solar": 500, "grid": 0, "battery": 300}})
+    assert shown(b)["battery"] == 300.0 and shown(b)["home"] == 800.0
+    assert b.status["text"] == "solar 500 W · home 800 W · grid 0 W · battery 300 W"
+
+
+async def test_energy_flow_reset_forgets_everything() -> None:
+    h = energy()
+    await h.start()
+    await h.input({"payload": {"solar": 500}})
+    await h.input({"reset": True})
+    assert shown(h) == {} and h.status is None
+    await h.input({"payload": {"grid": 100}})
+    assert shown(h) == {"grid": 100.0, "home": 100.0, "home_worked_out": True}
+
+
+@pytest.mark.parametrize(
+    "msg",
+    [
+        {"payload": 42},
+        {"payload": "warm"},
+        {"payload": {}},
+        {"payload": {"sun": 5}},
+        {"payload": {"solar": "lots", "grid": None}},
+        {"payload": {"solar": float("nan")}},
+        {"payload": {"solar": True}},
+        {"topic": "wind", "payload": 3},
+        {"topic": "solar", "payload": "x"},
+        {"topic": 5, "payload": 3},
+        {},
+    ],
+)
+async def test_energy_flow_without_a_power_is_yellow_and_keeps_its_values(msg) -> None:
+    h = energy()
+    await h.start()
+    await h.input({"payload": {"solar": 300}})
+    await h.input(msg)
+    assert h.status["color"] == "yellow" and "no power" in h.status["text"]
+    assert shown(h)["solar"] == 300.0
+
+
+async def test_energy_flow_ignores_unknown_keys_next_to_a_power() -> None:
+    h = energy()
+    await h.start()
+    await h.input({"payload": {"solar": 300, "wind": 50, "grid": "?"}})
+    assert shown(h) == {"solar": 300.0, "home": 300.0, "home_worked_out": True}
+
+
+@pytest.mark.parametrize(
+    ("w", "text"), [(0, "0 W"), (999.4, "999 W"), (1000, "1.0 kW"), (-1460, "-1.5 kW"), (12345, "12 kW")]
+)
+def test_watts(w, text) -> None:
+    from wirefly.nodes.dashboard import _watts
+
+    assert _watts(w) == text
+
+
+@settings(max_examples=200, deadline=None)
+@given(
+    st.lists(
+        st.fixed_dictionaries(
+            {},
+            optional={
+                k: st.one_of(st.none(), st.floats(), st.integers(), st.text(max_size=5), st.booleans())
+                for k in ("solar", "grid", "home", "battery", "x")
+            },
+        ),
+        max_size=6,
+    ),
+    st.booleans(),
+    st.sampled_from(["taken", "given"]),
+)
+async def test_energy_flow_fuzz_always_shows_json_and_a_home(payloads, battery, grid) -> None:
+    h = energy(battery=battery, grid=grid)
+    await h.start()
+    for p in payloads:
+        await h.input({"payload": p})
+        if h.node.id in h.rt.widget_values:
+            v = shown(h)
+            json.dumps(v, allow_nan=False)
+            assert v["home"] >= 0 or "home_worked_out" not in v
+            assert v.get("solar", 0) >= 0
+            assert battery or "battery" not in v
+
+
+# ------------------------------------------------ table
+
+
+def table(**config: Any) -> NodeHarness:
+    return NodeHarness(UiTable, config)
+
+
+async def rows_of(h: NodeHarness) -> list[dict[str, Any]]:
+    h.node._push.now()  # what the widget gets once the throttle lets it go
+    return h.rt.widget_values[h.node.id]["rows"]
+
+
+async def test_table_starts_empty_and_a_list_replaces_the_rows() -> None:
+    h = table()
+    await h.start()
+    assert h.rt.widget_values[h.node.id] == {"rows": []}
+    await h.input({"payload": [{"name": "nginx"}, {"name": "db"}]})
+    await h.input({"payload": [{"name": "redis"}, 7, "x", None, [1]]})
+    assert await rows_of(h) == [{"name": "redis"}, {"value": 7}, {"value": "x"}, {"value": None}, {"value": [1]}]
+    assert h.status == {"color": "green", "text": "5 rows"}
+    assert h.sent == []
+
+
+async def test_table_object_of_objects_replaces_the_rows_with_their_key() -> None:
+    h = table(key="name")
+    await h.start()
+    await h.input({"payload": {"nginx": {"state": "up"}, "db": {"state": "exited", "name": "ignored"}}})
+    assert await rows_of(h) == [{"name": "nginx", "state": "up"}, {"name": "ignored", "state": "exited"}]
+    k = table()
+    await k.start()
+    await k.input({"payload": {"a": {"x": 1}}})
+    assert await rows_of(k) == [{"key": "a", "x": 1}]
+
+
+async def test_table_one_row_with_a_key_replaces_or_adds() -> None:
+    h = table(key="id")
+    await h.start()
+    await h.input({"payload": [{"id": 1, "v": "a"}, {"id": 2, "v": "b"}]})
+    await h.input({"payload": {"id": 2, "v": "B"}})
+    await h.input({"payload": {"id": 3, "v": "c"}})
+    await h.input({"payload": {"v": "no id"}})  # key None: a row of its own
+    assert await rows_of(h) == [{"id": 1, "v": "a"}, {"id": 2, "v": "B"}, {"id": 3, "v": "c"}, {"v": "no id"}]
+    assert h.status["text"] == "4 rows"
+
+
+async def test_table_dotted_key() -> None:
+    h = table(key="c.id")
+    await h.start()
+    await h.input({"payload": {"c": {"id": "x"}, "v": 1}})
+    await h.input({"payload": {"c": {"id": "x"}, "v": 2}})
+    assert await rows_of(h) == [{"c": {"id": "x"}, "v": 2}]
+
+
+async def test_table_without_key_logs_rows_and_drops_the_oldest() -> None:
+    h = table(rows=3)
+    await h.start()
+    for i in range(5):
+        await h.input({"payload": {"i": i}})
+    assert await rows_of(h) == [{"i": 2}, {"i": 3}, {"i": 4}]
+    await h.input({"payload": [{"i": n} for n in range(10)]})  # a list keeps its first rows
+    assert await rows_of(h) == [{"i": 0}, {"i": 1}, {"i": 2}]
+    assert h.status["text"] == "3 rows"
+
+
+async def test_table_remove_and_reset() -> None:
+    h = table(key="name")
+    await h.start()
+    await h.input({"payload": [{"name": "a"}, {"name": "b"}, {"name": "c"}]})
+    await h.input({"remove": True, "payload": "b"})
+    await h.input({"remove": True, "payload": {"name": "c"}})
+    await h.input({"remove": True, "payload": "zzz"})  # not there: nothing happens
+    assert await rows_of(h) == [{"name": "a"}]
+    assert h.status["text"] == "1 row"
+    await h.input({"reset": True})
+    assert await rows_of(h) == [] and h.status["text"] == "0 rows"
+
+
+async def test_table_remove_without_key_is_yellow() -> None:
+    h = table()
+    await h.start()
+    await h.input({"payload": [{"a": 1}]})
+    await h.input({"remove": True, "payload": 0})
+    assert h.status == {"color": "yellow", "text": "remove needs a Key"}
+    assert await rows_of(h) == [{"a": 1}]
+
+
+@pytest.mark.parametrize("payload", [None, 3, "text", True, b"x", 2.5])
+async def test_table_refuses_what_is_not_a_row_and_keeps_its_rows(payload) -> None:
+    h = table()
+    await h.start()
+    await h.input({"payload": [{"a": 1}]})
+    await h.input({"payload": payload})
+    assert h.status == {"color": "yellow", "text": "payload is not a row: a list of objects, or one object"}
+    assert await rows_of(h) == [{"a": 1}]
+
+
+async def test_table_missing_payload_and_empty_object() -> None:
+    h = table()
+    await h.start()
+    await h.input({})
+    assert h.status["color"] == "yellow"
+    await h.input({"payload": {}})  # an empty object: an empty row (no key, a log row)
+    assert await rows_of(h) == [{}]
+
+
+async def test_table_click_sends_the_row_by_index() -> None:
+    h = table(label="Containers")
+    await h.start()
+    await h.input({"payload": [{"name": "a"}, {"name": "b", "n": 2}]})
+    await h.widget({"index": 1})
+    assert h.sent == [(0, {"_msgid": h.sent[0][1]["_msgid"], "payload": {"name": "b", "n": 2}, "topic": "Containers"})]
+
+
+async def test_table_click_with_a_key_finds_the_row_even_after_a_change() -> None:
+    h = table(key="name")
+    await h.start()
+    await h.input({"payload": [{"name": "a"}, {"name": "b"}]})
+    await h.input({"payload": [{"name": "b", "v": 1}]})  # the dashboard still shows b at index 1
+    await h.widget({"index": 1, "key": "b"})
+    assert [m["payload"] for _, m in h.sent] == [{"name": "b", "v": 1}]
+
+
+@pytest.mark.parametrize("value", [None, 3, "1", {"index": 9}, {"index": -1}, {"index": True}, {"index": "0"}, {}, []])
+async def test_table_click_out_of_place_sends_nothing(value) -> None:
+    h = table()
+    await h.start()
+    await h.input({"payload": [{"a": 1}]})
+    await h.widget(value)
+    k = table(key="a")
+    await k.start()
+    await k.input({"payload": [{"a": 1}]})
+    await k.widget({"key": 2, "index": 0})
+    assert h.sent == [] and k.sent == []
+
+
+async def test_table_click_sends_a_copy_as_json() -> None:
+    h = table()
+    await h.start()
+    row = {"when": time, "n": [1]}  # an object JSON cannot write becomes text
+    await h.input({"payload": [row]})
+    await h.widget({"index": 0})
+    sent = h.sent[0][1]["payload"]
+    assert isinstance(sent["when"], str) and sent["n"] == [1]
+    sent["n"].append(2)
+    assert row["n"] == [1]
+
+
+async def test_table_pushes_at_most_every_quarter_second_and_the_last_state_goes() -> None:
+    h = table()
+    await h.start()
+    await h.input({"payload": {"i": 0}})
+    for i in range(1, 20):
+        await h.input({"payload": {"i": i}})
+    assert len(h.rt.widget_values[h.node.id]["rows"]) < 20
+    await until(lambda: len(h.rt.widget_values[h.node.id]["rows"]) == 20, timeout=1)
+    await h.stop()
+
+
+async def test_table_stop_cancels_the_pending_push() -> None:
+    h = table()
+    await h.start()
+    await h.input({"payload": {"i": 0}})
+    await h.input({"payload": {"i": 1}})
+    await h.stop()
+    before = h.rt.widget_values[h.node.id]
+    await asyncio.sleep(0.3)
+    assert h.rt.widget_values[h.node.id] is before
+
+
+@pytest.mark.parametrize("columns", ["", "name", "name, state:State", " a.b : A B , c:", "x:"])
+def test_table_columns_accepted(columns) -> None:
+    assert UiTable.Config(columns=columns).columns == columns
+
+
+@pytest.mark.parametrize("columns", [":Title", "a, :B", " : "])
+def test_table_columns_without_a_field_refused(columns) -> None:
+    with pytest.raises((ValidationError, ValueError), match="field name"):
+        UiTable.Config(columns=columns)
+
+
+@pytest.mark.parametrize("rows", [0, 5001, -1])
+def test_table_rows_bounds(rows) -> None:
+    with pytest.raises(ValidationError):
+        UiTable.Config(rows=rows)
+    assert UiTable.Config(rows=1).rows == 1 and UiTable.Config(rows=5000).rows == 5000
+
+
+def test_table_columns_parsed() -> None:
+    from wirefly.nodes.dashboard import _columns
+
+    assert _columns("name, stats.cpu:CPU %, x:") == [
+        {"field": "name", "title": "name"},
+        {"field": "stats.cpu", "title": "CPU %"},
+        {"field": "x", "title": "x"},
+    ]
+
+
+async def test_table_big_list_reaches_the_dashboard_whole(rt) -> None:
+    rows = json.dumps([{"i": i} for i in range(800)])
+    await rt.deploy(flow(nd("inj", "inject", [["t"]], payload=rows), nd("t", "ui-table", rows=1000)))
+    rt.inject("inj")
+    await until(lambda: len((rt.widget_values.get("t") or {}).get("rows", [])) == 800)
+    assert len(rt.snapshot()["values"]["t"]["rows"]) == 800  # not cut at the 200 items of a log message
+
+
+async def test_table_integration_click_reaches_debug(rt) -> None:
+    await rt.deploy(
+        flow(nd("inj", "inject", [["t"]], payload='[{"name": "a", "v": 1}]'), nd("t", "ui-table", [["d"]], key="name", label="Boxes"), nd("d", "debug"))
+    )
+    rt.inject("inj")
+    await until(lambda: rt.widget_values.get("t") == {"rows": [{"name": "a", "v": 1}]})
+    assert await rt.widget_input("t", {"index": 0, "key": "a"})
+    await until(lambda: len(debug_entries(rt)) == 1)
+    assert debug_entries(rt)[0]["value"]["payload"] == {"name": "a", "v": 1}
+
+
+# ------------------------------------------------ map
+
+
+def gmap(**config: Any) -> NodeHarness:
+    return NodeHarness(UiMap, config)
+
+
+def marks(h: NodeHarness) -> dict[str, Any]:
+    h.node._push.now()
+    return {k: {kk: vv for kk, vv in v.items() if kk != "t"} for k, v in h.rt.widget_values[h.node.id]["markers"].items()}
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"lat": 48.8584, "lon": 2.2945},
+        {"lat": "48.8584", "lng": "2.2945"},
+        {"latitude": 48.8584, "longitude": 2.2945},
+        {"lat": 48.8584, "long": 2.2945},
+        [48.8584, 2.2945],
+        (48.8584, 2.2945),
+    ],
+)
+async def test_map_reads_every_form_of_position(payload) -> None:
+    h = gmap()
+    await h.start()
+    await h.input({"topic": "car", "payload": payload})
+    assert marks(h) == {"car": {"pos": [48.8584, 2.2945], "trace": [[48.8584, 2.2945]]}}
+    assert h.status == {"color": "green", "text": "car 48.85840, 2.29450"}
+    assert h.sent == []
+
+
+async def test_map_markers_by_topic_default_name_and_label() -> None:
+    h = gmap()
+    await h.start()
+    await h.input({"payload": [1, 2]})
+    await h.input({"topic": " bike ", "payload": {"lat": 3, "lon": 4, "label": "Sportster"}})
+    await h.input({"topic": 7, "payload": [5, 6]})
+    m = marks(h)
+    assert set(m) == {"position", "bike", "7"}
+    assert m["bike"]["label"] == "Sportster"
+    assert isinstance(h.rt.widget_values[h.node.id]["markers"]["bike"]["t"], int)
+
+
+async def test_map_trace_keeps_the_last_points_without_repeats() -> None:
+    h = gmap(trace=3)
+    await h.start()
+    for p in ([1, 1], [2, 2], [2, 2], [3, 3], [4, 4]):
+        await h.input({"payload": p})
+    assert marks(h)["position"] == {"pos": [4.0, 4.0], "trace": [[2.0, 2.0], [3.0, 3.0], [4.0, 4.0]]}
+
+
+async def test_map_trace_zero_draws_no_line() -> None:
+    h = gmap(trace=0)
+    await h.start()
+    await h.input({"payload": [1, 1]})
+    await h.input({"payload": [[1, 1], [2, 2]]})
+    assert marks(h)["position"] == {"pos": [2.0, 2.0], "trace": []}
+
+
+async def test_map_a_list_replaces_the_trace() -> None:
+    h = gmap(trace=2)
+    await h.start()
+    await h.input({"topic": "ride", "payload": [9, 9]})
+    await h.input({"topic": "ride", "payload": [{"lat": 1, "lon": 1}, "junk", [2, 2], [3, 3]]})
+    assert marks(h)["ride"] == {"pos": [3.0, 3.0], "trace": [[2.0, 2.0], [3.0, 3.0]]}
+
+
+async def test_map_a_pair_of_positions_is_a_trace_not_a_position() -> None:
+    h = gmap()
+    await h.start()
+    await h.input({"payload": [[1, 1], [2, 2]]})
+    assert marks(h)["position"]["pos"] == [2.0, 2.0]
+
+
+async def test_map_remove_and_reset() -> None:
+    h = gmap()
+    await h.start()
+    await h.input({"topic": "a", "payload": [1, 1]})
+    await h.input({"topic": "b", "payload": [2, 2]})
+    await h.input({"topic": "a", "remove": True})
+    assert set(marks(h)) == {"b"} and h.status is None
+    await h.input({"reset": True})
+    assert marks(h) == {}
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [None, 3, "Paris", True, {}, {"lat": 1}, {"lat": "x", "lon": 1}, {"lat": True, "lon": 1}, [91, 0], [0, 181],
+     [float("nan"), 0], [1, 2, 3], ["a", "b"], {"lat": None, "lon": None}],
+)
+async def test_map_refuses_what_is_not_a_position(payload) -> None:
+    h = gmap()
+    await h.start()
+    await h.input({"payload": [1, 1]})
+    await h.input({"payload": payload})
+    assert h.status == {"color": "yellow", "text": "payload is not a position: {lat, lon}"}
+    assert marks(h)["position"]["pos"] == [1.0, 1.0]
+
+
+async def test_map_a_list_without_any_position_is_yellow() -> None:
+    h = gmap()
+    await h.start()
+    await h.input({"payload": ["x", [100, 0], {}]})
+    assert h.status == {"color": "yellow", "text": "no position in the list: [{lat, lon}, ...]"}
+    assert marks(h) == {}
+
+
+async def test_map_bounds_are_accepted() -> None:
+    h = gmap()
+    await h.start()
+    await h.input({"payload": [-90, -180]})
+    await h.input({"topic": "b", "payload": [90, 180]})
+    assert marks(h)["b"]["pos"] == [90.0, 180.0]
+
+
+async def test_map_too_many_markers_is_an_error() -> None:
+    h = gmap()
+    await h.start()
+    for i in range(UiMap.MAX_MARKERS):
+        await h.input({"topic": f"m{i}", "payload": [0, 0]})
+    with pytest.raises(ValueError, match="50 markers at most"):
+        await h.node.on_message({"topic": "one more", "payload": [0, 0]}, h.node.send)
+    await h.input({"topic": "m0", "payload": [1, 1]})  # a known one still moves
+    assert marks(h)["m0"]["pos"] == [1.0, 1.0]
+
+
+@pytest.mark.parametrize(
+    "tiles", ["https://tile.openstreetmap.org/{z}/{x}/{y}.png", " //tiles.example/{z}/{x}/{y}@2x.png ", "http://local:8080/{z}/{y}/{x}"]
+)
+def test_map_tiles_accepted(tiles) -> None:
+    assert UiMap.Config(tiles=tiles).tiles == tiles.strip()
+
+
+@pytest.mark.parametrize("tiles", ["", "tiles/{z}/{x}/{y}.png", "javascript:alert(1)//{z}{x}{y}", "https://x/{z}/{x}.png"])
+def test_map_tiles_refused(tiles) -> None:
+    with pytest.raises(ValidationError):
+        UiMap.Config(tiles=tiles)
+
+
+@pytest.mark.parametrize(("field", "bad"), [("trace", -1), ("trace", 5001), ("zoom", 0), ("zoom", 20)])
+def test_map_bounds_of_settings(field, bad) -> None:
+    with pytest.raises(ValidationError):
+        UiMap.Config(**{field: bad})
+
+
+async def test_map_keeps_markers_after_restart() -> None:
+    h = gmap(persist=True)
+    await h.start()
+    await h.input({"topic": "car", "payload": {"lat": 1, "lon": 2, "label": "Zoé"}})
+    await h.input({"topic": "car", "payload": [3, 4]})
+    await h.stop()  # the pending save is written now
+    again = gmap(persist=True)
+    again.rt._data_root = h.rt._data_root
+    await again.start()
+    assert marks(again) == {"car": {"pos": [3.0, 4.0], "trace": [[1.0, 2.0], [3.0, 4.0]], "label": "Zoé"}}
+    await again.stop()
+
+
+async def test_map_without_persist_writes_nothing_and_a_broken_file_starts_empty() -> None:
+    h = gmap()
+    await h.start()
+    await h.input({"payload": [1, 1]})
+    await h.stop()
+    assert h.rt._data_root is None or not any(h.rt._data_root.rglob("*.json"))
+    b = gmap(persist=True)
+    path = b.rt.data_dir("maps") / "n1.json"
+    for broken in ("not json", '{"markers": 3}', '{"markers": {"a": {"pos": [100, 0]}, "b": {"pos": [1, 1], "trace": "x"}}}'):
+        path.write_text(broken)
+        b = NodeHarness(UiMap, {"persist": True})
+        b.rt._data_root = path.parents[1]
+        await b.start()
+        assert set(marks(b)) <= {"b"}
+        await b.stop()
+
+
+async def test_map_integration_value_reaches_the_snapshot(rt) -> None:
+    points = json.dumps([[i / 1000, 0] for i in range(600)])
+    await rt.deploy(flow(nd("inj", "inject", [["m"]], payload=points, topic="gps"), nd("m", "ui-map", trace=1000)))
+    rt.inject("inj")
+    await until(lambda: len((rt.widget_values.get("m") or {}).get("markers", {}).get("gps", {}).get("trace", [])) == 600)
+    assert len(rt.snapshot()["values"]["m"]["markers"]["gps"]["trace"]) == 600

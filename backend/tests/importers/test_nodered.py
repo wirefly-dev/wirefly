@@ -281,11 +281,28 @@ def test_inject_payload_repeat_and_once(fields, config):
     assert (n["type"], n["config"]) == ("inject", config)  # repeat below 0.1 s is raised to 0.1 s
 
 
-def test_inject_crontab_becomes_cron_with_a_warning():
-    r = convert_nodes(N("inject", payloadType="date", crontab="0 * * * *"))
+@pytest.mark.parametrize(
+    ("crontab", "cron"),
+    [
+        ("0 * * * *", "0 * * * *"),
+        # what Node-RED's editor writes: at a time on some days, every N minutes between hours
+        ("00 08 * * 1,2,3,4,5", "00 08 * * 1,2,3,4,5"),
+        ("*/5 8-17 * * *", "*/5 8-17 * * *"),
+    ],
+)
+def test_inject_crontab_becomes_cron(crontab, cron):
+    r = convert_nodes(N("inject", payloadType="date", crontab=crontab))
     [n] = tab_of(r, "Test")["nodes"]
-    assert n["config"] == {"payload": "timestamp", "topic": "", "repeat": "cron"}
-    assert any("cron schedule '0 * * * *' is not supported yet" in w for w in warnings(r))
+    assert n["config"] == {"payload": "timestamp", "topic": "", "repeat": "cron", "cron": cron}
+    assert not any("cron" in w for w in warnings(r))
+
+
+@pytest.mark.parametrize("crontab", ["0 0 * * * *", "nope", "0 0 30 2 *"])
+def test_inject_unreadable_crontab_is_dropped_with_a_warning(crontab):
+    r = convert_nodes(N("inject", payloadType="date", crontab=crontab))
+    [n] = tab_of(r, "Test")["nodes"]
+    assert n["config"] == {"payload": "timestamp", "topic": ""}
+    assert any(f"cron schedule {crontab!r} cannot be read" in w for w in warnings(r))
 
 
 @pytest.mark.parametrize("complete, output", [("true", "msg"), ("payload", "msg.payload"), ("error", "msg.error"), ("topic", "msg.topic")])

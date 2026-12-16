@@ -9,6 +9,8 @@ import { aiChangeText } from './aichange';
 import { packUpdates, projectSettings } from './updates.svelte';
 import { updatesText, type ProjectSettings, type UpdatesSnapshot } from './packupdates';
 import { ui } from './ui.svelte';
+import { tests, type TestResult } from './tests.svelte';
+import { debug, type DebuggerState } from './debugger.svelte';
 import { auth } from './auth.svelte';
 import { addPoint, type History, type PointEvent } from '../dashboard/charts/history';
 
@@ -54,7 +56,12 @@ type Event =
   | ({ t: 'point'; node: string } & PointEvent)
   | { t: 'series'; node: string; series: History }
   | { t: 'toast'; text: string; level: Toast['level']; duration?: number }
+  | { t: 'notified'; id: string }
   | { t: 'deployed'; rev: number }
+  | { t: 'context'; scope: 'global' | 'flow' | 'node'; id: string }
+  | ({ t: 'test' } & TestResult)
+  | { t: 'tests'; running: boolean }
+  | ({ t: 'debugger' } & DebuggerState)
   | { t: 'ai-change'; id: string; tab: string; label: string; action: 'created' | 'updated' | 'deleted'; undo?: boolean }
   | { t: 'dashboard'; data: unknown }
   | { t: 'catalog' }
@@ -78,6 +85,10 @@ class Live {
   history = new SvelteMap<string, History>();
   debug = $state<DebugEntry[]>([]);
   toasts = $state<Toast[]>([]);
+  /** counts the notifications sent (or answered) since the page loaded: the bell reloads its list on it */
+  notified = $state(0);
+  /** scope:id → how many times that context changed (the Context tab reads it again on a change) */
+  contextRev = new SvelteMap<string, number>();
 
   private ws: WebSocket | null = null;
   private retry = 500;
@@ -121,6 +132,7 @@ class Live {
         break;
       }
       case 'snapshot':
+        debug.load().catch(() => {}); // (re)connected: the breakpoints as the server has them
         this.status.clear();
         for (const [k, v] of Object.entries(ev.statuses)) this.status.set(k, v);
         this.values.clear();
@@ -153,6 +165,22 @@ class Live {
       }
       case 'deployed':
         flows.deployedElsewhere(ev.rev);
+        tests.deployed();
+        break;
+      case 'test': {
+        const { t: _event, ...result } = ev;
+        tests.changed(result);
+        break;
+      }
+      case 'tests':
+        tests.running = ev.running;
+        break;
+      case 'debugger':
+        debug.apply(ev);
+        break;
+      case 'context':
+        // what a node keeps changed: the Context tab reads it again if it shows it
+        this.contextRev.set(`${ev.scope}:${ev.id}`, (this.contextRev.get(`${ev.scope}:${ev.id}`) ?? 0) + 1);
         break;
       case 'catalog':
         // a node was saved/removed in the Node Studio
@@ -160,6 +188,9 @@ class Live {
         break;
       case 'toast':
         this.toast(ev.text, ev.level, ev.duration);
+        break;
+      case 'notified':
+        this.notified++;
         break;
       case 'widget-file':
         htmlWidgets.changed(ev.name);

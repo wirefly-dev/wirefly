@@ -1,4 +1,6 @@
 <script lang="ts">
+  import HeldBar from './HeldBar.svelte';
+  import { debug } from '../stores/debugger.svelte';
   import {
     SvelteFlow,
     Background,
@@ -128,6 +130,11 @@
       groupMenu = null;
       return;
     }
+    if (e.key === 'F9' && !typingIn(e.target) && flows.selected && flows.active.kind === 'flow') {
+      e.preventDefault();
+      debug.toggle(flows.selected.id).catch((err) => live.toast(`Breakpoint: ${err instanceof Error ? err.message : err}`, 'error'));
+      return;
+    }
     if (typingIn(e.target) || !(e.ctrlKey || e.metaKey)) return;
     const k = e.key.toLowerCase();
     if (k === 'z' && !e.shiftKey) {
@@ -222,6 +229,16 @@
     }, 60);
     onselect();
   };
+
+  // `#/editor?node=<id>`: a link to a node opens its tab, selects and centres it, then the address is plain again
+  $effect(() => {
+    const id = ui.routeNode;
+    if (!id) return;
+    ui.routeNode = null;
+    history.replaceState(null, '', '#/editor');
+    if (flows.tabOf(id.split('~')[0])) setTimeout(() => canvas.focusNode(id), 120);
+    else live.toast(`No node “${id}” in these flows`, 'warning', 5);
+  });
 
   canvas.groupSelection = () => {
     // service wires cannot cross a subflow's boundary: say which ones grouping cuts
@@ -500,6 +517,7 @@
         }}
         ondelete={() => flows.markStructureChanged()}
         onnodedragstop={({ nodes }) => {
+          flows.regroup(nodes.map((n) => n.id)); // before the commit: the same undo step
           const moved = dragBefore ? flows.commit(dragBefore) : true;
           dragBefore = null;
           if (moved) nodes.forEach((n) => flows.changed.add(n.id));
@@ -571,6 +589,7 @@
         {/if}
       </div>
     {/if}
+    <HeldBar />
   </div>
 </div>
 

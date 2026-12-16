@@ -11,14 +11,14 @@ nodes:
   wires: []
 - id: change-results
   type: debug
-  x: 1840
+  x: 2070
   y: -90
   config:
     name: Results
   wires: []
 - id: change-report
   type: link-out
-  x: 2070
+  x: 2300
   y: -90
   config:
     name: to the summary
@@ -30,7 +30,7 @@ nodes:
   y: 0
   config:
     name: Set a number
-    once: true
+    test: true
     payload: '"x"'
   wires: [[change-set-a-number-n0]]
 - id: change-set-a-number-n0
@@ -48,10 +48,21 @@ nodes:
     name: 'check: Set a number'
     code:
       $file: change/change-set-a-number-check.py
-  wires: [[change-set-a-number-light, change-results, change-report]]
+  wires: [[change-set-a-number-assert, change-set-a-number-light, change-results, change-report]]
+- id: change-set-a-number-assert
+  type: assert
+  x: 1840
+  y: 35
+  config:
+    name: Set a number
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: change-set-a-number-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 0
   config:
     name: Set a number
@@ -65,7 +76,7 @@ nodes:
   y: 90
   config:
     name: Set an object
-    once: true
+    test: true
     payload: '"x"'
   wires: [[change-set-an-object-n0]]
 - id: change-set-an-object-n0
@@ -83,10 +94,21 @@ nodes:
     name: 'check: Set an object'
     code:
       $file: change/change-set-an-object-check.py
-  wires: [[change-set-an-object-light, change-results, change-report]]
+  wires: [[change-set-an-object-assert, change-set-an-object-light, change-results, change-report]]
+- id: change-set-an-object-assert
+  type: assert
+  x: 1840
+  y: 125
+  config:
+    name: Set an object
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: change-set-an-object-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 90
   config:
     name: Set an object
@@ -100,7 +122,7 @@ nodes:
   y: 180
   config:
     name: Set text
-    once: true
+    test: true
     payload: '1'
   wires: [[change-set-text-n0]]
 - id: change-set-text-n0
@@ -118,10 +140,21 @@ nodes:
     name: 'check: Set text'
     code:
       $file: change/change-set-text-check.py
-  wires: [[change-set-text-light, change-results, change-report]]
+  wires: [[change-set-text-assert, change-set-text-light, change-results, change-report]]
+- id: change-set-text-assert
+  type: assert
+  x: 1840
+  y: 215
+  config:
+    name: Set text
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: change-set-text-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 180
   config:
     name: Set text
@@ -135,7 +168,7 @@ nodes:
   y: 270
   config:
     name: Set timestamp is text
-    once: true
+    test: true
     payload: '1'
   wires: [[change-set-timestamp-is-text-n0]]
 - id: change-set-timestamp-is-text-n0
@@ -153,10 +186,21 @@ nodes:
     name: 'check: Set timestamp is text'
     code:
       $file: change/change-set-timestamp-is-text-check.py
-  wires: [[change-set-timestamp-is-text-light, change-results, change-report]]
+  wires: [[change-set-timestamp-is-text-assert, change-set-timestamp-is-text-light, change-results, change-report]]
+- id: change-set-timestamp-is-text-assert
+  type: assert
+  x: 1840
+  y: 305
+  config:
+    name: Set timestamp is text
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: change-set-timestamp-is-text-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 270
   config:
     name: Set timestamp is text
@@ -170,7 +214,7 @@ nodes:
   y: 360
   config:
     name: Set a nested property
-    once: true
+    test: true
     payload: '1'
   wires: [[change-set-a-nested-property-n0]]
 - id: change-set-a-nested-property-n0
@@ -189,10 +233,21 @@ nodes:
     name: 'check: Set a nested property'
     code:
       $file: change/change-set-a-nested-property-check.py
-  wires: [[change-set-a-nested-property-light, change-results, change-report]]
+  wires: [[change-set-a-nested-property-assert, change-set-a-nested-property-light, change-results, change-report]]
+- id: change-set-a-nested-property-assert
+  type: assert
+  x: 1840
+  y: 395
+  config:
+    name: Set a nested property
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: change-set-a-nested-property-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 360
   config:
     name: Set a nested property
@@ -206,7 +261,7 @@ nodes:
   y: 450
   config:
     name: Set the topic
-    once: true
+    test: true
     payload: '1'
   wires: [[change-set-the-topic-n0]]
 - id: change-set-the-topic-n0
@@ -225,10 +280,21 @@ nodes:
     name: 'check: Set the topic'
     code:
       $file: change/change-set-the-topic-check.py
-  wires: [[change-set-the-topic-light, change-results, change-report]]
+  wires: [[change-set-the-topic-assert, change-set-the-topic-light, change-results, change-report]]
+- id: change-set-the-topic-assert
+  type: assert
+  x: 1840
+  y: 485
+  config:
+    name: Set the topic
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: change-set-the-topic-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 450
   config:
     name: Set the topic
@@ -242,7 +308,7 @@ nodes:
   y: 540
   config:
     name: Change replaces text
-    once: true
+    test: true
     payload: '"banana"'
   wires: [[change-change-replaces-text-n0]]
 - id: change-change-replaces-text-n0
@@ -262,10 +328,21 @@ nodes:
     name: 'check: Change replaces text'
     code:
       $file: change/change-change-replaces-text-check.py
-  wires: [[change-change-replaces-text-light, change-results, change-report]]
+  wires: [[change-change-replaces-text-assert, change-change-replaces-text-light, change-results, change-report]]
+- id: change-change-replaces-text-assert
+  type: assert
+  x: 1840
+  y: 575
+  config:
+    name: Change replaces text
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: change-change-replaces-text-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 540
   config:
     name: Change replaces text
@@ -279,7 +356,7 @@ nodes:
   y: 630
   config:
     name: Change a whole number
-    once: true
+    test: true
     payload: '5'
   wires: [[change-change-a-whole-number-n0]]
 - id: change-change-a-whole-number-n0
@@ -299,10 +376,21 @@ nodes:
     name: 'check: Change a whole number'
     code:
       $file: change/change-change-a-whole-number-check.py
-  wires: [[change-change-a-whole-number-light, change-results, change-report]]
+  wires: [[change-change-a-whole-number-assert, change-change-a-whole-number-light, change-results, change-report]]
+- id: change-change-a-whole-number-assert
+  type: assert
+  x: 1840
+  y: 665
+  config:
+    name: Change a whole number
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: change-change-a-whole-number-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 630
   config:
     name: Change a whole number
@@ -316,7 +404,7 @@ nodes:
   y: 720
   config:
     name: Change with nothing to find
-    once: true
+    test: true
     payload: '"banana"'
   wires: [[change-change-with-nothing-to-find-n0]]
 - id: change-change-with-nothing-to-find-n0
@@ -336,10 +424,22 @@ nodes:
     name: 'check: Change with nothing to find'
     code:
       $file: change/change-change-with-nothing-to-find-check.py
-  wires: [[change-change-with-nothing-to-find-light, change-results, change-report]]
+  wires: [[change-change-with-nothing-to-find-assert, change-change-with-nothing-to-find-light, change-results,
+      change-report]]
+- id: change-change-with-nothing-to-find-assert
+  type: assert
+  x: 1840
+  y: 755
+  config:
+    name: Change with nothing to find
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: change-change-with-nothing-to-find-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 720
   config:
     name: Change with nothing to find
@@ -353,7 +453,7 @@ nodes:
   y: 810
   config:
     name: Move a property
-    once: true
+    test: true
     payload: '"v"'
   wires: [[change-move-a-property-n0]]
 - id: change-move-a-property-n0
@@ -372,10 +472,21 @@ nodes:
     name: 'check: Move a property'
     code:
       $file: change/change-move-a-property-check.py
-  wires: [[change-move-a-property-light, change-results, change-report]]
+  wires: [[change-move-a-property-assert, change-move-a-property-light, change-results, change-report]]
+- id: change-move-a-property-assert
+  type: assert
+  x: 1840
+  y: 845
+  config:
+    name: Move a property
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: change-move-a-property-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 810
   config:
     name: Move a property
@@ -389,7 +500,7 @@ nodes:
   y: 900
   config:
     name: Delete a property
-    once: true
+    test: true
     payload: '1'
     topic: t
   wires: [[change-delete-a-property-n0]]
@@ -409,10 +520,21 @@ nodes:
     name: 'check: Delete a property'
     code:
       $file: change/change-delete-a-property-check.py
-  wires: [[change-delete-a-property-light, change-results, change-report]]
+  wires: [[change-delete-a-property-assert, change-delete-a-property-light, change-results, change-report]]
+- id: change-delete-a-property-assert
+  type: assert
+  x: 1840
+  y: 935
+  config:
+    name: Delete a property
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: change-delete-a-property-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 900
   config:
     name: Delete a property
@@ -426,7 +548,7 @@ nodes:
   y: 990
   config:
     name: An invalid path is an error
-    once: true
+    test: true
     payload: 'null'
   wires: [[change-an-invalid-path-is-an-error-bad]]
 - id: change-an-invalid-path-is-an-error-bad
@@ -454,10 +576,22 @@ nodes:
     name: 'check: An invalid path is an error'
     code:
       $file: change/change-an-invalid-path-is-an-error-check.py
-  wires: [[change-an-invalid-path-is-an-error-light, change-results, change-report]]
+  wires: [[change-an-invalid-path-is-an-error-assert, change-an-invalid-path-is-an-error-light, change-results,
+      change-report]]
+- id: change-an-invalid-path-is-an-error-assert
+  type: assert
+  x: 1840
+  y: 1025
+  config:
+    name: An invalid path is an error
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: change-an-invalid-path-is-an-error-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 990
   config:
     name: An invalid path is an error

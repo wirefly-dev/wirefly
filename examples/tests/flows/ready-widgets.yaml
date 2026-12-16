@@ -12,14 +12,14 @@ nodes:
   wires: []
 - id: ready-widgets-results
   type: debug
-  x: 1840
+  x: 2070
   y: -90
   config:
     name: Results
   wires: []
 - id: ready-widgets-report
   type: link-out
-  x: 2070
+  x: 2300
   y: -90
   config:
     name: to the summary
@@ -31,7 +31,7 @@ nodes:
   y: 0
   config:
     name: Clock takes a display
-    once: true
+    test: true
     payload: '"digital"'
   wires: [[ready-widgets-clock-takes-a-display-w]]
 - id: ready-widgets-clock-takes-a-display-w
@@ -58,10 +58,22 @@ nodes:
     name: 'check: Clock takes a display'
     code:
       $file: ready-widgets/ready-widgets-clock-takes-a-display-check.py
-  wires: [[ready-widgets-clock-takes-a-display-light, ready-widgets-results, ready-widgets-report]]
+  wires: [[ready-widgets-clock-takes-a-display-assert, ready-widgets-clock-takes-a-display-light, ready-widgets-results,
+      ready-widgets-report]]
+- id: ready-widgets-clock-takes-a-display-assert
+  type: assert
+  x: 1840
+  y: 35
+  config:
+    name: Clock takes a display
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: ready-widgets-clock-takes-a-display-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 0
   config:
     name: Clock takes a display
@@ -75,7 +87,7 @@ nodes:
   y: 90
   config:
     name: Clock refuses other displays
-    once: true
+    test: true
     payload: '"sundial"'
   wires: [[ready-widgets-clock-refuses-other-displays-w]]
 - id: ready-widgets-clock-refuses-other-displays-w
@@ -102,10 +114,22 @@ nodes:
     name: 'check: Clock refuses other displays'
     code:
       $file: ready-widgets/ready-widgets-clock-refuses-other-displays-check.py
-  wires: [[ready-widgets-clock-refuses-other-displays-light, ready-widgets-results, ready-widgets-report]]
+  wires: [[ready-widgets-clock-refuses-other-displays-assert, ready-widgets-clock-refuses-other-displays-light,
+      ready-widgets-results, ready-widgets-report]]
+- id: ready-widgets-clock-refuses-other-displays-assert
+  type: assert
+  x: 1840
+  y: 125
+  config:
+    name: Clock refuses other displays
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: ready-widgets-clock-refuses-other-displays-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 90
   config:
     name: Clock refuses other displays
@@ -119,7 +143,7 @@ nodes:
   y: 180
   config:
     name: Timer rings once, on done
-    once: true
+    test: true
     payload: 'null'
   wires: [[ready-widgets-timer-rings-once-on-done-feed]]
 - id: ready-widgets-timer-rings-once-on-done-feed
@@ -147,10 +171,22 @@ nodes:
     name: 'check: Timer rings once, on done'
     code:
       $file: ready-widgets/ready-widgets-timer-rings-once-on-done-check.py
-  wires: [[ready-widgets-timer-rings-once-on-done-light, ready-widgets-results, ready-widgets-report]]
+  wires: [[ready-widgets-timer-rings-once-on-done-assert, ready-widgets-timer-rings-once-on-done-light,
+      ready-widgets-results, ready-widgets-report]]
+- id: ready-widgets-timer-rings-once-on-done-assert
+  type: assert
+  x: 1840
+  y: 215
+  config:
+    name: Timer rings once, on done
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: ready-widgets-timer-rings-once-on-done-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 180
   config:
     name: Timer rings once, on done
@@ -164,7 +200,7 @@ nodes:
   y: 270
   config:
     name: Timer pauses and resumes
-    once: true
+    test: true
     payload: 'null'
   wires: [[ready-widgets-timer-pauses-and-resumes-feed]]
 - id: ready-widgets-timer-pauses-and-resumes-feed
@@ -192,10 +228,22 @@ nodes:
     name: 'check: Timer pauses and resumes'
     code:
       $file: ready-widgets/ready-widgets-timer-pauses-and-resumes-check.py
-  wires: [[ready-widgets-timer-pauses-and-resumes-light, ready-widgets-results, ready-widgets-report]]
+  wires: [[ready-widgets-timer-pauses-and-resumes-assert, ready-widgets-timer-pauses-and-resumes-light,
+      ready-widgets-results, ready-widgets-report]]
+- id: ready-widgets-timer-pauses-and-resumes-assert
+  type: assert
+  x: 1840
+  y: 305
+  config:
+    name: Timer pauses and resumes
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.3
+  wires: []
 - id: ready-widgets-timer-pauses-and-resumes-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 270
   config:
     name: Timer pauses and resumes
@@ -209,7 +257,7 @@ nodes:
   y: 360
   config:
     name: Timer stops
-    once: true
+    test: true
     payload: 'null'
   wires: [[ready-widgets-timer-stops-feed]]
 - id: ready-widgets-timer-stops-feed
@@ -236,10 +284,21 @@ nodes:
     name: 'check: Timer stops'
     code:
       $file: ready-widgets/ready-widgets-timer-stops-check.py
-  wires: [[ready-widgets-timer-stops-light, ready-widgets-results, ready-widgets-report]]
+  wires: [[ready-widgets-timer-stops-assert, ready-widgets-timer-stops-light, ready-widgets-results, ready-widgets-report]]
+- id: ready-widgets-timer-stops-assert
+  type: assert
+  x: 1840
+  y: 395
+  config:
+    name: Timer stops
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: ready-widgets-timer-stops-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 360
   config:
     name: Timer stops
@@ -253,7 +312,7 @@ nodes:
   y: 450
   config:
     name: Timer refuses a bad duration
-    once: true
+    test: true
     payload: 'null'
   wires: [[ready-widgets-timer-refuses-a-bad-duration-feed]]
 - id: ready-widgets-timer-refuses-a-bad-duration-feed
@@ -289,10 +348,22 @@ nodes:
     name: 'check: Timer refuses a bad duration'
     code:
       $file: ready-widgets/ready-widgets-timer-refuses-a-bad-duration-check.py
-  wires: [[ready-widgets-timer-refuses-a-bad-duration-light, ready-widgets-results, ready-widgets-report]]
+  wires: [[ready-widgets-timer-refuses-a-bad-duration-assert, ready-widgets-timer-refuses-a-bad-duration-light,
+      ready-widgets-results, ready-widgets-report]]
+- id: ready-widgets-timer-refuses-a-bad-duration-assert
+  type: assert
+  x: 1840
+  y: 485
+  config:
+    name: Timer refuses a bad duration
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: ready-widgets-timer-refuses-a-bad-duration-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 450
   config:
     name: Timer refuses a bad duration
@@ -306,7 +377,7 @@ nodes:
   y: 540
   config:
     name: Calendar counts the events
-    once: true
+    test: true
     payload: '{"2026-12-24": "Christmas Eve", "2026-12-31": ["Party", "Fireworks"]}'
   wires: [[ready-widgets-calendar-counts-the-events-w]]
 - id: ready-widgets-calendar-counts-the-events-w
@@ -343,10 +414,22 @@ nodes:
     name: 'check: Calendar counts the events'
     code:
       $file: ready-widgets/ready-widgets-calendar-counts-the-events-check.py
-  wires: [[ready-widgets-calendar-counts-the-events-light, ready-widgets-results, ready-widgets-report]]
+  wires: [[ready-widgets-calendar-counts-the-events-assert, ready-widgets-calendar-counts-the-events-light,
+      ready-widgets-results, ready-widgets-report]]
+- id: ready-widgets-calendar-counts-the-events-assert
+  type: assert
+  x: 1840
+  y: 575
+  config:
+    name: Calendar counts the events
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: ready-widgets-calendar-counts-the-events-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 540
   config:
     name: Calendar counts the events
@@ -360,7 +443,7 @@ nodes:
   y: 630
   config:
     name: Calendar sets one day
-    once: true
+    test: true
     payload: 'null'
   wires: [[ready-widgets-calendar-sets-one-day-feed]]
 - id: ready-widgets-calendar-sets-one-day-feed
@@ -404,10 +487,22 @@ nodes:
     name: 'check: Calendar sets one day'
     code:
       $file: ready-widgets/ready-widgets-calendar-sets-one-day-check.py
-  wires: [[ready-widgets-calendar-sets-one-day-light, ready-widgets-results, ready-widgets-report]]
+  wires: [[ready-widgets-calendar-sets-one-day-assert, ready-widgets-calendar-sets-one-day-light, ready-widgets-results,
+      ready-widgets-report]]
+- id: ready-widgets-calendar-sets-one-day-assert
+  type: assert
+  x: 1840
+  y: 665
+  config:
+    name: Calendar sets one day
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: ready-widgets-calendar-sets-one-day-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 630
   config:
     name: Calendar sets one day
@@ -421,7 +516,7 @@ nodes:
   y: 720
   config:
     name: Calendar refuses a bad date
-    once: true
+    test: true
     payload: '{"24/12/2026": "x"}'
   wires: [[ready-widgets-calendar-refuses-a-bad-date-w]]
 - id: ready-widgets-calendar-refuses-a-bad-date-w
@@ -448,10 +543,22 @@ nodes:
     name: 'check: Calendar refuses a bad date'
     code:
       $file: ready-widgets/ready-widgets-calendar-refuses-a-bad-date-check.py
-  wires: [[ready-widgets-calendar-refuses-a-bad-date-light, ready-widgets-results, ready-widgets-report]]
+  wires: [[ready-widgets-calendar-refuses-a-bad-date-assert, ready-widgets-calendar-refuses-a-bad-date-light,
+      ready-widgets-results, ready-widgets-report]]
+- id: ready-widgets-calendar-refuses-a-bad-date-assert
+  type: assert
+  x: 1840
+  y: 755
+  config:
+    name: Calendar refuses a bad date
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: ready-widgets-calendar-refuses-a-bad-date-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 720
   config:
     name: Calendar refuses a bad date
@@ -465,7 +572,7 @@ nodes:
   y: 810
   config:
     name: Alerts count what to acknowledge
-    once: true
+    test: true
     payload: 'null'
   wires: [[ready-widgets-alerts-count-what-to-acknowledge-feed]]
 - id: ready-widgets-alerts-count-what-to-acknowledge-feed
@@ -510,10 +617,22 @@ nodes:
     name: 'check: Alerts count what to acknowledge'
     code:
       $file: ready-widgets/ready-widgets-alerts-count-what-to-acknowledge-check.py
-  wires: [[ready-widgets-alerts-count-what-to-acknowledge-light, ready-widgets-results, ready-widgets-report]]
+  wires: [[ready-widgets-alerts-count-what-to-acknowledge-assert, ready-widgets-alerts-count-what-to-acknowledge-light,
+      ready-widgets-results, ready-widgets-report]]
+- id: ready-widgets-alerts-count-what-to-acknowledge-assert
+  type: assert
+  x: 1840
+  y: 845
+  config:
+    name: Alerts count what to acknowledge
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: ready-widgets-alerts-count-what-to-acknowledge-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 810
   config:
     name: Alerts count what to acknowledge
@@ -527,7 +646,7 @@ nodes:
   y: 900
   config:
     name: Alerts take a Catch message
-    once: true
+    test: true
     payload: '3'
   wires: [[ready-widgets-alerts-take-a-catch-message-bad]]
 - id: ready-widgets-alerts-take-a-catch-message-bad
@@ -570,10 +689,22 @@ nodes:
     name: 'check: Alerts take a Catch message'
     code:
       $file: ready-widgets/ready-widgets-alerts-take-a-catch-message-check.py
-  wires: [[ready-widgets-alerts-take-a-catch-message-light, ready-widgets-results, ready-widgets-report]]
+  wires: [[ready-widgets-alerts-take-a-catch-message-assert, ready-widgets-alerts-take-a-catch-message-light,
+      ready-widgets-results, ready-widgets-report]]
+- id: ready-widgets-alerts-take-a-catch-message-assert
+  type: assert
+  x: 1840
+  y: 935
+  config:
+    name: Alerts take a Catch message
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: ready-widgets-alerts-take-a-catch-message-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 900
   config:
     name: Alerts take a Catch message
@@ -587,7 +718,7 @@ nodes:
   y: 990
   config:
     name: Alerts refuse an unknown level
-    once: true
+    test: true
     payload: 'null'
   wires: [[ready-widgets-alerts-refuse-an-unknown-level-feed]]
 - id: ready-widgets-alerts-refuse-an-unknown-level-feed
@@ -623,10 +754,22 @@ nodes:
     name: 'check: Alerts refuse an unknown level'
     code:
       $file: ready-widgets/ready-widgets-alerts-refuse-an-unknown-level-check.py
-  wires: [[ready-widgets-alerts-refuse-an-unknown-level-light, ready-widgets-results, ready-widgets-report]]
+  wires: [[ready-widgets-alerts-refuse-an-unknown-level-assert, ready-widgets-alerts-refuse-an-unknown-level-light,
+      ready-widgets-results, ready-widgets-report]]
+- id: ready-widgets-alerts-refuse-an-unknown-level-assert
+  type: assert
+  x: 1840
+  y: 1025
+  config:
+    name: Alerts refuse an unknown level
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: ready-widgets-alerts-refuse-an-unknown-level-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 990
   config:
     name: Alerts refuse an unknown level
@@ -640,7 +783,7 @@ nodes:
   y: 1080
   config:
     name: Custom widget keeps one value per topic
-    once: true
+    test: true
     payload: 'null'
   wires: [[ready-widgets-custom-widget-keeps-one-value-per-topic-feed]]
 - id: ready-widgets-custom-widget-keeps-one-value-per-topic-feed
@@ -686,10 +829,22 @@ nodes:
     name: 'check: Custom widget keeps one value per topic'
     code:
       $file: ready-widgets/ready-widgets-custom-widget-keeps-one-value-per-topic-check.py
-  wires: [[ready-widgets-custom-widget-keeps-one-value-per-topic-light, ready-widgets-results, ready-widgets-report]]
+  wires: [[ready-widgets-custom-widget-keeps-one-value-per-topic-assert, ready-widgets-custom-widget-keeps-one-value-per-topic-light,
+      ready-widgets-results, ready-widgets-report]]
+- id: ready-widgets-custom-widget-keeps-one-value-per-topic-assert
+  type: assert
+  x: 1840
+  y: 1115
+  config:
+    name: Custom widget keeps one value per topic
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: ready-widgets-custom-widget-keeps-one-value-per-topic-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1080
   config:
     name: Custom widget keeps one value per topic

@@ -118,4 +118,51 @@ describe('groups', () => {
     flows.selectGroup('g0');
     expect(flows.active.nodes.filter((n) => n.selected).map((n) => n.id)).toEqual(['dbg']);
   });
+
+  const moveTo = (flows: Awaited<ReturnType<typeof fresh>>, id: string, x: number, y: number) =>
+    (flows.active.nodes = flows.active.nodes.map((n) => (n.id === id ? { ...n, position: { x, y } } : n)));
+
+  test('a node dropped inside a frame joins it, dragged out it leaves, one undo step with the move', async () => {
+    const flows = await fresh();
+    let before = flows.begin();
+    moveTo(flows, 'inj', 610, 10);
+    expect(flows.regroup(['inj'])).toBe(true);
+    expect(flows.commit(before)).toBe(true);
+    expect(flows.active.groups[0].nodes).toEqual(['dbg', 'gone', 'inj']);
+    before = flows.begin();
+    moveTo(flows, 'inj', 0, 400);
+    expect(flows.regroup(['inj'])).toBe(true);
+    flows.commit(before);
+    expect(flows.active.groups[0].nodes).not.toContain('inj');
+    flows.undo();
+    expect(flows.active.groups[0].nodes).toContain('inj');
+    expect(flows.findNode('inj')?.position).toEqual({ x: 610, y: 10 });
+  });
+
+  test('a whole group moved together stays a group; a move elsewhere changes nothing', async () => {
+    const flows = await fresh();
+    moveTo(flows, 'dbg', 900, 900);
+    expect(flows.regroup(['dbg'])).toBe(false);
+    moveTo(flows, 'inj', -500, -500);
+    expect(flows.regroup(['inj'])).toBe(false);
+    expect(flows.active.groups.map((g) => g.nodes)).toEqual([['dbg', 'gone']]);
+  });
+
+  test('copied nodes are pasted with their group, cut down to them, under new ids', async () => {
+    const flows = await fresh();
+    select(flows, ['dbg', 'inj']);
+    const data = flows.copySelection()!;
+    expect(data.groups).toEqual([{ id: 'g0', label: 'Old', color: '#3f93cf', nodes: ['dbg'] }]);
+    flows.paste(data);
+    const pastedDbg = flows.active.nodes.find((n) => n.selected && n.data.type === 'debug')!;
+    const copy = flows.active.groups.find((g) => g.id !== 'g0')!;
+    expect(copy).toMatchObject({ label: 'Old', color: '#3f93cf', nodes: [pastedDbg.id] });
+  });
+
+  test('a pasted group with a bad colour gets the default', async () => {
+    const flows = await fresh();
+    flows.paste({ wirefly: 1, nodes: [{ id: 'x', type: 'debug', x: 0, y: 0, config: {} }], edges: [], groups: [{ id: 'g', label: 'L', color: 'red;', nodes: ['x', 'nope'] }] });
+    expect(flows.active.groups.at(-1)).toMatchObject({ label: 'L', color: '' });
+    expect(flows.active.groups.at(-1)!.nodes).toHaveLength(1);
+  });
 });

@@ -11,14 +11,14 @@ nodes:
   wires: []
 - id: events-results
   type: debug
-  x: 1840
+  x: 2070
   y: -90
   config:
     name: Results
   wires: []
 - id: events-report
   type: link-out
-  x: 2070
+  x: 2300
   y: -90
   config:
     name: to the summary
@@ -30,7 +30,7 @@ nodes:
   y: 0
   config:
     name: Catch the error message
-    once: true
+    test: true
     payload: '3'
   wires: [[events-catch-the-error-message-bad]]
 - id: events-catch-the-error-message-bad
@@ -58,10 +58,22 @@ nodes:
     name: 'check: Catch the error message'
     code:
       $file: events/events-catch-the-error-message-check.py
-  wires: [[events-catch-the-error-message-light, events-results, events-report]]
+  wires: [[events-catch-the-error-message-assert, events-catch-the-error-message-light, events-results,
+      events-report]]
+- id: events-catch-the-error-message-assert
+  type: assert
+  x: 1840
+  y: 35
+  config:
+    name: Catch the error message
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: events-catch-the-error-message-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 0
   config:
     name: Catch the error message
@@ -75,7 +87,7 @@ nodes:
   y: 90
   config:
     name: Catch keeps the message
-    once: true
+    test: true
     payload: '1'
     topic: sensor/1
   wires: [[events-catch-keeps-the-message-bad]]
@@ -104,10 +116,22 @@ nodes:
     name: 'check: Catch keeps the message'
     code:
       $file: events/events-catch-keeps-the-message-check.py
-  wires: [[events-catch-keeps-the-message-light, events-results, events-report]]
+  wires: [[events-catch-keeps-the-message-assert, events-catch-keeps-the-message-light, events-results,
+      events-report]]
+- id: events-catch-keeps-the-message-assert
+  type: assert
+  x: 1840
+  y: 125
+  config:
+    name: Catch keeps the message
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: events-catch-keeps-the-message-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 90
   config:
     name: Catch keeps the message
@@ -121,7 +145,7 @@ nodes:
   y: 180
   config:
     name: Catch names the failing node
-    once: true
+    test: true
     payload: '1'
   wires: [[events-catch-names-the-failing-node-bad]]
 - id: events-catch-names-the-failing-node-bad
@@ -150,10 +174,22 @@ nodes:
     name: 'check: Catch names the failing node'
     code:
       $file: events/events-catch-names-the-failing-node-check.py
-  wires: [[events-catch-names-the-failing-node-light, events-results, events-report]]
+  wires: [[events-catch-names-the-failing-node-assert, events-catch-names-the-failing-node-light, events-results,
+      events-report]]
+- id: events-catch-names-the-failing-node-assert
+  type: assert
+  x: 1840
+  y: 215
+  config:
+    name: Catch names the failing node
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: events-catch-names-the-failing-node-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 180
   config:
     name: Catch names the failing node
@@ -167,7 +203,7 @@ nodes:
   y: 270
   config:
     name: A failed message does not stop the node
-    once: true
+    test: true
     payload: 'null'
   wires: [[events-a-failed-message-does-not-stop-the-node-feed]]
 - id: events-a-failed-message-does-not-stop-the-node-feed
@@ -195,10 +231,22 @@ nodes:
     name: 'check: A failed message does not stop the node'
     code:
       $file: events/events-a-failed-message-does-not-stop-the-node-check.py
-  wires: [[events-a-failed-message-does-not-stop-the-node-light, events-results, events-report]]
+  wires: [[events-a-failed-message-does-not-stop-the-node-assert, events-a-failed-message-does-not-stop-the-node-light,
+      events-results, events-report]]
+- id: events-a-failed-message-does-not-stop-the-node-assert
+  type: assert
+  x: 1840
+  y: 305
+  config:
+    name: A failed message does not stop the node
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: events-a-failed-message-does-not-stop-the-node-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 270
   config:
     name: A failed message does not stop the node
@@ -212,7 +260,7 @@ nodes:
   y: 360
   config:
     name: Status reports the text
-    once: true
+    test: true
     payload: '0'
   wires: [[events-status-reports-the-text-talker]]
 - id: events-status-reports-the-text-talker
@@ -240,10 +288,22 @@ nodes:
     name: 'check: Status reports the text'
     code:
       $file: events/events-status-reports-the-text-check.py
-  wires: [[events-status-reports-the-text-light, events-results, events-report]]
+  wires: [[events-status-reports-the-text-assert, events-status-reports-the-text-light, events-results,
+      events-report]]
+- id: events-status-reports-the-text-assert
+  type: assert
+  x: 1840
+  y: 395
+  config:
+    name: Status reports the text
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: events-status-reports-the-text-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 360
   config:
     name: Status reports the text
@@ -257,7 +317,7 @@ nodes:
   y: 450
   config:
     name: Status reports the colour
-    once: true
+    test: true
     payload: '0'
   wires: [[events-status-reports-the-colour-talker]]
 - id: events-status-reports-the-colour-talker
@@ -285,10 +345,22 @@ nodes:
     name: 'check: Status reports the colour'
     code:
       $file: events/events-status-reports-the-colour-check.py
-  wires: [[events-status-reports-the-colour-light, events-results, events-report]]
+  wires: [[events-status-reports-the-colour-assert, events-status-reports-the-colour-light, events-results,
+      events-report]]
+- id: events-status-reports-the-colour-assert
+  type: assert
+  x: 1840
+  y: 485
+  config:
+    name: Status reports the colour
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: events-status-reports-the-colour-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 450
   config:
     name: Status reports the colour
@@ -302,7 +374,7 @@ nodes:
   y: 540
   config:
     name: Status is not repeated
-    once: true
+    test: true
     payload: 'null'
   wires: [[events-status-is-not-repeated-feed]]
 - id: events-status-is-not-repeated-feed
@@ -339,10 +411,22 @@ nodes:
     name: 'check: Status is not repeated'
     code:
       $file: events/events-status-is-not-repeated-check.py
-  wires: [[events-status-is-not-repeated-light, events-results, events-report]]
+  wires: [[events-status-is-not-repeated-assert, events-status-is-not-repeated-light, events-results,
+      events-report]]
+- id: events-status-is-not-repeated-assert
+  type: assert
+  x: 1840
+  y: 575
+  config:
+    name: Status is not repeated
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: events-status-is-not-repeated-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 540
   config:
     name: Status is not repeated
@@ -356,7 +440,7 @@ nodes:
   y: 630
   config:
     name: Complete skips failed messages
-    once: true
+    test: true
     payload: 'null'
   wires: [[events-complete-skips-failed-messages-feed]]
 - id: events-complete-skips-failed-messages-feed
@@ -392,10 +476,22 @@ nodes:
     name: 'check: Complete skips failed messages'
     code:
       $file: events/events-complete-skips-failed-messages-check.py
-  wires: [[events-complete-skips-failed-messages-light, events-results, events-report]]
+  wires: [[events-complete-skips-failed-messages-assert, events-complete-skips-failed-messages-light,
+      events-results, events-report]]
+- id: events-complete-skips-failed-messages-assert
+  type: assert
+  x: 1840
+  y: 665
+  config:
+    name: Complete skips failed messages
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: events-complete-skips-failed-messages-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 630
   config:
     name: Complete skips failed messages

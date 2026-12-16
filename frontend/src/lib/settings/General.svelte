@@ -46,6 +46,18 @@
     }
   }
 
+  async function setAutocommit(value: boolean) {
+    saving = true;
+    error = '';
+    try {
+      await projectSettings.save({ git_autocommit: value });
+    } catch (e) {
+      error = msg(e);
+    } finally {
+      saving = false;
+    }
+  }
+
   function setTheme(theme: 'light' | 'dark') {
     if (ui.theme !== theme) ui.toggleTheme();
   }
@@ -95,6 +107,26 @@
   </section>
 
   <section>
+    <div class="setting">
+      <div class="text">
+        <label for="git-autocommit">Commit at every deploy</label>
+        <p>
+          When the project is in a git repository, each deploy becomes a commit (Version control, in Ctrl+K). Pushing stays
+          yours to do.
+        </p>
+      </div>
+      <input
+        id="git-autocommit"
+        type="checkbox"
+        class="toggle"
+        disabled={!projectSettings.values || saving}
+        checked={projectSettings.values?.git_autocommit ?? false}
+        onchange={(e) => setAutocommit(e.currentTarget.checked)}
+      />
+    </div>
+  </section>
+
+  <section>
     <div class="where"><Monitor size={14} /> This browser <span class="muted">kept here only</span></div>
     <div class="setting">
       <div class="text">
@@ -110,3 +142,12 @@
       </div>
     </div>
   </section>
+
+<style>
+  .toggle {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    accent-color: var(--accent);
+  }
+</style>

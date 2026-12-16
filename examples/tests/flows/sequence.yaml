@@ -11,14 +11,14 @@ nodes:
   wires: []
 - id: sequence-results
   type: debug
-  x: 1840
+  x: 2070
   y: -90
   config:
     name: Results
   wires: []
 - id: sequence-report
   type: link-out
-  x: 2070
+  x: 2300
   y: -90
   config:
     name: to the summary
@@ -30,7 +30,7 @@ nodes:
   y: 0
   config:
     name: Text split then joined
-    once: true
+    test: true
     payload: '"a,b,c"'
   wires: [[sequence-text-split-then-joined-n0]]
 - id: sequence-text-split-then-joined-n0
@@ -54,10 +54,22 @@ nodes:
     name: 'check: Text split then joined'
     code:
       $file: sequence/sequence-text-split-then-joined-check.py
-  wires: [[sequence-text-split-then-joined-light, sequence-results, sequence-report]]
+  wires: [[sequence-text-split-then-joined-assert, sequence-text-split-then-joined-light, sequence-results,
+      sequence-report]]
+- id: sequence-text-split-then-joined-assert
+  type: assert
+  x: 1840
+  y: 35
+  config:
+    name: Text split then joined
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: sequence-text-split-then-joined-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 0
   config:
     name: Text split then joined
@@ -71,7 +83,7 @@ nodes:
   y: 90
   config:
     name: Text split by line
-    once: true
+    test: true
     payload: '"a\nb"'
   wires: [[sequence-text-split-by-line-n0]]
 - id: sequence-text-split-by-line-n0
@@ -88,10 +100,21 @@ nodes:
     name: 'check: Text split by line'
     code:
       $file: sequence/sequence-text-split-by-line-check.py
-  wires: [[sequence-text-split-by-line-light, sequence-results, sequence-report]]
+  wires: [[sequence-text-split-by-line-assert, sequence-text-split-by-line-light, sequence-results, sequence-report]]
+- id: sequence-text-split-by-line-assert
+  type: assert
+  x: 1840
+  y: 125
+  config:
+    name: Text split by line
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: sequence-text-split-by-line-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 90
   config:
     name: Text split by line
@@ -105,7 +128,7 @@ nodes:
   y: 180
   config:
     name: Text split by length
-    once: true
+    test: true
     payload: '"abcde"'
   wires: [[sequence-text-split-by-length-n0]]
 - id: sequence-text-split-by-length-n0
@@ -124,10 +147,22 @@ nodes:
     name: 'check: Text split by length'
     code:
       $file: sequence/sequence-text-split-by-length-check.py
-  wires: [[sequence-text-split-by-length-light, sequence-results, sequence-report]]
+  wires: [[sequence-text-split-by-length-assert, sequence-text-split-by-length-light, sequence-results,
+      sequence-report]]
+- id: sequence-text-split-by-length-assert
+  type: assert
+  x: 1840
+  y: 215
+  config:
+    name: Text split by length
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: sequence-text-split-by-length-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 180
   config:
     name: Text split by length
@@ -141,7 +176,7 @@ nodes:
   y: 270
   config:
     name: Array split then joined
-    once: true
+    test: true
     payload: '[1, 2, 3]'
   wires: [[sequence-array-split-then-joined-n0]]
 - id: sequence-array-split-then-joined-n0
@@ -164,10 +199,22 @@ nodes:
     name: 'check: Array split then joined'
     code:
       $file: sequence/sequence-array-split-then-joined-check.py
-  wires: [[sequence-array-split-then-joined-light, sequence-results, sequence-report]]
+  wires: [[sequence-array-split-then-joined-assert, sequence-array-split-then-joined-light, sequence-results,
+      sequence-report]]
+- id: sequence-array-split-then-joined-assert
+  type: assert
+  x: 1840
+  y: 305
+  config:
+    name: Array split then joined
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: sequence-array-split-then-joined-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 270
   config:
     name: Array split then joined
@@ -181,7 +228,7 @@ nodes:
   y: 360
   config:
     name: Array in chunks
-    once: true
+    test: true
     payload: '[1, 2, 3, 4, 5]'
   wires: [[sequence-array-in-chunks-n0]]
 - id: sequence-array-in-chunks-n0
@@ -199,10 +246,21 @@ nodes:
     name: 'check: Array in chunks'
     code:
       $file: sequence/sequence-array-in-chunks-check.py
-  wires: [[sequence-array-in-chunks-light, sequence-results, sequence-report]]
+  wires: [[sequence-array-in-chunks-assert, sequence-array-in-chunks-light, sequence-results, sequence-report]]
+- id: sequence-array-in-chunks-assert
+  type: assert
+  x: 1840
+  y: 395
+  config:
+    name: Array in chunks
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: sequence-array-in-chunks-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 360
   config:
     name: Array in chunks
@@ -216,7 +274,7 @@ nodes:
   y: 450
   config:
     name: Split parts
-    once: true
+    test: true
     payload: '["x", "y"]'
   wires: [[sequence-split-parts-n0]]
 - id: sequence-split-parts-n0
@@ -233,10 +291,21 @@ nodes:
     name: 'check: Split parts'
     code:
       $file: sequence/sequence-split-parts-check.py
-  wires: [[sequence-split-parts-light, sequence-results, sequence-report]]
+  wires: [[sequence-split-parts-assert, sequence-split-parts-light, sequence-results, sequence-report]]
+- id: sequence-split-parts-assert
+  type: assert
+  x: 1840
+  y: 485
+  config:
+    name: Split parts
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: sequence-split-parts-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 450
   config:
     name: Split parts
@@ -250,7 +319,7 @@ nodes:
   y: 540
   config:
     name: Object split then joined
-    once: true
+    test: true
     payload: '{"x": 1, "y": 2}'
   wires: [[sequence-object-split-then-joined-n0]]
 - id: sequence-object-split-then-joined-n0
@@ -273,10 +342,22 @@ nodes:
     name: 'check: Object split then joined'
     code:
       $file: sequence/sequence-object-split-then-joined-check.py
-  wires: [[sequence-object-split-then-joined-light, sequence-results, sequence-report]]
+  wires: [[sequence-object-split-then-joined-assert, sequence-object-split-then-joined-light, sequence-results,
+      sequence-report]]
+- id: sequence-object-split-then-joined-assert
+  type: assert
+  x: 1840
+  y: 575
+  config:
+    name: Object split then joined
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: sequence-object-split-then-joined-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 540
   config:
     name: Object split then joined
@@ -290,7 +371,7 @@ nodes:
   y: 630
   config:
     name: Object keys to the topic
-    once: true
+    test: true
     payload: '{"x": 1, "y": 2}'
   wires: [[sequence-object-keys-to-the-topic-n0]]
 - id: sequence-object-keys-to-the-topic-n0
@@ -307,10 +388,22 @@ nodes:
     name: 'check: Object keys to the topic'
     code:
       $file: sequence/sequence-object-keys-to-the-topic-check.py
-  wires: [[sequence-object-keys-to-the-topic-light, sequence-results, sequence-report]]
+  wires: [[sequence-object-keys-to-the-topic-assert, sequence-object-keys-to-the-topic-light, sequence-results,
+      sequence-report]]
+- id: sequence-object-keys-to-the-topic-assert
+  type: assert
+  x: 1840
+  y: 665
+  config:
+    name: Object keys to the topic
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: sequence-object-keys-to-the-topic-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 630
   config:
     name: Object keys to the topic
@@ -324,7 +417,7 @@ nodes:
   y: 720
   config:
     name: Nested split and join
-    once: true
+    test: true
     payload: '[[1, 2], [3]]'
   wires: [[sequence-nested-split-and-join-n0]]
 - id: sequence-nested-split-and-join-n0
@@ -359,10 +452,22 @@ nodes:
     name: 'check: Nested split and join'
     code:
       $file: sequence/sequence-nested-split-and-join-check.py
-  wires: [[sequence-nested-split-and-join-light, sequence-results, sequence-report]]
+  wires: [[sequence-nested-split-and-join-assert, sequence-nested-split-and-join-light, sequence-results,
+      sequence-report]]
+- id: sequence-nested-split-and-join-assert
+  type: assert
+  x: 1840
+  y: 755
+  config:
+    name: Nested split and join
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: sequence-nested-split-and-join-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 720
   config:
     name: Nested split and join
@@ -376,7 +481,7 @@ nodes:
   y: 810
   config:
     name: Manual join of 3
-    once: true
+    test: true
     payload: '[4, 5, 6]'
   wires: [[sequence-manual-join-of-3-n0]]
 - id: sequence-manual-join-of-3-n0
@@ -401,10 +506,21 @@ nodes:
     name: 'check: Manual join of 3'
     code:
       $file: sequence/sequence-manual-join-of-3-check.py
-  wires: [[sequence-manual-join-of-3-light, sequence-results, sequence-report]]
+  wires: [[sequence-manual-join-of-3-assert, sequence-manual-join-of-3-light, sequence-results, sequence-report]]
+- id: sequence-manual-join-of-3-assert
+  type: assert
+  x: 1840
+  y: 845
+  config:
+    name: Manual join of 3
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: sequence-manual-join-of-3-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 810
   config:
     name: Manual join of 3
@@ -418,7 +534,7 @@ nodes:
   y: 900
   config:
     name: Manual join as text
-    once: true
+    test: true
     payload: '["a", "b"]'
   wires: [[sequence-manual-join-as-text-n0]]
 - id: sequence-manual-join-as-text-n0
@@ -445,10 +561,22 @@ nodes:
     name: 'check: Manual join as text'
     code:
       $file: sequence/sequence-manual-join-as-text-check.py
-  wires: [[sequence-manual-join-as-text-light, sequence-results, sequence-report]]
+  wires: [[sequence-manual-join-as-text-assert, sequence-manual-join-as-text-light, sequence-results,
+      sequence-report]]
+- id: sequence-manual-join-as-text-assert
+  type: assert
+  x: 1840
+  y: 935
+  config:
+    name: Manual join as text
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: sequence-manual-join-as-text-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 900
   config:
     name: Manual join as text
@@ -462,7 +590,7 @@ nodes:
   y: 990
   config:
     name: Manual join as object
-    once: true
+    test: true
     payload: 'null'
   wires: [[sequence-manual-join-as-object-feed]]
 - id: sequence-manual-join-as-object-feed
@@ -491,10 +619,22 @@ nodes:
     name: 'check: Manual join as object'
     code:
       $file: sequence/sequence-manual-join-as-object-check.py
-  wires: [[sequence-manual-join-as-object-light, sequence-results, sequence-report]]
+  wires: [[sequence-manual-join-as-object-assert, sequence-manual-join-as-object-light, sequence-results,
+      sequence-report]]
+- id: sequence-manual-join-as-object-assert
+  type: assert
+  x: 1840
+  y: 1025
+  config:
+    name: Manual join as object
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: sequence-manual-join-as-object-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 990
   config:
     name: Manual join as object
@@ -508,7 +648,7 @@ nodes:
   y: 1080
   config:
     name: Manual join merged
-    once: true
+    test: true
     payload: 'null'
   wires: [[sequence-manual-join-merged-feed]]
 - id: sequence-manual-join-merged-feed
@@ -537,10 +677,21 @@ nodes:
     name: 'check: Manual join merged'
     code:
       $file: sequence/sequence-manual-join-merged-check.py
-  wires: [[sequence-manual-join-merged-light, sequence-results, sequence-report]]
+  wires: [[sequence-manual-join-merged-assert, sequence-manual-join-merged-light, sequence-results, sequence-report]]
+- id: sequence-manual-join-merged-assert
+  type: assert
+  x: 1840
+  y: 1115
+  config:
+    name: Manual join merged
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: sequence-manual-join-merged-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1080
   config:
     name: Manual join merged
@@ -554,7 +705,7 @@ nodes:
   y: 1170
   config:
     name: Join on complete
-    once: true
+    test: true
     payload: 'null'
   wires: [[sequence-join-on-complete-feed]]
 - id: sequence-join-on-complete-feed
@@ -581,10 +732,21 @@ nodes:
     name: 'check: Join on complete'
     code:
       $file: sequence/sequence-join-on-complete-check.py
-  wires: [[sequence-join-on-complete-light, sequence-results, sequence-report]]
+  wires: [[sequence-join-on-complete-assert, sequence-join-on-complete-light, sequence-results, sequence-report]]
+- id: sequence-join-on-complete-assert
+  type: assert
+  x: 1840
+  y: 1205
+  config:
+    name: Join on complete
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: sequence-join-on-complete-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1170
   config:
     name: Join on complete
@@ -598,7 +760,7 @@ nodes:
   y: 1260
   config:
     name: Join after a timeout
-    once: true
+    test: true
     payload: 'null'
   wires: [[sequence-join-after-a-timeout-feed]]
 - id: sequence-join-after-a-timeout-feed
@@ -626,10 +788,22 @@ nodes:
     name: 'check: Join after a timeout'
     code:
       $file: sequence/sequence-join-after-a-timeout-check.py
-  wires: [[sequence-join-after-a-timeout-light, sequence-results, sequence-report]]
+  wires: [[sequence-join-after-a-timeout-assert, sequence-join-after-a-timeout-light, sequence-results,
+      sequence-report]]
+- id: sequence-join-after-a-timeout-assert
+  type: assert
+  x: 1840
+  y: 1295
+  config:
+    name: Join after a timeout
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: sequence-join-after-a-timeout-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1260
   config:
     name: Join after a timeout
@@ -643,7 +817,7 @@ nodes:
   y: 1350
   config:
     name: Sort a list
-    once: true
+    test: true
     payload: '[3, 1, 2]'
   wires: [[sequence-sort-a-list-n0]]
 - id: sequence-sort-a-list-n0
@@ -660,10 +834,21 @@ nodes:
     name: 'check: Sort a list'
     code:
       $file: sequence/sequence-sort-a-list-check.py
-  wires: [[sequence-sort-a-list-light, sequence-results, sequence-report]]
+  wires: [[sequence-sort-a-list-assert, sequence-sort-a-list-light, sequence-results, sequence-report]]
+- id: sequence-sort-a-list-assert
+  type: assert
+  x: 1840
+  y: 1385
+  config:
+    name: Sort a list
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: sequence-sort-a-list-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1350
   config:
     name: Sort a list
@@ -677,7 +862,7 @@ nodes:
   y: 1440
   config:
     name: Sort by key, descending
-    once: true
+    test: true
     payload: '[{"t": 1}, {"t": 3}, {"t": 2}]'
   wires: [[sequence-sort-by-key-descending-n0]]
 - id: sequence-sort-by-key-descending-n0
@@ -696,10 +881,22 @@ nodes:
     name: 'check: Sort by key, descending'
     code:
       $file: sequence/sequence-sort-by-key-descending-check.py
-  wires: [[sequence-sort-by-key-descending-light, sequence-results, sequence-report]]
+  wires: [[sequence-sort-by-key-descending-assert, sequence-sort-by-key-descending-light, sequence-results,
+      sequence-report]]
+- id: sequence-sort-by-key-descending-assert
+  type: assert
+  x: 1840
+  y: 1475
+  config:
+    name: Sort by key, descending
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: sequence-sort-by-key-descending-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1440
   config:
     name: Sort by key, descending
@@ -713,7 +910,7 @@ nodes:
   y: 1530
   config:
     name: Sort as numbers
-    once: true
+    test: true
     payload: '["10", "9", "1"]'
   wires: [[sequence-sort-as-numbers-n0]]
 - id: sequence-sort-as-numbers-n0
@@ -731,10 +928,21 @@ nodes:
     name: 'check: Sort as numbers'
     code:
       $file: sequence/sequence-sort-as-numbers-check.py
-  wires: [[sequence-sort-as-numbers-light, sequence-results, sequence-report]]
+  wires: [[sequence-sort-as-numbers-assert, sequence-sort-as-numbers-light, sequence-results, sequence-report]]
+- id: sequence-sort-as-numbers-assert
+  type: assert
+  x: 1840
+  y: 1565
+  config:
+    name: Sort as numbers
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: sequence-sort-as-numbers-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1530
   config:
     name: Sort as numbers
@@ -748,7 +956,7 @@ nodes:
   y: 1620
   config:
     name: Sort mixed types
-    once: true
+    test: true
     payload: '["b", 2, "a", 1]'
   wires: [[sequence-sort-mixed-types-n0]]
 - id: sequence-sort-mixed-types-n0
@@ -765,10 +973,21 @@ nodes:
     name: 'check: Sort mixed types'
     code:
       $file: sequence/sequence-sort-mixed-types-check.py
-  wires: [[sequence-sort-mixed-types-light, sequence-results, sequence-report]]
+  wires: [[sequence-sort-mixed-types-assert, sequence-sort-mixed-types-light, sequence-results, sequence-report]]
+- id: sequence-sort-mixed-types-assert
+  type: assert
+  x: 1840
+  y: 1655
+  config:
+    name: Sort mixed types
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: sequence-sort-mixed-types-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1620
   config:
     name: Sort mixed types
@@ -782,7 +1001,7 @@ nodes:
   y: 1710
   config:
     name: Missing key sorts last
-    once: true
+    test: true
     payload: '[{"t": 1}, {}, {"t": 2}]'
   wires: [[sequence-missing-key-sorts-last-n0]]
 - id: sequence-missing-key-sorts-last-n0
@@ -801,10 +1020,22 @@ nodes:
     name: 'check: Missing key sorts last'
     code:
       $file: sequence/sequence-missing-key-sorts-last-check.py
-  wires: [[sequence-missing-key-sorts-last-light, sequence-results, sequence-report]]
+  wires: [[sequence-missing-key-sorts-last-assert, sequence-missing-key-sorts-last-light, sequence-results,
+      sequence-report]]
+- id: sequence-missing-key-sorts-last-assert
+  type: assert
+  x: 1840
+  y: 1745
+  config:
+    name: Missing key sorts last
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: sequence-missing-key-sorts-last-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1710
   config:
     name: Missing key sorts last
@@ -818,7 +1049,7 @@ nodes:
   y: 1800
   config:
     name: Sort a sequence
-    once: true
+    test: true
     payload: '[3, 1, 2]'
   wires: [[sequence-sort-a-sequence-n0]]
 - id: sequence-sort-a-sequence-n0
@@ -848,10 +1079,21 @@ nodes:
     name: 'check: Sort a sequence'
     code:
       $file: sequence/sequence-sort-a-sequence-check.py
-  wires: [[sequence-sort-a-sequence-light, sequence-results, sequence-report]]
+  wires: [[sequence-sort-a-sequence-assert, sequence-sort-a-sequence-light, sequence-results, sequence-report]]
+- id: sequence-sort-a-sequence-assert
+  type: assert
+  x: 1840
+  y: 1835
+  config:
+    name: Sort a sequence
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: sequence-sort-a-sequence-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1800
   config:
     name: Sort a sequence
@@ -865,7 +1107,7 @@ nodes:
   y: 1890
   config:
     name: Batch by 2
-    once: true
+    test: true
     payload: '[1, 2, 3, 4]'
   wires: [[sequence-batch-by-2-n0]]
 - id: sequence-batch-by-2-n0
@@ -903,10 +1145,21 @@ nodes:
     name: 'check: Batch by 2'
     code:
       $file: sequence/sequence-batch-by-2-check.py
-  wires: [[sequence-batch-by-2-light, sequence-results, sequence-report]]
+  wires: [[sequence-batch-by-2-assert, sequence-batch-by-2-light, sequence-results, sequence-report]]
+- id: sequence-batch-by-2-assert
+  type: assert
+  x: 1840
+  y: 1925
+  config:
+    name: Batch by 2
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: sequence-batch-by-2-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1890
   config:
     name: Batch by 2
@@ -920,7 +1173,7 @@ nodes:
   y: 1980
   config:
     name: Batch with overlap
-    once: true
+    test: true
     payload: '[1, 2, 3, 4, 5]'
   wires: [[sequence-batch-with-overlap-n0]]
 - id: sequence-batch-with-overlap-n0
@@ -951,10 +1204,21 @@ nodes:
     name: 'check: Batch with overlap'
     code:
       $file: sequence/sequence-batch-with-overlap-check.py
-  wires: [[sequence-batch-with-overlap-light, sequence-results, sequence-report]]
+  wires: [[sequence-batch-with-overlap-assert, sequence-batch-with-overlap-light, sequence-results, sequence-report]]
+- id: sequence-batch-with-overlap-assert
+  type: assert
+  x: 1840
+  y: 2015
+  config:
+    name: Batch with overlap
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: sequence-batch-with-overlap-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 1980
   config:
     name: Batch with overlap
@@ -968,7 +1232,7 @@ nodes:
   y: 2070
   config:
     name: Batch by interval
-    once: true
+    test: true
     payload: 'null'
   wires: [[sequence-batch-by-interval-feed]]
 - id: sequence-batch-by-interval-feed
@@ -1002,10 +1266,21 @@ nodes:
     name: 'check: Batch by interval'
     code:
       $file: sequence/sequence-batch-by-interval-check.py
-  wires: [[sequence-batch-by-interval-light, sequence-results, sequence-report]]
+  wires: [[sequence-batch-by-interval-assert, sequence-batch-by-interval-light, sequence-results, sequence-report]]
+- id: sequence-batch-by-interval-assert
+  type: assert
+  x: 1840
+  y: 2105
+  config:
+    name: Batch by interval
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: sequence-batch-by-interval-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 2070
   config:
     name: Batch by interval

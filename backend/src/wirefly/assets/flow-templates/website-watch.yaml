@@ -1,0 +1,76 @@
+title: Website watch
+description: >-
+  Checks a website every 5 minutes and tells you when it goes up or down. Change the URL first, in the request node and in both functions.
+icon: globe
+tags: [alerts, network]
+nodes:
+  - id: tick
+    type: inject
+    x: 0
+    y: 0
+    config: {name: "every 5 minutes", repeat: "interval", interval: 300, once: true}
+  - id: fetch
+    type: http-request
+    x: 240
+    y: 0
+    config: {name: "fetch the page", method: "GET", url: "https://example.com", parse: "text", timeout: 10}
+  - id: updown
+    type: function
+    x: 480
+    y: 0
+    config:
+      name: "up or down"
+      code: |
+        def on_message(msg, send):
+            # 200 means the page loaded fine
+            if msg.get("statusCode") == 200:
+                msg["payload"] = "up"
+            else:
+                msg["payload"] = "down"
+            # ok is true only when the site is up
+            msg["ok"] = msg["payload"] == "up"
+            # the URL goes in topic so the notification can show it
+            msg["topic"] = "https://example.com"
+            return msg
+  - id: light
+    type: ui-light
+    x: 720
+    y: 0
+    config: {name: "status light", group: "Websites", label: "example.com", property: "ok"}
+  - id: filter
+    type: filter
+    x: 720
+    y: 100
+    config: {name: "only changes", mode: "on change"}
+  - id: notify
+    type: notify
+    x: 960
+    y: 100
+    config: {name: "tell me", title: "Website", body: "{{ topic }} is {{ payload }}"}
+  - id: failed
+    type: catch
+    x: 240
+    y: 200
+    config: {name: "request failed", scope: "all nodes"}
+  - id: down
+    type: function
+    x: 480
+    y: 200
+    config:
+      name: "down"
+      code: |
+        def on_message(msg, send):
+            # the request failed, so the site counts as down
+            msg["payload"] = "down"
+            msg["ok"] = False
+            msg["topic"] = "https://example.com"
+            return msg
+edges:
+  - {source: tick, target: fetch}
+  - {source: fetch, target: updown}
+  - {source: updown, target: light}
+  - {source: updown, target: filter}
+  - {source: filter, target: notify}
+  - {source: failed, target: down}
+  - {source: down, target: filter}
+  - {source: down, target: light}

@@ -309,6 +309,7 @@ class Project:
                     nodes=self._load_nodes(data, sid, self.subflows_dir),
                 )
             )
+            out[-1].groups = _load_groups(data.get("groups"), {n.id for n in out[-1].nodes})
         return out
 
     @_locked
@@ -335,6 +336,9 @@ class Project:
             data["params"] = [
                 {"name": p.name, "label": p.label, "type": p.type, "default": p.default} for p in sf.params
             ]
+            groups = _dump_groups(sf.groups, {n.id for n in sf.nodes})
+            if groups:
+                data["groups"] = groups
             data["nodes"] = self._dump_nodes(sf.id, sf.nodes, self.subflows_dir, keep)
             path = self.subflows_dir / f"{sf.id}.yaml"
             write_file(path, _dump(data))

@@ -1,11 +1,16 @@
 <script lang="ts">
   import { SvelteFlowProvider } from '@xyflow/svelte';
-  import { SlidersVertical, Bug, PanelRightClose, PanelLeftOpen, BookOpen } from '@lucide/svelte';
+  import { SlidersVertical, Bug, PanelRightClose, PanelLeftOpen, BookOpen, Database, FlaskConical } from '@lucide/svelte';
   import Palette from './Palette.svelte';
   import FlowCanvas from './FlowCanvas.svelte';
   import Inspector from './Inspector.svelte';
   import DebugPanel from './DebugPanel.svelte';
   import HelpPanel from '../help/HelpPanel.svelte';
+  import ContextPanel from './ContextPanel.svelte';
+  import TestsPanel from './TestsPanel.svelte';
+  import { tests } from '../stores/tests.svelte';
+  import { debug } from '../stores/debugger.svelte';
+  import { onMount } from 'svelte';
   import { live } from '../stores/live.svelte';
   import { flows } from '../stores/flows.svelte';
   import { ui } from '../stores/ui.svelte';
@@ -17,6 +22,12 @@
   const unread = $derived(ui.sideTab === 'debug' ? 0 : Math.max(0, lastId - seen));
   $effect(() => {
     if (ui.sideTab === 'debug') seen = lastId;
+  });
+
+  // the Tests tab's count of failures shows before the tab is opened
+  onMount(() => {
+    tests.load().catch(() => {});
+    debug.load().catch(() => {});
   });
 
   // the right column is resized by dragging its left border (double-click: back to the default)
@@ -49,7 +60,7 @@
     if (ui.phone) ui.sideOpen = false;
   });
 
-  function openSide(tab: 'inspector' | 'debug' | 'help') {
+  function openSide(tab: 'inspector' | 'debug' | 'context' | 'tests' | 'help') {
     ui.sideTab = tab;
     ui.sideOpen = true;
   }
@@ -93,6 +104,13 @@
         <Bug size={15} />
         {#if unread}<span class="count">{unread > 99 ? '99+' : unread}</span>{/if}
       </button>
+      <button onclick={() => openSide('context')} title="Context" aria-label="Context">
+        <Database size={15} />
+      </button>
+      <button onclick={() => openSide('tests')} title="Tests" aria-label="Tests">
+        <FlaskConical size={15} />
+        {#if tests.summary.fail}<span class="count fail">{tests.summary.fail}</span>{/if}
+      </button>
       <button onclick={() => openSide('help')} title="Help" aria-label="Help">
         <BookOpen size={15} />
       </button>
@@ -102,9 +120,9 @@
   <SvelteFlowProvider>
     <FlowCanvas
       onselect={() => {
-        // the Help tab follows the selection; otherwise show the Inspector
+        // the Help and Context tabs follow the selection; otherwise show the Inspector
         ui.helpType = null;
-        if (ui.sideTab !== 'help') ui.sideTab = 'inspector';
+        if (ui.sideTab !== 'help' && ui.sideTab !== 'context') ui.sideTab = 'inspector';
         ui.sideOpen = true;
       }}
       onpaneclick={() => ui.phone && (ui.sideOpen = false)}
@@ -132,16 +150,23 @@
       ></div>
     {/if}
     <div class="side-tabs">
-      <button class:active={ui.sideTab === 'inspector'} onclick={() => ((ui.sideTab = 'inspector'), (ui.sideOpen = true))}>
-        <SlidersVertical size={14} /> Inspector
+      <button class:active={ui.sideTab === 'inspector'} title="Inspector" aria-label="Inspector" onclick={() => ((ui.sideTab = 'inspector'), (ui.sideOpen = true))}>
+        <SlidersVertical size={14} /> <span class="lbl">Inspector</span>
         {#if flows.selected}<span class="dot"></span>{/if}
       </button>
-      <button class:active={ui.sideTab === 'debug'} onclick={() => ((ui.sideTab = 'debug'), (ui.sideOpen = true))}>
-        <Bug size={14} /> Console
+      <button class:active={ui.sideTab === 'debug'} title="Console" aria-label="Console" onclick={() => ((ui.sideTab = 'debug'), (ui.sideOpen = true))}>
+        <Bug size={14} /> <span class="lbl">Console</span>
         {#if unread}<span class="count">{unread > 99 ? '99+' : unread}</span>{/if}
       </button>
-      <button class:active={ui.sideTab === 'help'} onclick={() => ((ui.sideTab = 'help'), (ui.sideOpen = true))}>
-        <BookOpen size={14} /> Help
+      <button class:active={ui.sideTab === 'context'} title="Context" aria-label="Context" onclick={() => ((ui.sideTab = 'context'), (ui.sideOpen = true))}>
+        <Database size={14} /> <span class="lbl">Context</span>
+      </button>
+      <button class:active={ui.sideTab === 'tests'} title="Tests" aria-label="Tests" onclick={() => ((ui.sideTab = 'tests'), (ui.sideOpen = true))}>
+        <FlaskConical size={14} /> <span class="lbl">Tests</span>
+        {#if tests.summary.fail}<span class="count fail">{tests.summary.fail}</span>{/if}
+      </button>
+      <button class:active={ui.sideTab === 'help'} title="Help" aria-label="Help" onclick={() => ((ui.sideTab = 'help'), (ui.sideOpen = true))}>
+        <BookOpen size={14} /> <span class="lbl">Help</span>
       </button>
       <button class="collapse" onclick={() => (ui.sideOpen = false)} title="Hide the side panel" aria-label="Hide the side panel">
         <PanelRightClose size={15} />
@@ -153,6 +178,10 @@
           <Inspector />
         {:else if ui.sideTab === 'help'}
           <HelpPanel />
+        {:else if ui.sideTab === 'context'}
+          <ContextPanel />
+        {:else if ui.sideTab === 'tests'}
+          <TestsPanel />
         {:else}
           <DebugPanel />
         {/if}
@@ -280,6 +309,7 @@
     outline: none;
   }
   .side-tabs {
+    container-type: inline-size;
     display: flex;
     align-items: center;
     gap: 2px;
@@ -308,6 +338,15 @@
     background: var(--surface-3);
     color: var(--text);
   }
+  /* a narrow column: the tabs not shown keep their icon only */
+  @container (max-width: 420px) {
+    .side-tabs button:not(.active) .lbl {
+      display: none;
+    }
+    .side-tabs button:not(.active):not(.collapse) {
+      padding: 0 8px;
+    }
+  }
   .collapse {
     margin-left: auto;
     width: 32px;
@@ -319,6 +358,10 @@
     height: 6px;
     border-radius: 50%;
     background: var(--accent);
+  }
+  .count.fail {
+    background: var(--danger);
+    color: #fff;
   }
   .count {
     padding: 0 6px;

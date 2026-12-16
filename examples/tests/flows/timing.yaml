@@ -11,14 +11,14 @@ nodes:
   wires: []
 - id: timing-results
   type: debug
-  x: 1840
+  x: 2070
   y: -90
   config:
     name: Results
   wires: []
 - id: timing-report
   type: link-out
-  x: 2070
+  x: 2300
   y: -90
   config:
     name: to the summary
@@ -30,7 +30,7 @@ nodes:
   y: 0
   config:
     name: Delay holds the message
-    once: true
+    test: true
   wires: [[timing-delay-holds-the-message-n0]]
 - id: timing-delay-holds-the-message-n0
   type: delay
@@ -47,10 +47,22 @@ nodes:
     name: 'check: Delay holds the message'
     code:
       $file: timing/timing-delay-holds-the-message-check.py
-  wires: [[timing-delay-holds-the-message-light, timing-results, timing-report]]
+  wires: [[timing-delay-holds-the-message-assert, timing-delay-holds-the-message-light, timing-results,
+      timing-report]]
+- id: timing-delay-holds-the-message-assert
+  type: assert
+  x: 1840
+  y: 35
+  config:
+    name: Delay holds the message
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: timing-delay-holds-the-message-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 0
   config:
     name: Delay holds the message
@@ -64,7 +76,7 @@ nodes:
   y: 90
   config:
     name: Delay keeps the order
-    once: true
+    test: true
     payload: 'null'
   wires: [[timing-delay-keeps-the-order-feed]]
 - id: timing-delay-keeps-the-order-feed
@@ -91,10 +103,21 @@ nodes:
     name: 'check: Delay keeps the order'
     code:
       $file: timing/timing-delay-keeps-the-order-check.py
-  wires: [[timing-delay-keeps-the-order-light, timing-results, timing-report]]
+  wires: [[timing-delay-keeps-the-order-assert, timing-delay-keeps-the-order-light, timing-results, timing-report]]
+- id: timing-delay-keeps-the-order-assert
+  type: assert
+  x: 1840
+  y: 125
+  config:
+    name: Delay keeps the order
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: timing-delay-keeps-the-order-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 90
   config:
     name: Delay keeps the order
@@ -108,7 +131,7 @@ nodes:
   y: 180
   config:
     name: Rate limit spaces messages
-    once: true
+    test: true
     payload: 'null'
   wires: [[timing-rate-limit-spaces-messages-feed]]
 - id: timing-rate-limit-spaces-messages-feed
@@ -136,10 +159,22 @@ nodes:
     name: 'check: Rate limit spaces messages'
     code:
       $file: timing/timing-rate-limit-spaces-messages-check.py
-  wires: [[timing-rate-limit-spaces-messages-light, timing-results, timing-report]]
+  wires: [[timing-rate-limit-spaces-messages-assert, timing-rate-limit-spaces-messages-light, timing-results,
+      timing-report]]
+- id: timing-rate-limit-spaces-messages-assert
+  type: assert
+  x: 1840
+  y: 215
+  config:
+    name: Rate limit spaces messages
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 11.0
+  wires: []
 - id: timing-rate-limit-spaces-messages-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 180
   config:
     name: Rate limit spaces messages
@@ -153,7 +188,7 @@ nodes:
   y: 270
   config:
     name: Trigger then
-    once: true
+    test: true
     payload: 'null'
   wires: [[timing-trigger-then-feed]]
 - id: timing-trigger-then-feed
@@ -180,10 +215,21 @@ nodes:
     name: 'check: Trigger then'
     code:
       $file: timing/timing-trigger-then-check.py
-  wires: [[timing-trigger-then-light, timing-results, timing-report]]
+  wires: [[timing-trigger-then-assert, timing-trigger-then-light, timing-results, timing-report]]
+- id: timing-trigger-then-assert
+  type: assert
+  x: 1840
+  y: 305
+  config:
+    name: Trigger then
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 11.0
+  wires: []
 - id: timing-trigger-then-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 270
   config:
     name: Trigger then
@@ -197,7 +243,7 @@ nodes:
   y: 360
   config:
     name: Trigger JSON values
-    once: true
+    test: true
     payload: '0'
   wires: [[timing-trigger-json-values-n0]]
 - id: timing-trigger-json-values-n0
@@ -217,10 +263,21 @@ nodes:
     name: 'check: Trigger JSON values'
     code:
       $file: timing/timing-trigger-json-values-check.py
-  wires: [[timing-trigger-json-values-light, timing-results, timing-report]]
+  wires: [[timing-trigger-json-values-assert, timing-trigger-json-values-light, timing-results, timing-report]]
+- id: timing-trigger-json-values-assert
+  type: assert
+  x: 1840
+  y: 395
+  config:
+    name: Trigger JSON values
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: timing-trigger-json-values-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 360
   config:
     name: Trigger JSON values
@@ -234,7 +291,7 @@ nodes:
   y: 450
   config:
     name: Trigger restarts its timer
-    once: true
+    test: true
     payload: 'null'
   wires: [[timing-trigger-restarts-its-timer-feed]]
 - id: timing-trigger-restarts-its-timer-feed
@@ -261,10 +318,22 @@ nodes:
     name: 'check: Trigger restarts its timer'
     code:
       $file: timing/timing-trigger-restarts-its-timer-check.py
-  wires: [[timing-trigger-restarts-its-timer-light, timing-results, timing-report]]
+  wires: [[timing-trigger-restarts-its-timer-assert, timing-trigger-restarts-its-timer-light, timing-results,
+      timing-report]]
+- id: timing-trigger-restarts-its-timer-assert
+  type: assert
+  x: 1840
+  y: 485
+  config:
+    name: Trigger restarts its timer
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 11.4
+  wires: []
 - id: timing-trigger-restarts-its-timer-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 450
   config:
     name: Trigger restarts its timer
@@ -278,7 +347,7 @@ nodes:
   y: 540
   config:
     name: Trigger then uses the last message
-    once: true
+    test: true
     payload: 'null'
   wires: [[timing-trigger-then-uses-the-last-message-feed]]
 - id: timing-trigger-then-uses-the-last-message-feed
@@ -305,10 +374,22 @@ nodes:
     name: 'check: Trigger then uses the last message'
     code:
       $file: timing/timing-trigger-then-uses-the-last-message-check.py
-  wires: [[timing-trigger-then-uses-the-last-message-light, timing-results, timing-report]]
+  wires: [[timing-trigger-then-uses-the-last-message-assert, timing-trigger-then-uses-the-last-message-light,
+      timing-results, timing-report]]
+- id: timing-trigger-then-uses-the-last-message-assert
+  type: assert
+  x: 1840
+  y: 575
+  config:
+    name: Trigger then uses the last message
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: timing-trigger-then-uses-the-last-message-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 540
   config:
     name: Trigger then uses the last message
@@ -322,7 +403,7 @@ nodes:
   y: 630
   config:
     name: Complete after a delay
-    once: true
+    test: true
     payload: '5'
   wires: [[timing-complete-after-a-delay-slow]]
 - id: timing-complete-after-a-delay-slow
@@ -348,10 +429,22 @@ nodes:
     name: 'check: Complete after a delay'
     code:
       $file: timing/timing-complete-after-a-delay-check.py
-  wires: [[timing-complete-after-a-delay-light, timing-results, timing-report]]
+  wires: [[timing-complete-after-a-delay-assert, timing-complete-after-a-delay-light, timing-results,
+      timing-report]]
+- id: timing-complete-after-a-delay-assert
+  type: assert
+  x: 1840
+  y: 665
+  config:
+    name: Complete after a delay
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: timing-complete-after-a-delay-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 630
   config:
     name: Complete after a delay

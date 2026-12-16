@@ -32,10 +32,15 @@ async def decide(send):
     got, times = context.get("got"), context.get("times")
     if EXACT and len(got) > COUNT:
         return
+    context.set("done", True)
     await send(result(*verdict(got[:COUNT], times[:COUNT])))
 
 
 async def on_message(msg, send):
+    if context.get("done"):  # a new run of the test: start from nothing
+        context.set("got", [])
+        context.set("times", [])
+        context.set("done", False)
     if not EXACT and len(context.get("got", [])) >= COUNT:
         return None  # enough: the others are ignored
     got = context.get("got", []) + [pick(msg)]
@@ -47,5 +52,6 @@ async def on_message(msg, send):
     elif len(got) == COUNT:
         context.set("task", asyncio.ensure_future(decide(send)))
     elif EXACT:
+        context.set("done", True)
         return result(False, f"{len(got)} messages, expected {COUNT}: {got!r}")
     return None

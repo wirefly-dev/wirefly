@@ -461,3 +461,27 @@ def test_launcher_always_exits_the_process(monkeypatch, outcome, code) -> None:
     monkeypatch.setattr(launcher.os, "_exit", exits.append)
     launcher.run(outcome)
     assert exits == [code]
+
+
+def test_a_stop_that_hangs_logs_where_every_thread_is(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    """A node that blocks the event loop on stop: the app quits anyway and says what was stuck."""
+    import time
+
+    from wirefly.node import Node
+
+    class Stuck(Node):
+        type = "zz-stuck"
+
+        async def on_stop(self) -> None:
+            time.sleep(3)  # blocks the whole loop: no timeout of the runtime can end it
+
+    app = create_app(tmp_path)
+    app.state.runtime.registry.register(Stuck, "plugin")
+    (tmp_path / "flows").mkdir()
+    (tmp_path / "flows" / "main.yaml").write_text("id: main\nlabel: Main\nnodes:\n  - id: s\n    type: zz-stuck\n    config: {}\n")
+    server = EmbeddedServer(app, bind_socket("127.0.0.1", 0))
+    server.start()
+    with caplog.at_level("WARNING", logger="wirefly.desktop"):
+        server.stop(timeout=0.5)
+    assert "still stopping" in caplog.text and "on_stop" in caplog.text and "--- wirefly-server" in caplog.text
+    server.thread.join(10)

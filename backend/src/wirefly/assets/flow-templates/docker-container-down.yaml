@@ -1,0 +1,44 @@
+title: Container down alert
+description: >-
+  Sends a notification when a Docker container stops, with its name and exit code. If Docker runs on another machine, change the URL in the "this machine" node first.
+icon: container
+tags: [docker, alerts]
+nodes:
+  - id: host
+    type: docker-host
+    x: 0
+    y: 0
+    config: {name: "this machine", url: ""}
+  - id: events
+    type: docker-events
+    x: 240
+    y: 0
+    config: {name: "container events", events: "state"}
+  - id: only
+    type: switch
+    x: 480
+    y: 0
+    config: {name: "only deaths", property: "msg.payload.action", operator: "==", value: "die", otherwise: false}
+  - id: make
+    type: function
+    x: 720
+    y: 0
+    config:
+      name: "make the text"
+      code: |
+        def on_message(msg, send):
+            # the exit code tells how the container stopped
+            exit_code = msg["payload"].get("exitCode")
+            # topic holds the container name
+            msg["payload"] = f"{msg['topic']} stopped (exit code {exit_code})"
+            return msg
+  - id: alert
+    type: notify
+    x: 960
+    y: 0
+    config: {name: "tell me", title: "Docker", body: "{{ payload }}", urgent: true}
+edges:
+  - {source: host, target: events, service: host}
+  - {source: events, target: only}
+  - {source: only, target: make}
+  - {source: make, target: alert}

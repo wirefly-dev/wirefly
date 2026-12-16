@@ -16,6 +16,7 @@ import base64
 import json
 import logging
 import os
+import secrets
 import struct
 import threading
 import time
@@ -38,6 +39,9 @@ log = logging.getLogger(__name__)
 SUBJECT = "https://wirefly.dev"  # the VAPID contact: push services want a URL or a mailto:
 MAX_PAYLOAD = 3000  # bytes of JSON: push services take about 4 KB once encrypted
 MAX_DEVICES = 200
+MAX_KEPT = 100  # notifications kept in push/sent.json, for the dashboard's list
+MAX_ACTIONS = 2  # buttons on a notification: Chrome shows two
+MAX_ANSWERS = 20  # taps on a button kept with each notification
 RECORD_SIZE = 4096
 
 
@@ -121,6 +125,7 @@ class PushService:
         self._key: ec.EllipticCurvePrivateKey | None = None
         self._transport = transport
         self.devices: list[Device] = self._load()
+        self._kept: list[dict[str, Any]] | None = None  # read at first use
 
     # ---- the key
 
@@ -240,6 +245,85 @@ class PushService:
         for g in gone:
             self.remove(g)
         return result
+
+
+    # ---- the notifications sent: kept for the dashboard, and for their buttons
+
+    def _sent(self) -> list[dict[str, Any]]:
+        if self._kept is None:
+            path = self.folder / "sent.json"
+            try:
+                raw = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+                self._kept = [r for r in raw if isinstance(r, dict) and isinstance(r.get("id"), str)][-MAX_KEPT:]
+            except (ValueError, OSError) as exc:
+                log.warning("sent notifications not read (%s): starting with none", exc)
+                self._kept = []
+        return self._kept
+
+    def _save_sent(self) -> None:
+        data_dir(self.root, "push")
+        write_file(self.folder / "sent.json", json.dumps(self._sent(), ensure_ascii=False, separators=(",", ":")), mode=0o600)
+
+    async def notify(
+        self,
+        note: dict[str, Any],
+        devices: list[Device],
+        *,
+        actions: list[str] | None = None,
+        node: str = "",
+        urgency: str = "normal",
+    ) -> tuple[Sent, dict[str, Any]]:
+        """Send a notification and keep it: what the dashboard lists, and what a tap on a button answers.
+
+        Each notification has its own random token, sent only (encrypted) to its devices: a tap on a
+        button sends it back, so no one else can answer it.
+        """
+        actions = [a.strip()[:40] for a in (actions or []) if a.strip()][:MAX_ACTIONS]
+        record: dict[str, Any] = {
+            "id": uuid.uuid4().hex[:16],
+            "token": secrets.token_urlsafe(16),
+            "time": time.time(),
+            **{k: note[k] for k in ("title", "body", "url", "tag") if k in note},
+            "node": node,
+            "users": sorted({d.user for d in devices if d.user}),
+            "devices": sorted({d.name for d in devices if d.name}),
+            "actions": actions,
+            "answers": [],
+        }
+        message = {**note, "id": record["id"]}
+        if actions:
+            message |= {"token": record["token"], "actions": actions}
+        sent = await self.send(message, devices, urgency=urgency)
+        record |= {"sent": sent.sent, "failed": sent.failed}
+        if sent.sent:  # one no device got is not a notification
+            with self._lock:
+                kept = self._sent()
+                kept.append(record)
+                del kept[:-MAX_KEPT]
+                self._save_sent()
+        return sent, record
+
+    def sent_to(self, user: str | None, everyone: bool) -> list[dict[str, Any]]:
+        """The notifications kept, newest first: all of them, or those sent to the account's devices."""
+        out = [r for r in reversed(self._sent()) if everyone or (user is not None and user in r.get("users", []))]
+        return [{k: v for k, v in r.items() if k != "token"} for r in out]
+
+    def answer(self, note_id: str, token: str, action: int, by: str | None, endpoint: str = "") -> tuple[dict[str, Any], dict[str, Any]]:
+        """A tap on a notification's button: the notification, and the answer kept with it.
+
+        Raises KeyError for an unknown notification or a wrong token, IndexError for no such button.
+        """
+        with self._lock:
+            record = next((r for r in self._sent() if r["id"] == note_id), None)
+            if record is None or not secrets.compare_digest(str(record.get("token", "")), token):
+                raise KeyError(note_id)
+            if not 0 <= action < len(record.get("actions", [])):
+                raise IndexError(action)
+            device = next((d for d in self.devices if endpoint and d.endpoint == endpoint), None)
+            answer = {"action": record["actions"][action], "index": action, "by": by, "device": device.name if device else "", "time": time.time()}
+            record["answers"] = [*record.get("answers", []), answer][-MAX_ANSWERS:]
+            self._save_sent()
+        return {k: v for k, v in record.items() if k != "token"}, answer
 
 
 def service(runtime: Any) -> PushService:

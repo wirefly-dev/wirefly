@@ -156,6 +156,33 @@ export interface DuplicateResult {
 
 const seg = (pack: string) => encodeURIComponent(pack);
 
+/** A pack listed on wirefly.dev (Manage palette › Install). */
+export interface CatalogPack {
+  name: string;
+  title: string;
+  description: string;
+  version: string;
+  license: string;
+  authors: string[];
+  homepage: string | null;
+  url: string;
+  ref: string | null;
+  wirefly: string;
+  category: string;
+  nodes: { type: string; label: string }[];
+  platforms: string[];
+  installed: boolean;
+  /** a pack of this name is installed from another repository */
+  other_source: boolean;
+  runs_here: boolean;
+}
+export interface PackCatalog {
+  packs: CatalogPack[];
+  url: string;
+  fetched: number | null;
+  error: string;
+}
+
 export const palette = {
   previewFile: (filename: string, code: string) => api.post<Preview>('/api/palette/install/file/preview', { filename, code }),
   installFile: (token: string) => api.post<{ name: string; types: string[] }>('/api/palette/install/file', { token }),
@@ -163,6 +190,7 @@ export const palette = {
     api.post<Preview>('/api/palette/install/git/preview', ref.trim() ? { url, ref: ref.trim() } : { url }),
   installGit: (token: string) => api.post<{ pack: string; types: string[] }>('/api/palette/install/git', { token }),
   packs: () => api.get<Pack[]>('/api/palette/packs'),
+  catalog: (refresh = false) => api.get<PackCatalog>(`/api/palette/catalog${refresh ? '?refresh=true' : ''}`),
   previewUpdate: (pack: string) => api.post<Preview>(`/api/palette/packs/${seg(pack)}/update/preview`),
   update: (pack: string, token: string) =>
     api.post<{ pack: string; commit: string; types: string[]; restart: boolean }>(`/api/palette/packs/${seg(pack)}/update`, { token }),

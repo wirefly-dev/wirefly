@@ -11,14 +11,14 @@ nodes:
   wires: []
 - id: template-results
   type: debug
-  x: 1840
+  x: 2070
   y: -90
   config:
     name: Results
   wires: []
 - id: template-report
   type: link-out
-  x: 2070
+  x: 2300
   y: -90
   config:
     name: to the summary
@@ -30,7 +30,7 @@ nodes:
   y: 0
   config:
     name: Text
-    once: true
+    test: true
     payload: '21'
   wires: [[template-text-n0]]
 - id: template-text-n0
@@ -47,10 +47,21 @@ nodes:
     name: 'check: Text'
     code:
       $file: template/template-text-check.py
-  wires: [[template-text-light, template-results, template-report]]
+  wires: [[template-text-assert, template-text-light, template-results, template-report]]
+- id: template-text-assert
+  type: assert
+  x: 1840
+  y: 35
+  config:
+    name: Text
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: template-text-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 0
   config:
     name: Text
@@ -64,7 +75,7 @@ nodes:
   y: 90
   config:
     name: Topic and payload
-    once: true
+    test: true
     payload: '1'
     topic: t
   wires: [[template-topic-and-payload-n0]]
@@ -83,10 +94,21 @@ nodes:
     name: 'check: Topic and payload'
     code:
       $file: template/template-topic-and-payload-check.py
-  wires: [[template-topic-and-payload-light, template-results, template-report]]
+  wires: [[template-topic-and-payload-assert, template-topic-and-payload-light, template-results, template-report]]
+- id: template-topic-and-payload-assert
+  type: assert
+  x: 1840
+  y: 125
+  config:
+    name: Topic and payload
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: template-topic-and-payload-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 90
   config:
     name: Topic and payload
@@ -100,7 +122,7 @@ nodes:
   y: 180
   config:
     name: Missing property is empty
-    once: true
+    test: true
     payload: '1'
   wires: [[template-missing-property-is-empty-n0]]
 - id: template-missing-property-is-empty-n0
@@ -118,10 +140,22 @@ nodes:
     name: 'check: Missing property is empty'
     code:
       $file: template/template-missing-property-is-empty-check.py
-  wires: [[template-missing-property-is-empty-light, template-results, template-report]]
+  wires: [[template-missing-property-is-empty-assert, template-missing-property-is-empty-light, template-results,
+      template-report]]
+- id: template-missing-property-is-empty-assert
+  type: assert
+  x: 1840
+  y: 215
+  config:
+    name: Missing property is empty
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: template-missing-property-is-empty-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 180
   config:
     name: Missing property is empty
@@ -135,7 +169,7 @@ nodes:
   y: 270
   config:
     name: tojson filter
-    once: true
+    test: true
     payload: '{"a": 1}'
   wires: [[template-tojson-filter-n0]]
 - id: template-tojson-filter-n0
@@ -153,10 +187,21 @@ nodes:
     name: 'check: tojson filter'
     code:
       $file: template/template-tojson-filter-check.py
-  wires: [[template-tojson-filter-light, template-results, template-report]]
+  wires: [[template-tojson-filter-assert, template-tojson-filter-light, template-results, template-report]]
+- id: template-tojson-filter-assert
+  type: assert
+  x: 1840
+  y: 305
+  config:
+    name: tojson filter
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: template-tojson-filter-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 270
   config:
     name: tojson filter
@@ -170,7 +215,7 @@ nodes:
   y: 360
   config:
     name: JSON output
-    once: true
+    test: true
     payload: '21.5'
     topic: home/kitchen
   wires: [[template-json-output-n0]]
@@ -190,10 +235,21 @@ nodes:
     name: 'check: JSON output'
     code:
       $file: template/template-json-output-check.py
-  wires: [[template-json-output-light, template-results, template-report]]
+  wires: [[template-json-output-assert, template-json-output-light, template-results, template-report]]
+- id: template-json-output-assert
+  type: assert
+  x: 1840
+  y: 395
+  config:
+    name: JSON output
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: template-json-output-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 360
   config:
     name: JSON output
@@ -207,7 +263,7 @@ nodes:
   y: 450
   config:
     name: YAML output
-    once: true
+    test: true
     payload: '3'
   wires: [[template-yaml-output-n0]]
 - id: template-yaml-output-n0
@@ -228,10 +284,21 @@ nodes:
     name: 'check: YAML output'
     code:
       $file: template/template-yaml-output-check.py
-  wires: [[template-yaml-output-light, template-results, template-report]]
+  wires: [[template-yaml-output-assert, template-yaml-output-light, template-results, template-report]]
+- id: template-yaml-output-assert
+  type: assert
+  x: 1840
+  y: 485
+  config:
+    name: YAML output
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: template-yaml-output-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 450
   config:
     name: YAML output
@@ -245,7 +312,7 @@ nodes:
   y: 540
   config:
     name: Invalid JSON is an error
-    once: true
+    test: true
     payload: '"not json"'
   wires: [[template-invalid-json-is-an-error-bad]]
 - id: template-invalid-json-is-an-error-bad
@@ -273,10 +340,22 @@ nodes:
     name: 'check: Invalid JSON is an error'
     code:
       $file: template/template-invalid-json-is-an-error-check.py
-  wires: [[template-invalid-json-is-an-error-light, template-results, template-report]]
+  wires: [[template-invalid-json-is-an-error-assert, template-invalid-json-is-an-error-light, template-results,
+      template-report]]
+- id: template-invalid-json-is-an-error-assert
+  type: assert
+  x: 1840
+  y: 575
+  config:
+    name: Invalid JSON is an error
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: template-invalid-json-is-an-error-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 540
   config:
     name: Invalid JSON is an error

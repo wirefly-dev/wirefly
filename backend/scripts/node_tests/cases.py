@@ -53,11 +53,13 @@ INJECT = Family(
         Case(
             "Repeat at an interval",
             [],
-            inject={"payload": '"tick"', "once": False, "repeat": "interval", "interval": 0.2},
-            count=2,
+            inject={"payload": '"tick"', "repeat": "interval", "interval": 0.2},
+            count=3,
             exact=False,
-            expect=["tick", "tick"],
-            verdict=TIME_GAP.format(min=0.1),  # the inject itself is measured: no feed, so no SETTLE
+            expect=["tick", "tick", "tick"],
+            # the first message is the test input firing the inject, at any moment of its interval: the gap
+            # measured is the one between two ticks of the interval (the inject itself: no feed, no SETTLE)
+            verdict="gap = times[2] - times[1]\nreturn got == EXPECTED and gap >= 0.1, (got, round(gap, 2))",
         ),
         Case("Debug finishes the message", [N("debug", {"output": "msg"}, id="dbg", to=[]), N("complete", {"nodes": ["@dbg"]})], send="seen", expect="seen"),
     ],
@@ -694,6 +696,12 @@ WIDGETS = Family(
         Case("Text renders Markdown", [widget("ui-text", {"label": "Test Markdown", "render": "markdown", "format": "**IP** `{{ payload }}`"}, id="w", to=[]), N("complete", {"nodes": ["@w"]})], send="1.2.3.4", expect="1.2.3.4"),
         Case("Gauge refuses text", [widget("ui-gauge", {"label": "Test gauge"}, id="w", to=[]), N("status", {"scope": "selected nodes", "nodes": ["@w"]})], send="warm", expect="payload is not a number"),
         Case("Gauge takes a number", [widget("ui-gauge", {"label": "Test gauge 2"}, id="w", to=[]), N("complete", {"nodes": ["@w"]})], send=42, expect=42),
+        Case("Energy flow takes powers", [widget("ui-energy-flow", {"label": "Test energy"}, id="w", to=[]), N("status", {"scope": "selected nodes", "nodes": ["@w"]})], send={"solar": 1460, "grid": -320, "home": 1130}, expect="solar 1.5 kW · home 1.1 kW · grid -320 W"),
+        Case("Energy flow refuses text", [widget("ui-energy-flow", {"label": "Test energy 2"}, id="w", to=[]), N("status", {"scope": "selected nodes", "nodes": ["@w"]})], send="sunny", pick="status.color", expect="yellow"),
+        Case("Table takes rows", [widget("ui-table", {"label": "Test table", "key": "name"}, id="w", to=[[]]), N("status", {"scope": "selected nodes", "nodes": ["@w"]})], send=[{"name": "nginx", "state": "running"}, {"name": "db", "state": "exited"}], expect="2 rows"),
+        Case("Table refuses text", [widget("ui-table", {"label": "Test table 2"}, id="w", to=[[]]), N("status", {"scope": "selected nodes", "nodes": ["@w"]})], send="nginx", pick="status.color", expect="yellow"),
+        Case("Map takes a position", [widget("ui-map", {"label": "Test map"}, id="w", to=[]), N("status", {"scope": "selected nodes", "nodes": ["@w"]})], send={"lat": 48.8584, "lon": 2.2945}, expect="position 48.85840, 2.29450"),
+        Case("Map refuses text", [widget("ui-map", {"label": "Test map 2"}, id="w", to=[]), N("status", {"scope": "selected nodes", "nodes": ["@w"]})], send="Paris", pick="status.color", expect="yellow"),
         Case("Chart ignores text", [widget("ui-chart", {"label": "Test chart"}, id="w", to=[]), N("status", {"scope": "selected nodes", "nodes": ["@w"]})], send="warm", pick="status.color", expect="yellow"),
         Case("Notification", [N("ui-notification", {"level": "success", "duration": 1}, id="w", to=[]), N("complete", {"nodes": ["@w"]})], send="Node tests: a notification", expect="Node tests: a notification"),
     ],

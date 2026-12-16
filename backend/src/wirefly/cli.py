@@ -1,4 +1,5 @@
-"""Command line: `wirefly run [PROJECT_DIR]`, `wirefly user …` (the accounts of a project), `wirefly pack check`."""
+"""Command line: `wirefly run [PROJECT_DIR]`, `wirefly test [PROJECT_DIR]`, `wirefly user …` (the accounts of a project),
+`wirefly pack check`."""
 
 from __future__ import annotations
 
@@ -65,7 +66,20 @@ def main() -> None:
     check.add_argument("folder", nargs="?", default=".", type=Path, help="the pack's folder (default: .)")
     check.add_argument("--head", action="store_true", help="check the last commit only, as an install from git sees it")
     check.add_argument("--json", action="store_true", help="print the preview as JSON")
+    test = sub.add_parser(
+        "test",
+        help="run a project's tests (Assert nodes, started by Injects marked Test input)",
+        description="Start the project without its web server, run its tests as the editor's Tests tab does, "
+        "and stop. Exit code: 0 every Assert passed, 1 one failed or gave no verdict, 2 no Assert to run.",
+    )
+    test.add_argument("project", nargs="?", default=".", type=Path, help="project folder (default: .)")
+    test.add_argument("--tab", default=None, help="the id of one flow tab (default: every tab)")
+    test.add_argument("--max-wait", type=float, default=60, help="seconds a run may last at most (default: 60)")
+    test.add_argument("--json", action="store_true", help="print the report as JSON")
+    test.add_argument("--log-level", default="warning")
     args = parser.parse_args()
+    if args.cmd == "test":
+        sys.exit(test_command(args))
     if args.cmd == "user":
         sys.exit(user_command(args))
     if args.cmd == "pack":
@@ -147,6 +161,44 @@ def user_command(args: argparse.Namespace) -> int:
 
 
 # ---------------------------------------------------------------- wirefly pack check
+
+
+def test_command(args: argparse.Namespace) -> int:
+    import json
+
+    from .flowtests import run_project
+
+    logging.basicConfig(level=args.log_level.upper(), format="%(levelname)-7s %(name)s: %(message)s")
+    root = args.project.resolve()
+    if not (root / "wirefly.yaml").is_file() and not (root / "flows").is_dir():
+        print(f"{root} is not a Wirefly project (no wirefly.yaml, no flows/)", file=sys.stderr)
+        return 2
+    try:
+        report = asyncio.run(run_project(root, args.tab, args.max_wait))
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    if args.json:
+        print(json.dumps(report, indent=2, ensure_ascii=False, default=str))
+    else:
+        marks = {"pass": "✓", "fail": "✗", "running": "…", "waiting": "·"}
+        tab = None
+        for row in report["results"]:
+            if row["tab_label"] != tab:
+                tab = row["tab_label"]
+                print(f"\n{tab}")
+            why = f" — {row['text']}" if row["text"] else (" — no verdict" if row["state"] in ("running", "waiting") else "")
+            print(f"  {marks[row['state']]} {row['name']}{why}")
+        for nid, err in report.get("deploy_errors", {}).items():
+            print(f"\n! node {nid} did not start: {err}")
+        s = report["summary"]
+        total = len(report["results"])
+        print(f"\n{s['pass']} passed, {s['fail']} failed, {s['running'] + s['waiting']} without a verdict ({total} asserts, {report['last_run']['seconds']:g} s)")
+    if not report["results"]:
+        if not args.json:
+            print("no Assert node to run", file=sys.stderr)
+        return 2
+    return 0 if report["summary"]["pass"] == len(report["results"]) else 1
 
 
 def pack_check_command(args: argparse.Namespace) -> int:

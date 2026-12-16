@@ -11,14 +11,14 @@ nodes:
   wires: []
 - id: filter-results
   type: debug
-  x: 1840
+  x: 2070
   y: -90
   config:
     name: Results
   wires: []
 - id: filter-report
   type: link-out
-  x: 2070
+  x: 2300
   y: -90
   config:
     name: to the summary
@@ -30,7 +30,7 @@ nodes:
   y: 0
   config:
     name: On change
-    once: true
+    test: true
     payload: 'null'
   wires: [[filter-on-change-feed]]
 - id: filter-on-change-feed
@@ -56,10 +56,21 @@ nodes:
     name: 'check: On change'
     code:
       $file: filter/filter-on-change-check.py
-  wires: [[filter-on-change-light, filter-results, filter-report]]
+  wires: [[filter-on-change-assert, filter-on-change-light, filter-results, filter-report]]
+- id: filter-on-change-assert
+  type: assert
+  x: 1840
+  y: 35
+  config:
+    name: On change
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: filter-on-change-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 0
   config:
     name: On change
@@ -73,7 +84,7 @@ nodes:
   y: 90
   config:
     name: On change sees the type
-    once: true
+    test: true
     payload: 'null'
   wires: [[filter-on-change-sees-the-type-feed]]
 - id: filter-on-change-sees-the-type-feed
@@ -99,10 +110,22 @@ nodes:
     name: 'check: On change sees the type'
     code:
       $file: filter/filter-on-change-sees-the-type-check.py
-  wires: [[filter-on-change-sees-the-type-light, filter-results, filter-report]]
+  wires: [[filter-on-change-sees-the-type-assert, filter-on-change-sees-the-type-light, filter-results,
+      filter-report]]
+- id: filter-on-change-sees-the-type-assert
+  type: assert
+  x: 1840
+  y: 125
+  config:
+    name: On change sees the type
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: filter-on-change-sees-the-type-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 90
   config:
     name: On change sees the type
@@ -116,7 +139,7 @@ nodes:
   y: 180
   config:
     name: On change per topic
-    once: true
+    test: true
     payload: 'null'
   wires: [[filter-on-change-per-topic-feed]]
 - id: filter-on-change-per-topic-feed
@@ -142,10 +165,21 @@ nodes:
     name: 'check: On change per topic'
     code:
       $file: filter/filter-on-change-per-topic-check.py
-  wires: [[filter-on-change-per-topic-light, filter-results, filter-report]]
+  wires: [[filter-on-change-per-topic-assert, filter-on-change-per-topic-light, filter-results, filter-report]]
+- id: filter-on-change-per-topic-assert
+  type: assert
+  x: 1840
+  y: 215
+  config:
+    name: On change per topic
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: filter-on-change-per-topic-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 180
   config:
     name: On change per topic
@@ -159,7 +193,7 @@ nodes:
   y: 270
   config:
     name: Deadband
-    once: true
+    test: true
     payload: 'null'
   wires: [[filter-deadband-feed]]
 - id: filter-deadband-feed
@@ -186,10 +220,21 @@ nodes:
     name: 'check: Deadband'
     code:
       $file: filter/filter-deadband-check.py
-  wires: [[filter-deadband-light, filter-results, filter-report]]
+  wires: [[filter-deadband-assert, filter-deadband-light, filter-results, filter-report]]
+- id: filter-deadband-assert
+  type: assert
+  x: 1840
+  y: 305
+  config:
+    name: Deadband
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: filter-deadband-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 270
   config:
     name: Deadband
@@ -203,7 +248,7 @@ nodes:
   y: 360
   config:
     name: Deadband keeps the text
-    once: true
+    test: true
     payload: 'null'
   wires: [[filter-deadband-keeps-the-text-feed]]
 - id: filter-deadband-keeps-the-text-feed
@@ -230,10 +275,22 @@ nodes:
     name: 'check: Deadband keeps the text'
     code:
       $file: filter/filter-deadband-keeps-the-text-check.py
-  wires: [[filter-deadband-keeps-the-text-light, filter-results, filter-report]]
+  wires: [[filter-deadband-keeps-the-text-assert, filter-deadband-keeps-the-text-light, filter-results,
+      filter-report]]
+- id: filter-deadband-keeps-the-text-assert
+  type: assert
+  x: 1840
+  y: 395
+  config:
+    name: Deadband keeps the text
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: filter-deadband-keeps-the-text-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 360
   config:
     name: Deadband keeps the text
@@ -247,7 +304,7 @@ nodes:
   y: 450
   config:
     name: Range scales
-    once: true
+    test: true
     payload: '512'
   wires: [[filter-range-scales-n0]]
 - id: filter-range-scales-n0
@@ -264,10 +321,21 @@ nodes:
     name: 'check: Range scales'
     code:
       $file: filter/filter-range-scales-check.py
-  wires: [[filter-range-scales-light, filter-results, filter-report]]
+  wires: [[filter-range-scales-assert, filter-range-scales-light, filter-results, filter-report]]
+- id: filter-range-scales-assert
+  type: assert
+  x: 1840
+  y: 485
+  config:
+    name: Range scales
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: filter-range-scales-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 450
   config:
     name: Range scales
@@ -281,7 +349,7 @@ nodes:
   y: 540
   config:
     name: Range of numeric text
-    once: true
+    test: true
     payload: '"512"'
   wires: [[filter-range-of-numeric-text-n0]]
 - id: filter-range-of-numeric-text-n0
@@ -298,10 +366,21 @@ nodes:
     name: 'check: Range of numeric text'
     code:
       $file: filter/filter-range-of-numeric-text-check.py
-  wires: [[filter-range-of-numeric-text-light, filter-results, filter-report]]
+  wires: [[filter-range-of-numeric-text-assert, filter-range-of-numeric-text-light, filter-results, filter-report]]
+- id: filter-range-of-numeric-text-assert
+  type: assert
+  x: 1840
+  y: 575
+  config:
+    name: Range of numeric text
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: filter-range-of-numeric-text-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 540
   config:
     name: Range of numeric text
@@ -315,7 +394,7 @@ nodes:
   y: 630
   config:
     name: Range rounds
-    once: true
+    test: true
     payload: '512'
   wires: [[filter-range-rounds-n0]]
 - id: filter-range-rounds-n0
@@ -333,10 +412,21 @@ nodes:
     name: 'check: Range rounds'
     code:
       $file: filter/filter-range-rounds-check.py
-  wires: [[filter-range-rounds-light, filter-results, filter-report]]
+  wires: [[filter-range-rounds-assert, filter-range-rounds-light, filter-results, filter-report]]
+- id: filter-range-rounds-assert
+  type: assert
+  x: 1840
+  y: 665
+  config:
+    name: Range rounds
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: filter-range-rounds-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 630
   config:
     name: Range rounds
@@ -350,7 +440,7 @@ nodes:
   y: 720
   config:
     name: Range clamps
-    once: true
+    test: true
     payload: '2000'
   wires: [[filter-range-clamps-n0]]
 - id: filter-range-clamps-n0
@@ -367,10 +457,21 @@ nodes:
     name: 'check: Range clamps'
     code:
       $file: filter/filter-range-clamps-check.py
-  wires: [[filter-range-clamps-light, filter-results, filter-report]]
+  wires: [[filter-range-clamps-assert, filter-range-clamps-light, filter-results, filter-report]]
+- id: filter-range-clamps-assert
+  type: assert
+  x: 1840
+  y: 755
+  config:
+    name: Range clamps
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: filter-range-clamps-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 720
   config:
     name: Range clamps
@@ -384,7 +485,7 @@ nodes:
   y: 810
   config:
     name: Range without clamp
-    once: true
+    test: true
     payload: '20'
   wires: [[filter-range-without-clamp-n0]]
 - id: filter-range-without-clamp-n0
@@ -403,10 +504,21 @@ nodes:
     name: 'check: Range without clamp'
     code:
       $file: filter/filter-range-without-clamp-check.py
-  wires: [[filter-range-without-clamp-light, filter-results, filter-report]]
+  wires: [[filter-range-without-clamp-assert, filter-range-without-clamp-light, filter-results, filter-report]]
+- id: filter-range-without-clamp-assert
+  type: assert
+  x: 1840
+  y: 845
+  config:
+    name: Range without clamp
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: filter-range-without-clamp-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 810
   config:
     name: Range without clamp
@@ -420,7 +532,7 @@ nodes:
   y: 900
   config:
     name: Reversed range
-    once: true
+    test: true
     payload: '25'
   wires: [[filter-reversed-range-n0]]
 - id: filter-reversed-range-n0
@@ -440,10 +552,21 @@ nodes:
     name: 'check: Reversed range'
     code:
       $file: filter/filter-reversed-range-check.py
-  wires: [[filter-reversed-range-light, filter-results, filter-report]]
+  wires: [[filter-reversed-range-assert, filter-reversed-range-light, filter-results, filter-report]]
+- id: filter-reversed-range-assert
+  type: assert
+  x: 1840
+  y: 935
+  config:
+    name: Reversed range
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: filter-reversed-range-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 900
   config:
     name: Reversed range
@@ -457,7 +580,7 @@ nodes:
   y: 990
   config:
     name: Not a number is an error
-    once: true
+    test: true
     payload: '"abc"'
   wires: [[filter-not-a-number-is-an-error-bad]]
 - id: filter-not-a-number-is-an-error-bad
@@ -483,10 +606,22 @@ nodes:
     name: 'check: Not a number is an error'
     code:
       $file: filter/filter-not-a-number-is-an-error-check.py
-  wires: [[filter-not-a-number-is-an-error-light, filter-results, filter-report]]
+  wires: [[filter-not-a-number-is-an-error-assert, filter-not-a-number-is-an-error-light, filter-results,
+      filter-report]]
+- id: filter-not-a-number-is-an-error-assert
+  type: assert
+  x: 1840
+  y: 1025
+  config:
+    name: Not a number is an error
+    property: msg.ok
+    check: is true
+    exact: false
+    timeout: 10.0
+  wires: []
 - id: filter-not-a-number-is-an-error-light
   type: ui-light
-  x: 1840
+  x: 2070
   y: 990
   config:
     name: Not a number is an error

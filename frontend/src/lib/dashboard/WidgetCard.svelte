@@ -9,6 +9,9 @@
   import SliderWidget from './widgets/SliderWidget.svelte';
   import TextWidget from './widgets/TextWidget.svelte';
   import GaugeWidget from './widgets/GaugeWidget.svelte';
+  import EnergyFlowWidget from './widgets/EnergyFlowWidget.svelte';
+  import TableWidget from './widgets/TableWidget.svelte';
+  import MapWidget from './widgets/MapWidget.svelte';
   import ChartWidget from './widgets/ChartWidget.svelte';
   import FlowWidget from './widgets/FlowWidget.svelte';
   import LightWidget from './widgets/LightWidget.svelte';
@@ -22,11 +25,16 @@
     slider: SliderWidget,
     text: TextWidget,
     gauge: GaugeWidget,
+    'energy-flow': EnergyFlowWidget,
+    table: TableWidget,
+    map: MapWidget,
     chart: ChartWidget,
     flow: FlowWidget,
     light: LightWidget,
     html: HtmlWidget,
   };
+  // widgets a read-only account still handles: what it does there changes nothing in the flows
+  const LOOK_ONLY = new Set(['chart', 'table', 'map']);
   function widgetFor(kind: string | null | undefined): Component<WidgetProps> | null {
     if (!kind) return null;
     return widgets[kind.startsWith('html') ? 'html' : kind] ?? null;
@@ -76,8 +84,8 @@
         <button class="rm" onclick={onremove} aria-label="Remove from page"><X size={14} /></button>
       {/if}
     </header>
-    <!-- read only: the controls do nothing (a chart keeps its hover) -->
-    <div class="body" inert={editing || (!auth.canAct && t.widget !== 'chart')}>
+    <!-- read only: the controls do nothing (a chart keeps its hover, a table its sort and search, a map its moves) -->
+    <div class="body" inert={editing || (!auth.canAct && !LOOK_ONLY.has(t.widget ?? ''))}>
       {#if node.data.disabled || flows.tabOf(nodeId)?.disabled}
         <div class="missing">This widget's node is disabled</div>
       {:else if t.widget === 'flow' && !auth.admin}
