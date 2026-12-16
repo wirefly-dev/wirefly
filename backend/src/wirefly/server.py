@@ -43,7 +43,7 @@ from .nodes.http import BodyTooLarge, max_body, max_pending, read_body
 from .palette.routes import register as palette_register
 from .palette.updates import UpdateChecker
 from .auth import Auth, AuthConfig
-from .auth.middleware import AuthGate, identify
+from .auth.middleware import LOOPBACK, AuthGate, identify, host_only
 from .auth.roles import visible as visible_to_dashboard
 from .auth.routes import register as auth_register
 from .palette.startup import ensure_deps, swap_pending, waiting_packs
@@ -401,16 +401,6 @@ def api_to_subflows(data: ApiFlows, registry: Registry) -> list[SubflowDef]:
 # localhost (a WebSocket is not bound by the browser's same-origin policy, and a plain
 # POST needs no preflight). Requests carrying an Origin must come from Wirefly's own page.
 
-LOOPBACK = {"localhost", "127.0.0.1", "::1"}
-
-
-def _host_only(netloc: str) -> str:
-    host = netloc.rsplit("@", 1)[-1]
-    if host.startswith("["):  # [::1]:1890
-        return host[1:].split("]", 1)[0]
-    return host.rsplit(":", 1)[0] if ":" in host else host
-
-
 def same_origin(headers: Any) -> bool:
     """True when the request does not come from another website.
 
@@ -425,7 +415,7 @@ def same_origin(headers: Any) -> bool:
     host = (headers.get("host") or "").lower()
     if netloc == host:
         return True
-    if _host_only(netloc) in LOOPBACK and _host_only(host) in LOOPBACK:
+    if host_only(netloc) in LOOPBACK and host_only(host) in LOOPBACK:
         return True
     allowed = {o.strip().lower().rstrip("/") for o in os.environ.get("WIREFLY_ALLOWED_ORIGINS", "").split(",") if o.strip()}
     return origin.lower().rstrip("/") in allowed

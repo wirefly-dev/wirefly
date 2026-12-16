@@ -109,7 +109,7 @@ def test_sign_in_off_leaves_everything_open(tmp_path: Path) -> None:
 
 def test_the_desktop_window_needs_no_sign_in(tmp_path: Path) -> None:
     app = app_for(tmp_path, trust_loopback=True)
-    with TestClient(app, client=("127.0.0.1", 5000)) as here:
+    with TestClient(app, base_url="http://127.0.0.1:1890", client=("127.0.0.1", 5000)) as here:
         assert here.get("/api/flows").status_code == 200
         assert here.get("/api/auth/status").json()["local"] is True
         assert here.get("/api/account").status_code == 409  # no account is used here
@@ -117,6 +117,23 @@ def test_the_desktop_window_needs_no_sign_in(tmp_path: Path) -> None:
         lan = TestClient(app, client=("192.168.1.30", 5000), headers={"origin": ORIGIN})
         assert lan.get("/api/flows").status_code == 401
         assert login(lan, "phone").status_code == 200
+
+
+@pytest.mark.parametrize("host", ["evil.example:1890", "evil.example", "192.168.1.20:1890", ""])
+def test_a_site_rebound_to_127_0_0_1_is_not_the_desktop_window(tmp_path: Path, host: str) -> None:
+    """DNS rebinding: the request comes from this computer, but the page's own name is its Host."""
+    app = app_for(tmp_path, trust_loopback=True)
+    with TestClient(app, client=("127.0.0.1", 5000)) as here:
+        headers = {"host": host, "origin": f"http://{host}"} if host else {"host": ""}
+        assert here.get("/api/flows", headers=headers).status_code == 401
+        assert here.put("/api/flows", json={"flows": []}, headers=headers).status_code in (401, 403)
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1:1890", "localhost:1890", "[::1]:1890", "LOCALHOST"])
+def test_the_desktop_window_on_every_local_name(tmp_path: Path, host: str) -> None:
+    app = app_for(tmp_path, trust_loopback=True)
+    with TestClient(app, client=("127.0.0.1", 5000)) as here:
+        assert here.get("/api/flows", headers={"host": host}).status_code == 200
 
 
 def test_other_sites_cannot_sign_in(client: TestClient) -> None:

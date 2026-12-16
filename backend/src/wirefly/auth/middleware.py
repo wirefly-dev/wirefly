@@ -19,6 +19,14 @@ from .service import SESSION_COOKIE, Auth
 
 PUBLIC_API = ("/api/auth/", "/api/health")
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
+
+
+def host_only(netloc: str) -> str:
+    """`[::1]:1890` → `::1`, `localhost:1890` → `localhost`."""
+    host = netloc.rsplit("@", 1)[-1]
+    if host.startswith("["):
+        return host[1:].split("]", 1)[0]
+    return host.rsplit(":", 1)[0] if ":" in host else host
 # with a first password still to change, only these answer
 FIRST_PASSWORD = {"/api/account", "/api/account/password"}
 
@@ -33,7 +41,8 @@ def identify(auth: Auth, scope: dict[str, Any]) -> dict[str, Any]:
     """Who sends the request: {"user", "session" (the cookie), "local", "via"} (user None: nobody)."""
     headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers") or []}
     client = (scope.get("client") or ("", 0))[0]
-    if auth.config.trust_loopback and client in LOOPBACK:
+    # the Host too: a site whose name now points at 127.0.0.1 (DNS rebinding) sends its own name as Host
+    if auth.config.trust_loopback and client in LOOPBACK and host_only(headers.get("host", "").lower()) in LOOPBACK:
         return {"user": None, "session": None, "local": True, "via": "local", "role": "admin"}
     bearer = headers.get("authorization", "")
     if bearer.lower().startswith("bearer "):
