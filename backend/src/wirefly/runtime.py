@@ -209,6 +209,10 @@ class Runtime:
         self._seq = 0
         self._lock = asyncio.Lock()
         self.rev = 0
+        self.started = time.time()
+        # for /api/metrics: messages sent and errors raised, per node id, since Wirefly started
+        self.sent_count: dict[str, int] = {}
+        self.error_count: dict[str, int] = {}
         self._held_status_nodes: set[str] = set()
         # shared services that nodes may register into (HTTP routes, brokers…)
         self.services: dict[str, Any] = {}
@@ -460,6 +464,7 @@ class Runtime:
     async def route(self, node: Node, msg: Msg, output: int) -> None:
         """Called by Node.send(): deliver `msg` to everything wired to `output`."""
         msg.setdefault("_msgid", new_msgid())
+        self.sent_count[node.id] = self.sent_count.get(node.id, 0) + 1
         clean = self._log(node, msg, "output", output)  # sanitized once, shared by the log and the wire events
         d = self.defs.get(node.id)
         if d is None or output >= len(d.wires):
@@ -559,6 +564,7 @@ class Runtime:
 
     def report_error(self, node: Node, exc: BaseException, msg: Msg | None) -> None:
         text = f"{type(exc).__name__}: {exc}"
+        self.error_count[node.id] = self.error_count.get(node.id, 0) + 1
         log.warning("node %s (%s) error: %s", node.id, node.type, text)
         log.debug("".join(traceback.format_exception(exc)))
         err_msg: Msg = dict(msg) if msg else {"_msgid": new_msgid()}
