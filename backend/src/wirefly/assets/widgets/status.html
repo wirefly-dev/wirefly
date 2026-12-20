@@ -1,0 +1,68 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; color: var(--bn-text); font-family: var(--bn-font); font-size: 13px; }
+  #list { padding: 6px 8px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; height: 100%; overflow-y: auto; }
+  .i { display: grid; grid-template-columns: 12px 1fr auto auto; gap: 8px; align-items: center; padding: 5px 8px; border-radius: 8px;
+       background: var(--bn-surface); border: 1px solid var(--bn-border); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bn-ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bn-ok) 25%, transparent); }
+  .down .dot { background: var(--bn-danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bn-danger) 25%, transparent); animation: blink 1.2s infinite; }
+  .silent .dot { background: var(--bn-muted); box-shadow: none; animation: none; }
+  .silent .name { color: var(--bn-muted); }
+  @keyframes blink { 50% { opacity: .35; } }
+  .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .since { font-size: 11px; color: var(--bn-muted); white-space: nowrap; }
+  .up { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--bn-muted); min-width: 52px; text-align: right; }
+  .bad .up { color: var(--bn-warn); }
+  .empty { color: var(--bn-muted); padding: 24px 0; text-align: center; }
+</style>
+</head>
+<body>
+<div id="list"><div class="empty">Nothing yet</div></div>
+<script>
+  const list = document.getElementById('list');
+  let v = null, offset = 0;
+
+  function ago(ms) {
+    const s = Math.max(0, Math.round(ms / 1000));
+    if (s < 60) return s + ' s';
+    if (s < 3600) return Math.floor(s / 60) + ' min';
+    if (s < 86400) return Math.floor(s / 3600) + ' h ' + String(Math.floor(s % 3600 / 60)).padStart(2, '0');
+    return Math.floor(s / 86400) + ' d ' + Math.floor(s % 86400 / 3600) + ' h';
+  }
+
+  function render() {
+    if (!v) return;
+    const now = Date.now() + offset;
+    list.innerHTML = '';
+    if (!v.items.length) { list.innerHTML = '<div class="empty">Nothing yet</div>'; return; }
+    for (const it of v.items) {
+      const silent = v.silent > 0 && now - it.last > v.silent * 1000;
+      const row = document.createElement('div');
+      row.className = 'i' + (it.up ? '' : ' down') + (silent ? ' silent' : '') + (it.uptime < 99 ? ' bad' : '');
+      const dot = document.createElement('span'); dot.className = 'dot';
+      const name = document.createElement('span'); name.className = 'name'; name.textContent = it.name;
+      name.title = it.name;
+      const since = document.createElement('span'); since.className = 'since';
+      since.textContent = silent ? 'silent for ' + ago(now - it.last)
+        : (it.up ? 'up ' : 'down ') + ago(now - it.since) + (it.detail ? ' · ' + it.detail : '');
+      const up = document.createElement('span'); up.className = 'up'; up.textContent = it.uptime.toLocaleString() + ' %';
+      up.title = 'up over the last 24 hours';
+      row.append(dot, name, since, up);
+      list.appendChild(row);
+    }
+  }
+
+  // the node's value: {items: [{name, up, since, last, detail, uptime}], silent (s), now (ms)}
+  wirefly.onValue((value) => {
+    if (!value || !Array.isArray(value.items)) return;
+    v = value;
+    if (v.now) offset = v.now - Date.now();   // the server's clock against the browser's
+    render();
+  });
+  setInterval(render, 1000);
+</script>
+</body>
+</html>

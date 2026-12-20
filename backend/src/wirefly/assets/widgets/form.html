@@ -1,0 +1,88 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; color: var(--bn-text); font-family: var(--bn-font); font-size: 13px; }
+  form { padding: 6px 8px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; }
+  label { display: flex; flex-direction: column; gap: 3px; color: var(--bn-muted); font-size: 12px; }
+  label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--bn-text); font-size: 13px; }
+  input, select, textarea { font: inherit; font-size: 13px; color: var(--bn-text); background: var(--bn-surface); border: 1px solid var(--bn-border);
+    border-radius: 7px; padding: 5px 8px; box-sizing: border-box; width: 100%; color-scheme: light dark; }
+  input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--bn-accent); }
+  textarea { min-height: 4em; resize: vertical; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--bn-accent); }
+  button { font: inherit; font-weight: 600; border: 1px solid var(--bn-accent); background: var(--bn-accent); color: var(--bn-bg); border-radius: 8px; padding: 6px 12px; cursor: pointer; align-self: flex-start; }
+  button:hover { filter: brightness(1.08); }
+  #sent { font-size: 11px; color: var(--bn-ok); min-height: 1em; }
+</style>
+</head>
+<body>
+<form id="form" autocomplete="off">
+  <div id="fields" style="display: contents"></div>
+  <div style="display: flex; align-items: center; gap: 10px"><button id="send" type="submit">Send</button><span id="sent"></span></div>
+</form>
+<script>
+  const form = document.getElementById('form'), fieldsEl = document.getElementById('fields');
+  const KIND = { datetime: 'datetime-local' };
+  let fields = [], seq = null, shape = null;
+
+  function input(f) {
+    let el;
+    if (f.type === 'select') {
+      el = document.createElement('select');
+      el.appendChild(new Option('', ''));
+      for (const o of f.options) el.appendChild(new Option(o, o));
+    } else if (f.type === 'textarea') {
+      el = document.createElement('textarea');
+    } else {
+      el = document.createElement('input');
+      el.type = KIND[f.type] || f.type;
+      if (f.type === 'number') el.step = 'any';
+    }
+    el.name = f.key;
+    return el;
+  }
+
+  function build() {
+    fieldsEl.innerHTML = '';
+    for (const f of fields) {
+      const label = document.createElement('label');
+      const el = input(f);
+      if (f.type === 'checkbox') { label.className = 'check'; label.append(el, f.label); }
+      else label.append(f.label, el);
+      fieldsEl.appendChild(label);
+    }
+  }
+
+  function fill(values) {
+    for (const f of fields) {
+      const el = form.querySelector('[name="' + f.key + '"]'), v = values[f.key];
+      if (f.type === 'checkbox') el.checked = v === true;
+      else el.value = v === null || v === undefined ? '' : String(v);
+    }
+  }
+
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const out = {};
+    for (const f of fields) {
+      const el = form.querySelector('[name="' + f.key + '"]');
+      out[f.key] = f.type === 'checkbox' ? el.checked : el.value;
+    }
+    wirefly.send({ topic: 'submit', payload: out });
+    const s = document.getElementById('sent');
+    s.textContent = 'Sent'; setTimeout(() => (s.textContent = ''), 2000);
+  };
+
+  // the node's value: {fields: [{key, label, type, options}], values: {key: value}, button, seq}
+  wirefly.onValue((v) => {
+    if (!v || !Array.isArray(v.fields)) return;
+    document.getElementById('send').textContent = v.button || 'Send';
+    const s = JSON.stringify(v.fields);
+    if (s !== shape) { shape = s; fields = v.fields; build(); seq = null; }
+    if (v.seq !== seq) { seq = v.seq; fill(v.values || {}); }   // only a change from the node replaces what is typed
+  });
+</script>
+</body>
+</html>
