@@ -278,6 +278,32 @@ async def test_a_default_naming_a_variable_is_expanded_too(monkeypatch) -> None:
     await rt.stop()
 
 
+async def test_a_node_with_its_own_run_method_still_gets_messages() -> None:
+    """Regression: a pack node's `_run` (its connection loop) replaced the loop feeding on_message."""
+    from wirefly.node import Node
+
+    class Looping(Node):
+        type = "looping"
+
+        async def on_start(self) -> None:
+            self.create_task(self._run())
+
+        async def _run(self) -> None:
+            await asyncio.sleep(3600)
+
+        async def on_message(self, msg, send) -> None:
+            await send(msg)
+
+    reg = default_registry()
+    reg.register(Looping)
+    rt = Runtime(reg)
+    await rt.deploy(flow(nd("inj", "inject", [["l"]]), nd("l", "looping", [["dbg"]]), nd("dbg", "debug")))
+    rt.inject("inj")
+    await settle()
+    assert len(debug_payloads(rt)) == 1
+    await rt.stop()
+
+
 async def test_env_placeholders_do_not_restart_unchanged_nodes() -> None:
     """Regression: a field only valid once ${VAR} is resolved made every deploy restart the node."""
     from wirefly.registry import default_registry
