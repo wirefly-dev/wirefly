@@ -19,6 +19,7 @@ SAFE_GETS = {
     "/api/account/push",  # the devices, read from push/devices.json if it exists
     "/api/account/push/sent",  # the notifications sent, read from push/sent.json if it exists
     "/api/widgets/{node_id}/image",  # the newest image an Image node keeps in memory
+    "/api/metrics",  # counters and the Metric nodes' values, read from memory
     "/api/history",  # the kept deploys, read from history/ if it exists
     "/api/history/{entry_id}",
     "/api/node-types",
