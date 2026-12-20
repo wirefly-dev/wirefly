@@ -600,6 +600,13 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     async def info() -> dict[str, Any]:
         return {"name": project.name, "version": __version__, "rev": runtime.rev}
 
+    @app.get("/api/metrics")
+    async def metrics() -> Response:
+        """Wirefly's numbers and the Metric nodes' values, in Prometheus' text format."""
+        from .nodes.metric import exposition
+
+        return Response(exposition(runtime, __version__), media_type="text/plain; version=0.0.4; charset=utf-8")
+
     @app.get("/api/node-types")
     async def node_types() -> list[dict[str, Any]]:
         out = registry.describe()
