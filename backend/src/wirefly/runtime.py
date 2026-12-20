@@ -108,6 +108,19 @@ class NodeDef:
         return _effective(self, registry) == _effective(other, registry)
 
 
+def _expanded(cls: type, d: NodeDef) -> Any:
+    """The node's config with ${VAR} resolved, in its own values and in defaults such as "${EMAIL_PASSWORD}"."""
+    config = d.config
+    if isinstance(config, dict):
+        missing = {
+            name: f.default
+            for name, f in cls.Config.model_fields.items()
+            if name not in config and isinstance(f.default, str) and "${" in f.default
+        }
+        config = {**missing, **config}
+    return expand_env(config, d.env)
+
+
 def _effective(d: NodeDef, registry: Registry) -> Any:
     """The config the node runs with: ${VAR} resolved, validated, defaults filled in."""
     cls = registry.get(d.type)
@@ -115,7 +128,7 @@ def _effective(d: NodeDef, registry: Registry) -> Any:
         return d.config
     try:
         # expanded first: "${MQTT_BROKER:-localhost:1883}" is not a valid broker until resolved
-        return cls.Config.model_validate(expand_env(d.config, d.env)).model_dump(mode="json")
+        return cls.Config.model_validate(_expanded(cls, d)).model_dump(mode="json")
     except Exception:  # noqa: BLE001 - invalid config, or a bug in a project node's validator
         return d.config
 
@@ -326,7 +339,7 @@ class Runtime:
                 return f"{d.type!r} works in the Wirefly desktop app only", []
             self.set_status(d.id, {"color": "red", "text": f"unknown type {d.type}"})
             return f"unknown node type {d.type!r}", []
-        config = expand_env(d.config, d.env)
+        config = _expanded(cls, d)
         field_errors = validate_config(cls, config)  # also turns a validator's crash into one error
         if field_errors:
             text = _config_summary(field_errors)
