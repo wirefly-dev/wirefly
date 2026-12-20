@@ -1,0 +1,98 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; color: var(--bn-text); font-family: var(--bn-font); font-size: 12px; }
+  #wrap { padding: 6px 8px; box-sizing: border-box; height: 100%; display: flex; flex-direction: column; gap: 6px; }
+  #scroll { overflow-x: auto; flex: 1; display: flex; flex-direction: row-reverse; }   /* today stays in sight */
+  svg { display: block; }
+  rect.d { rx: 2; cursor: pointer; stroke: transparent; }
+  rect.d:hover, rect.d.sel { stroke: var(--bn-text); stroke-width: 1.5; }
+  text { fill: var(--bn-muted); font-size: 9px; }
+  #info { min-height: 1.3em; color: var(--bn-muted); display: flex; justify-content: space-between; gap: 8px; }
+  #info b { color: var(--bn-text); font-weight: 600; }
+  .legend { display: inline-flex; align-items: center; gap: 2px; }
+  .legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="scroll"><svg id="map"></svg></div>
+  <div id="info"><span id="detail"></span><span class="legend" id="legend"></span></div>
+</div>
+<script>
+  const NS = 'http://www.w3.org/2000/svg', C = 12, G = 3;   // cell size and gap
+  const svg = document.getElementById('map'), detail = document.getElementById('detail');
+  let v = { days: {}, span: 365, unit: '', today: null }, sel = null;
+  const css = getComputedStyle(document.documentElement);
+  const accent = () => css.getPropertyValue('--bn-accent').trim() || '#3b82f6';
+  const empty = () => css.getPropertyValue('--bn-border').trim() || '#ddd';
+
+  function color(x, lo, hi) {
+    if (x === undefined) return empty();
+    const f = hi > lo ? (x - lo) / (hi - lo) : 1;
+    return `color-mix(in srgb, ${accent()} ${Math.round(20 + 80 * f)}%, transparent)`;
+  }
+  const iso = (d) => d.toISOString().slice(0, 10);
+  const fmt = (x) => (Math.round(x * 100) / 100).toLocaleString() + (v.unit ? ' ' + v.unit : '');
+
+  function render() {
+    svg.innerHTML = '';
+    const today = new Date((v.today || iso(new Date())) + 'T00:00:00Z');
+    const first = new Date(today); first.setUTCDate(first.getUTCDate() - v.span + 1);
+    const start = new Date(first); start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));   // a Monday
+    const values = Object.values(v.days);
+    const lo = Math.min(...values), hi = Math.max(...values);
+    const weeks = Math.ceil(((today - start) / 864e5 + 1) / 7);
+    svg.setAttribute('width', 16 + weeks * (C + G)); svg.setAttribute('height', 14 + 7 * (C + G));
+    let month = -1;
+    for (let d = new Date(start), i = 0; d <= today; d.setUTCDate(d.getUTCDate() + 1), i++) {
+      const w = Math.floor(i / 7), dow = i % 7, key = iso(d), x = 16 + w * (C + G);
+      if (d.getUTCMonth() !== month && dow === 0) {
+        month = d.getUTCMonth();
+        const t = document.createElementNS(NS, 'text');
+        t.setAttribute('x', x); t.setAttribute('y', 9);
+        t.textContent = d.toLocaleDateString(undefined, { month: 'short', timeZone: 'UTC' });
+        svg.appendChild(t);
+      }
+      if (d < first) continue;
+      const r = document.createElementNS(NS, 'rect');
+      r.setAttribute('class', 'd' + (key === sel ? ' sel' : ''));
+      r.setAttribute('x', x); r.setAttribute('y', 14 + dow * (C + G));
+      r.setAttribute('width', C); r.setAttribute('height', C);
+      r.setAttribute('fill', color(v.days[key], lo, hi));
+      const label = d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+      const title = document.createElementNS(NS, 'title');
+      title.textContent = label + (v.days[key] !== undefined ? ': ' + fmt(v.days[key]) : '');
+      r.appendChild(title);
+      r.onclick = () => {
+        sel = key; render();
+        detail.innerHTML = '';
+        const b = document.createElement('b'); b.textContent = label;
+        detail.append(b, v.days[key] !== undefined ? ' · ' + fmt(v.days[key]) : ' · no value');
+        wirefly.send({ topic: 'day', payload: key });
+      };
+      svg.appendChild(r);
+    }
+    for (const [row, name] of [[0, 'M'], [2, 'W'], [4, 'F']]) {
+      const t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', 0); t.setAttribute('y', 14 + row * (C + G) + 9); t.textContent = name;
+      svg.appendChild(t);
+    }
+    const legend = document.getElementById('legend');
+    legend.innerHTML = values.length ? 'less ' : '';
+    if (values.length) {
+      for (const f of [0, 0.25, 0.5, 0.75, 1]) {
+        const i = document.createElement('i'); i.style.background = color(lo + f * (hi - lo), lo, hi); legend.appendChild(i);
+      }
+      legend.append(' more');
+    }
+  }
+
+  // the node's value: {days: {"2026-12-24": 4.2}, span, unit, today}
+  wirefly.onValue((value) => { if (value && value.days) { v = value; render(); } });
+  render();
+</script>
+</body>
+</html>

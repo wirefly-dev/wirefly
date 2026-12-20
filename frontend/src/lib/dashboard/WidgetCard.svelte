@@ -12,6 +12,7 @@
   import EnergyFlowWidget from './widgets/EnergyFlowWidget.svelte';
   import TableWidget from './widgets/TableWidget.svelte';
   import MapWidget from './widgets/MapWidget.svelte';
+  import ImageWidget from './widgets/ImageWidget.svelte';
   import ChartWidget from './widgets/ChartWidget.svelte';
   import FlowWidget from './widgets/FlowWidget.svelte';
   import LightWidget from './widgets/LightWidget.svelte';
@@ -28,13 +29,14 @@
     'energy-flow': EnergyFlowWidget,
     table: TableWidget,
     map: MapWidget,
+    image: ImageWidget,
     chart: ChartWidget,
     flow: FlowWidget,
     light: LightWidget,
     html: HtmlWidget,
   };
   // widgets a read-only account still handles: what it does there changes nothing in the flows
-  const LOOK_ONLY = new Set(['chart', 'table', 'map']);
+  const LOOK_ONLY = new Set(['chart', 'table', 'map', 'image']);
   function widgetFor(kind: string | null | undefined): Component<WidgetProps> | null {
     if (!kind) return null;
     return widgets[kind.startsWith('html') ? 'html' : kind] ?? null;

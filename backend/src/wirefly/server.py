@@ -817,6 +817,17 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
             raise HTTPException(404, "node not running")
         return {"ok": True}
 
+    @app.get("/api/widgets/{node_id}/image")
+    async def widget_image(node_id: str, request: Request) -> Response:
+        """The newest image of an Image node (ui-image): the widget's <img> reads it here."""
+        dashboard_may_use(request, node_id)
+        image = getattr(runtime.nodes.get(node_id), "image", None)
+        if not (isinstance(image, tuple) and len(image) == 2 and isinstance(image[0], bytes)):
+            raise HTTPException(404, "no image yet")
+        # an SVG opened at this address must not run its scripts on Wirefly's origin
+        headers = {"Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox"}
+        return Response(image[0], media_type=image[1], headers=headers)
+
     @app.post("/api/widgets/{node_id}")
     async def widget(node_id: str, data: WidgetInput, request: Request) -> dict[str, Any]:
         dashboard_may_use(request, node_id)
