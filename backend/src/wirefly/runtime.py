@@ -611,19 +611,17 @@ class Runtime:
         """Where links reach: "" (every top-level tab) or the subflow instance the flow belongs to."""
         return flow_id if flow_id in self.scope_parents else ""
 
+    def link_ins(self, node: Node) -> list[Node]:
+        """The running link in nodes that `node` reaches: those of its link scope."""
+        scope = self._link_scope(node.flow_id)
+        return [n for n in self.nodes.values() if n.type == "link-in" and self._link_scope(n.flow_id) == scope]
+
     def link_targets(self, node: Node, channel: str) -> list[Node]:
         """The running link in nodes of the same link scope as `node` whose channel is `channel`."""
         name = channel.strip()
         if not name:
             return []
-        scope = self._link_scope(node.flow_id)
-        return [
-            n
-            for n in self.nodes.values()
-            if n.type == "link-in"
-            and self._link_scope(n.flow_id) == scope
-            and str(getattr(n.config, "channel", "")).strip() == name
-        ]
+        return [n for n in self.link_ins(node) if str(getattr(n.config, "channel", "")).strip() == name]
 
     def link_deliver(self, src: Node, target: Node, msg: Msg) -> None:
         """Queue `msg` into a link in. Queued, not called: a link loop must not recurse."""
@@ -639,10 +637,11 @@ class Runtime:
         if not stack:
             del msg["_linkSource"]
         call = self.nodes.get(entry["node"])
-        if call is None or call.type != "link-call":
+        # a Link call, or any node that calls links itself (a pack's AI agent): it has answer(call_id, msg)
+        if call is None or not callable(getattr(call, "answer", None)):
             raise ValueError(f'the link call "{entry["node"]}" is gone')
         self.bus.emit({"t": "wire", "edge": f"link:{src.id}->{call.id}", "msg": sanitize(msg)})
-        call.answer(entry["id"], msg)  # only link-call nodes have answer()
+        call.answer(entry["id"], msg)
 
     def debug(self, node: Node, value: Any) -> None:
         """Used by Debug nodes."""

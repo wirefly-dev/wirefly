@@ -51,8 +51,11 @@ class FakeRuntime:
     def completed(self, node: Node, msg: Msg) -> None:
         self.completions.append((node.id, msg))
 
-    def link_targets(self, node: Node, channel: str) -> list[Node]:
+    def link_ins(self, node: Node) -> list[Node]:
         return []  # no other node runs here
+
+    def link_targets(self, node: Node, channel: str) -> list[Node]:
+        return []
 
     def link_deliver(self, src: Node, target: Node, msg: Msg) -> None:
         self.links.append(("deliver", target.id, msg))
