@@ -392,3 +392,43 @@ async def test_link_call_completes_on_answer() -> None:
     await settle(0.2)
     assert debugged(rt, "dbgc") == []  # timed out: not finished
     await rt.stop()
+
+
+async def test_any_node_with_answer_can_call_a_link_in() -> None:
+    """A pack node (an AI agent) calls Link in nodes itself: it lists them, and Link out return answers it."""
+    from wirefly.node import Msg, Node, SendFn, new_msgid
+
+    class Asker(Node):
+        type = "test-asker"
+        inputs = 1
+        outputs = 1
+
+        async def on_message(self, msg: Msg, send: SendFn) -> None:
+            self.channels = sorted(n.config.channel for n in self._rt.link_ins(self))
+            [target] = self._rt.link_targets(self, "tool:double")
+            self._rt.link_deliver(self, target, {"_msgid": new_msgid(), "payload": 21, "_linkSource": [{"node": self.id, "id": "c1"}]})
+
+        def answer(self, call_id: str, msg: Msg) -> None:
+            self.create_task(self.send({**msg, "call": call_id}))
+
+    reg = default_registry()
+    reg.register(Asker)
+    rt = Runtime(reg)
+    res = await rt.deploy(
+        tabs(
+            nd("inj", "inject", [["ask"]], flow="A"),
+            nd("ask", "test-asker", [["dbg"]], flow="A"),
+            nd("dbg", "debug", flow="A"),
+            nd("li", "link-in", [["fn"]], flow="B", channel="tool:double"),
+            nd("fn", "function", [["lr"]], flow="B", code="def on_message(msg, send):\n    msg['payload'] *= 2\n    return msg\n"),
+            nd("lr", "link-out", flow="B", mode="return"),
+            nd("li2", "link-in", flow="B", channel="other"),
+        ),
+        [],
+    )
+    assert not res.errors, res.errors
+    rt.inject("inj")
+    await settle()
+    assert [(m["payload"], m["call"], "_linkSource" in m) for m in debugged(rt)] == [(42, "c1", False)]
+    assert rt.nodes["ask"].channels == ["other", "tool:double"]
+    await rt.stop()
