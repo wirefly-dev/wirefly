@@ -273,13 +273,37 @@ class Project:
         settings["flows"] = [f.id for f in flows]
         write_file(self.root / "wirefly.yaml", _dump(settings))
 
+    @_locked
+    def export_flow(self, flow: FlowDef) -> str:
+        """One tab as a flow file to share: its code inline, its passwords and secret Env rows left out."""
+        nodes = self._dump_nodes(
+            flow.id, flow.nodes, self.flows_dir, set(), export=True
+        )
+        groups = _dump_groups(flow.groups, {n.id for n in flow.nodes})
+        return _dump(
+            {
+                "id": flow.id,
+                "label": flow.label,
+                **({"groups": groups} if groups else {}),
+                "nodes": nodes,
+            }
+        )
+
     def _dump_nodes(
-        self, graph_id: str, defs: list[NodeDef], base: Path, keep: set[Path]
+        self,
+        graph_id: str,
+        defs: list[NodeDef],
+        base: Path,
+        keep: set[Path],
+        *,
+        export: bool = False,
     ) -> list[dict[str, Any]]:
+        """`export`: nothing written nor collected (under the lock no save is under way: no secrets pending)."""
         nodes = []
         for n in defs:
             safe_id(n.id)
-            self._dumped.add(n.id)
+            if not export:
+                self._dumped.add(n.id)
             config = {}
             defaults = self._defaults(n.type)
             items = n.config
@@ -304,7 +328,7 @@ class Project:
                     and not self._is_code(n.type, key)
                 ):
                     continue  # keep files small: defaults are implied
-                if self._is_code(n.type, key) and isinstance(value, str):
+                if self._is_code(n.type, key) and isinstance(value, str) and not export:
                     rel = (
                         f"{graph_id}/{n.id}.py"
                         if key == "code"

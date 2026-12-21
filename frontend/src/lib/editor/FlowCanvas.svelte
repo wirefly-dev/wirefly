@@ -11,10 +11,11 @@
     type EdgeTypes,
     type Node,
   } from '@xyflow/svelte';
-  import { Plus, ZoomIn, ZoomOut, Maximize, Wand2, Map as MapIcon, Undo2, Redo2, Boxes, X, FileUp, Pencil, Trash2, UserCheck, Power, PowerOff, MousePointer2, Ungroup } from '@lucide/svelte';
+  import { Plus, ZoomIn, ZoomOut, Maximize, Wand2, Map as MapIcon, Undo2, Redo2, Boxes, X, FileUp, FileDown, Pencil, Trash2, UserCheck, Power, PowerOff, MousePointer2, Ungroup } from '@lucide/svelte';
   import { live } from '../stores/live.svelte';
   import type { ClipboardData } from '../stores/flows.svelte';
   import Wirefly from './Wirefly.svelte';
+  import { exportFlow } from './exportflow';
   import DeleteFlowDialog from './DeleteFlowDialog.svelte';
   import CanvasApi, { type FlowApi } from './CanvasApi.svelte';
   import { nodeCornerAt } from './dropposition';
@@ -326,6 +327,9 @@
         <PowerOff size={14} /> Disable flow
       </button>
     {/if}
+    <button role="menuitem" onclick={() => (exportFlow(menu.id), (tabMenu = null))}>
+      <FileDown size={14} /> Export…
+    </button>
     <button role="menuitem" class="danger" onclick={() => ((flows.deletingId = menu.id), (tabMenu = null))}>
       <Trash2 size={14} /> Delete…
     </button>
