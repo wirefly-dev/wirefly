@@ -162,7 +162,7 @@
     {
       id: 'import-nodered',
       group: 'Actions',
-      label: 'Import Node-RED flows…',
+      label: 'Import flows (Wirefly or Node-RED)…',
       icon: FileUp,
       run: () => {
         ui.setView('editor');

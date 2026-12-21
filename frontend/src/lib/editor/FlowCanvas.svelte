@@ -430,7 +430,7 @@
       {/if}
     {/each}
     <button class="tab add" onclick={() => flows.addTab()} aria-label="Add flow" title="New flow"><Plus size={14} /></button>
-    <button class="tab add" onclick={() => (ui.importOpen = true)} aria-label="Import Node-RED flows" title="Import Node-RED flows">
+    <button class="tab add" onclick={() => (ui.importOpen = true)} aria-label="Import flows" title="Import flows (Wirefly or Node-RED)">
       <FileUp size={14} />
     </button>
     {#each flows.openSubflows as sid (sid)}
