@@ -21,6 +21,7 @@
     Redo2,
     Boxes,
     FileUp,
+    FileDown,
     Pencil,
     Trash2,
     Settings,
@@ -35,6 +36,7 @@
   import { allTypes, typeOf } from '../catalog.svelte';
   import { searchConfigs } from './configsearch';
   import { flows } from '../stores/flows.svelte';
+  import { exportFlow } from './exportflow';
   import { tests } from '../stores/tests.svelte';
   import { debug } from '../stores/debugger.svelte';
   import { ui } from '../stores/ui.svelte';
@@ -168,6 +170,13 @@
         ui.setView('editor');
         ui.importOpen = true;
       },
+    },
+    {
+      id: 'export-flow',
+      group: 'Actions',
+      label: 'Export this flow (Wirefly file)…',
+      icon: FileDown,
+      run: () => exportFlow(flows.activeId),
     },
     {
       id: 'history',

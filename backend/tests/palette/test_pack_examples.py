@@ -1,4 +1,4 @@
-"""A pack's example flows are flow templates (New flow from a template), and any Wirefly flow file can be imported."""
+"""Flow files: a pack's examples are flow templates, a Wirefly flow file is imported, and a tab is exported."""
 
 from __future__ import annotations
 
@@ -130,3 +130,64 @@ def test_a_wirefly_flow_file_is_imported(tmp_path: Path) -> None:
         ]:
             r = c.post("/api/import/wirefly", json={"text": bad})
             assert r.status_code == 422 and why in r.json()["detail"], (bad, r.text)
+
+
+def test_a_tab_is_exported_as_a_flow_file_without_its_secrets(tmp_path: Path) -> None:
+    root = tmp_path / "project"
+    (root / "flows").mkdir(parents=True)
+    code = "def on_message(msg, send):\n    return msg\n"
+    tab = {
+        "id": "home",
+        "label": "My Home: lights!",
+        "nodes": [
+            {"id": "go", "type": "inject", "x": 0, "y": 0, "config": {"payload": "1"}},
+            {
+                "id": "fn",
+                "type": "function",
+                "x": 200,
+                "y": 0,
+                "config": {"code": code},
+            },
+            {
+                "id": "broker",
+                "type": "mqtt-broker",
+                "x": 0,
+                "y": 200,
+                "config": {"host": "h", "username": "u", "password": "hunter2"},
+            },
+            {
+                "id": "vars",
+                "type": "env",
+                "x": 0,
+                "y": 300,
+                "config": {
+                    "vars": [
+                        {"name": "TOKEN", "value": "t0k3n", "secret": True},
+                        {"name": "ROOM", "value": "kitchen"},
+                    ]
+                },
+            },
+        ],
+        "edges": [{"source": "go", "target": "fn"}],
+        "groups": [],
+    }
+    with TestClient(create_app(root, registry=default_registry())) as c:
+        r = c.post("/api/export/wirefly", json=tab)
+        assert r.status_code == 200, r.text
+        out = r.json()
+        assert out["filename"] == "my-home-lights.yaml"
+        text = out["text"]
+        assert "hunter2" not in text and "t0k3n" not in text and "kitchen" in text
+        data = yaml.safe_load(text)
+        nodes = {n["id"]: n for n in data["nodes"]}
+        assert nodes["fn"]["config"]["code"] == code  # inline: the file stands alone
+        assert nodes["go"]["wires"] == [["fn"]]
+        assert (
+            not (root / "flows" / "home").exists()
+            and not (root / "secrets.yaml").exists()
+        )  # nothing written
+
+        back = c.post(
+            "/api/import/wirefly", json={"text": text}
+        ).json()  # and it imports again
+        assert back["title"] == "My Home: lights!" and back["nodes"] == 4

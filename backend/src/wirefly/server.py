@@ -8,6 +8,7 @@ import json
 import logging
 import math
 import os
+import re
 import secrets
 import time
 from collections.abc import Callable
@@ -1631,6 +1632,14 @@ def create_app(
         if found is None:
             raise HTTPException(404, f"no flow template {tid!r}")
         return found
+
+    @app.post("/api/export/wirefly")
+    async def export_wirefly(tab: ApiTab) -> dict[str, Any]:
+        """The editor's tab (deployed or not) as a Wirefly flow file: code inline, passwords left out."""
+        flow = api_to_flows(ApiFlows(tabs=[tab], subflows=[]), registry)[0]
+        text = await asyncio.to_thread(project.export_flow, flow)
+        name = re.sub(r"[^A-Za-z0-9_-]+", "-", tab.label).strip("-").lower() or tab.id
+        return {"filename": f"{name}.yaml", "text": text}
 
     @app.post("/api/import/wirefly")
     async def import_wirefly(body: WireflyImport) -> dict[str, Any]:
