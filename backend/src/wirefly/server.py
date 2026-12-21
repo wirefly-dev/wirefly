@@ -600,6 +600,13 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     async def info() -> dict[str, Any]:
         return {"name": project.name, "version": __version__, "rev": runtime.rev}
 
+    @app.get("/api/metrics")
+    async def metrics() -> Response:
+        """Wirefly's numbers and the Metric nodes' values, in Prometheus' text format."""
+        from .nodes.metric import exposition
+
+        return Response(exposition(runtime, __version__), media_type="text/plain; version=0.0.4; charset=utf-8")
+
     @app.get("/api/node-types")
     async def node_types() -> list[dict[str, Any]]:
         out = registry.describe()
@@ -816,6 +823,17 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         if not await runtime.widget_set(node_id, data.topic, data.value):
             raise HTTPException(404, "node not running")
         return {"ok": True}
+
+    @app.get("/api/widgets/{node_id}/image")
+    async def widget_image(node_id: str, request: Request) -> Response:
+        """The newest image of an Image node (ui-image): the widget's <img> reads it here."""
+        dashboard_may_use(request, node_id)
+        image = getattr(runtime.nodes.get(node_id), "image", None)
+        if not (isinstance(image, tuple) and len(image) == 2 and isinstance(image[0], bytes)):
+            raise HTTPException(404, "no image yet")
+        # an SVG opened at this address must not run its scripts on Wirefly's origin
+        headers = {"Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox"}
+        return Response(image[0], media_type=image[1], headers=headers)
 
     @app.post("/api/widgets/{node_id}")
     async def widget(node_id: str, data: WidgetInput, request: Request) -> dict[str, Any]:

@@ -128,8 +128,10 @@ def test_a_pack_folder_named_wirefly_does_not_shadow_them(tmp_path: Path) -> Non
     assert not s.exists("wirefly/clock") and s.list() == []
 
 
-def test_the_package_ships_the_four_widgets() -> None:
-    assert sorted(p.stem for p in BUILTIN_DIR.glob("*.html")) == ["alerts", "calendar", "clock", "timer"]
+def test_the_package_ships_its_widgets() -> None:
+    assert sorted(p.stem for p in BUILTIN_DIR.glob("*.html")) == [
+        "alerts", "calendar", "clock", "form", "heatmap", "status", "thermostat", "timer"
+    ]
     for p in BUILTIN_DIR.glob("*.html"):
         html = p.read_text()
         assert "wirefly.onValue" in html and AI_MARKER not in html

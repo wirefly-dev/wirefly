@@ -19,7 +19,7 @@ ROLES = ("admin", "dashboard", "view")
 LABELS = {"admin": "Admin", "dashboard": "Dashboard", "view": "Dashboard, read only"}
 
 # (method, path) a dashboard account may use: reads first
-_READ = re.compile(r"^/api/(info|node-types|flows|dashboard|html-widgets(/.+)?|ws)$")
+_READ = re.compile(r"^/api/(info|node-types|flows|dashboard|html-widgets(/.+)?|widgets/[^/]+/image|metrics|ws)$")
 # its own account, but its access tokens
 _ACCOUNT = re.compile(r"^/api/account(/(?!tokens(/|$)).*)?$")
 # the widgets' own actions: a click, a slider, an HTML widget's send and set

@@ -108,6 +108,19 @@ class NodeDef:
         return _effective(self, registry) == _effective(other, registry)
 
 
+def _expanded(cls: type, d: NodeDef) -> Any:
+    """The node's config with ${VAR} resolved, in its own values and in defaults such as "${EMAIL_PASSWORD}"."""
+    config = d.config
+    if isinstance(config, dict):
+        missing = {
+            name: f.default
+            for name, f in cls.Config.model_fields.items()
+            if name not in config and isinstance(f.default, str) and "${" in f.default
+        }
+        config = {**missing, **config}
+    return expand_env(config, d.env)
+
+
 def _effective(d: NodeDef, registry: Registry) -> Any:
     """The config the node runs with: ${VAR} resolved, validated, defaults filled in."""
     cls = registry.get(d.type)
@@ -115,7 +128,7 @@ def _effective(d: NodeDef, registry: Registry) -> Any:
         return d.config
     try:
         # expanded first: "${MQTT_BROKER:-localhost:1883}" is not a valid broker until resolved
-        return cls.Config.model_validate(expand_env(d.config, d.env)).model_dump(mode="json")
+        return cls.Config.model_validate(_expanded(cls, d)).model_dump(mode="json")
     except Exception:  # noqa: BLE001 - invalid config, or a bug in a project node's validator
         return d.config
 
@@ -209,6 +222,10 @@ class Runtime:
         self._seq = 0
         self._lock = asyncio.Lock()
         self.rev = 0
+        self.started = time.time()
+        # for /api/metrics: messages sent and errors raised, per node id, since Wirefly started
+        self.sent_count: dict[str, int] = {}
+        self.error_count: dict[str, int] = {}
         self._held_status_nodes: set[str] = set()
         # shared services that nodes may register into (HTTP routes, brokers…)
         self.services: dict[str, Any] = {}
@@ -322,7 +339,7 @@ class Runtime:
                 return f"{d.type!r} works in the Wirefly desktop app only", []
             self.set_status(d.id, {"color": "red", "text": f"unknown type {d.type}"})
             return f"unknown node type {d.type!r}", []
-        config = expand_env(d.config, d.env)
+        config = _expanded(cls, d)
         field_errors = validate_config(cls, config)  # also turns a validator's crash into one error
         if field_errors:
             text = _config_summary(field_errors)
@@ -460,6 +477,7 @@ class Runtime:
     async def route(self, node: Node, msg: Msg, output: int) -> None:
         """Called by Node.send(): deliver `msg` to everything wired to `output`."""
         msg.setdefault("_msgid", new_msgid())
+        self.sent_count[node.id] = self.sent_count.get(node.id, 0) + 1
         clean = self._log(node, msg, "output", output)  # sanitized once, shared by the log and the wire events
         d = self.defs.get(node.id)
         if d is None or output >= len(d.wires):
@@ -559,6 +577,7 @@ class Runtime:
 
     def report_error(self, node: Node, exc: BaseException, msg: Msg | None) -> None:
         text = f"{type(exc).__name__}: {exc}"
+        self.error_count[node.id] = self.error_count.get(node.id, 0) + 1
         log.warning("node %s (%s) error: %s", node.id, node.type, text)
         log.debug("".join(traceback.format_exception(exc)))
         err_msg: Msg = dict(msg) if msg else {"_msgid": new_msgid()}
@@ -592,19 +611,17 @@ class Runtime:
         """Where links reach: "" (every top-level tab) or the subflow instance the flow belongs to."""
         return flow_id if flow_id in self.scope_parents else ""
 
+    def link_ins(self, node: Node) -> list[Node]:
+        """The running link in nodes that `node` reaches: those of its link scope."""
+        scope = self._link_scope(node.flow_id)
+        return [n for n in self.nodes.values() if n.type == "link-in" and self._link_scope(n.flow_id) == scope]
+
     def link_targets(self, node: Node, channel: str) -> list[Node]:
         """The running link in nodes of the same link scope as `node` whose channel is `channel`."""
         name = channel.strip()
         if not name:
             return []
-        scope = self._link_scope(node.flow_id)
-        return [
-            n
-            for n in self.nodes.values()
-            if n.type == "link-in"
-            and self._link_scope(n.flow_id) == scope
-            and str(getattr(n.config, "channel", "")).strip() == name
-        ]
+        return [n for n in self.link_ins(node) if str(getattr(n.config, "channel", "")).strip() == name]
 
     def link_deliver(self, src: Node, target: Node, msg: Msg) -> None:
         """Queue `msg` into a link in. Queued, not called: a link loop must not recurse."""
@@ -620,10 +637,11 @@ class Runtime:
         if not stack:
             del msg["_linkSource"]
         call = self.nodes.get(entry["node"])
-        if call is None or call.type != "link-call":
+        # a Link call, or any node that calls links itself (a pack's AI agent): it has answer(call_id, msg)
+        if call is None or not callable(getattr(call, "answer", None)):
             raise ValueError(f'the link call "{entry["node"]}" is gone')
         self.bus.emit({"t": "wire", "edge": f"link:{src.id}->{call.id}", "msg": sanitize(msg)})
-        call.answer(entry["id"], msg)  # only link-call nodes have answer()
+        call.answer(entry["id"], msg)
 
     def debug(self, node: Node, value: Any) -> None:
         """Used by Debug nodes."""

@@ -1,0 +1,92 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; color: var(--bn-text); font-family: var(--bn-font); font-size: 13px; }
+  #wrap { height: 100%; box-sizing: border-box; padding: 4px 8px 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  svg { flex: 1; min-height: 0; width: 100%; max-width: 260px; }
+  .track { fill: none; stroke: var(--bn-border); stroke-width: 10; stroke-linecap: round; }
+  .arc { fill: none; stroke: var(--bn-accent); stroke-width: 10; stroke-linecap: round; transition: stroke-dashoffset .2s; }
+  .heat .arc { stroke: var(--bn-warn); } .cool .arc { stroke: var(--bn-accent); } .off .arc { stroke: var(--bn-muted); }
+  .cur { fill: var(--bn-text); stroke: var(--bn-bg); stroke-width: 2; }
+  .big { font-size: 34px; font-weight: 600; fill: var(--bn-text); font-variant-numeric: tabular-nums; }
+  .small { font-size: 12px; fill: var(--bn-muted); }
+  .off .big { fill: var(--bn-muted); }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  button { font: inherit; border: 1px solid var(--bn-border); background: var(--bn-surface); color: var(--bn-text); border-radius: 8px; padding: 4px 10px; cursor: pointer; text-transform: capitalize; }
+  button:hover { border-color: var(--bn-accent); }
+  button.step { font-size: 18px; width: 40px; padding: 2px 0; }
+  button.active { background: var(--bn-accent); border-color: var(--bn-accent); color: var(--bn-bg); }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <svg viewBox="0 0 200 170" id="dial">
+    <path class="track" d="M 37 147 A 80 80 0 1 1 163 147" />
+    <path class="arc" id="arc" d="M 37 147 A 80 80 0 1 1 163 147" />
+    <circle class="cur" id="cur" r="6" cx="-20" cy="-20" />
+    <text class="big" id="target" x="100" y="100" text-anchor="middle">–</text>
+    <text class="small" id="sub" x="100" y="124" text-anchor="middle"></text>
+  </svg>
+  <div class="row">
+    <button class="step" id="minus" aria-label="Lower">−</button>
+    <button class="step" id="plus" aria-label="Raise">+</button>
+  </div>
+  <div class="row" id="modes"></div>
+</div>
+<script>
+  // the dial: a 270° arc from 225° (min, bottom left) to -45° (max, bottom right)
+  const arc = document.getElementById('arc'), cur = document.getElementById('cur');
+  const targetEl = document.getElementById('target'), subEl = document.getElementById('sub');
+  const modesEl = document.getElementById('modes'), wrap = document.getElementById('wrap');
+  const LEN = arc.getTotalLength();
+  arc.style.strokeDasharray = LEN;
+  let v = { min: 10, max: 30, step: 0.5, unit: '°C', modes: [], target: null, current: null, mode: null };
+  let local = null, timer = null;
+
+  const frac = (t) => Math.min(1, Math.max(0, (t - v.min) / (v.max - v.min)));
+  const fmt = (t) => (t === null || t === undefined ? '–' : (Math.round(t * 10) / 10).toLocaleString());
+
+  function render() {
+    const t = local ?? v.target;
+    wrap.className = v.mode || '';
+    document.getElementById('dial').setAttribute('class', v.mode || '');
+    targetEl.textContent = t === null ? '–' : fmt(t) + v.unit;
+    arc.style.strokeDashoffset = t === null ? LEN : LEN * (1 - frac(t));
+    subEl.textContent = (v.current !== null ? 'room ' + fmt(v.current) + v.unit : '') + (v.mode ? (v.current !== null ? ' · ' : '') + v.mode : '');
+    if (v.current !== null) {
+      const a = (225 - 270 * frac(v.current)) * Math.PI / 180;
+      cur.setAttribute('cx', 100 + 80 * Math.cos(a)); cur.setAttribute('cy', 100 - 80 * Math.sin(a));
+    } else { cur.setAttribute('cx', -20); }
+    modesEl.innerHTML = '';
+    for (const m of v.modes) {
+      const b = document.createElement('button');
+      b.textContent = m; if (m === v.mode) b.className = 'active';
+      b.onclick = () => wirefly.send({ topic: 'mode', payload: m });
+      modesEl.appendChild(b);
+    }
+  }
+
+  // a press changes the dial at once, the target goes out after half a second without a press
+  function step(dir) {
+    const base = local ?? v.target ?? v.current ?? (v.min + v.max) / 2;
+    local = Math.min(v.max, Math.max(v.min, Math.round((base + dir * v.step) / v.step) * v.step));
+    render();
+    clearTimeout(timer);
+    timer = setTimeout(() => { timer = null; wirefly.send({ topic: "target", payload: local }); }, 500);
+  }
+  document.getElementById('minus').onclick = () => step(-1);
+  document.getElementById('plus').onclick = () => step(1);
+
+  wirefly.onValue((value) => {
+    if (!value || typeof value !== 'object') return;
+    v = { ...v, ...value };
+    if (local !== null && v.target === local) local = null;   // the node took it
+    if (local !== null && !timer) local = null;
+    render();
+  });
+  render();
+</script>
+</body>
+</html>

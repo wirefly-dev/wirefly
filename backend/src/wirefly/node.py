@@ -291,7 +291,7 @@ class Node:
         except asyncio.QueueFull:
             self.status("red", "queue full — dropping messages")
 
-    async def _run(self) -> None:
+    async def _wirefly_inputs(self) -> None:  # a name no node defines: a node of its own `_run` broke input
         while True:
             msg = await self._queue.get()
             try:
@@ -307,7 +307,7 @@ class Node:
     async def _start(self) -> None:
         await self.on_start()
         if self.inputs:
-            self._worker = asyncio.create_task(self._run())
+            self._worker = asyncio.create_task(self._wirefly_inputs())
 
     async def _stop(self) -> None:
         if self._worker:
