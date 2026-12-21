@@ -2,7 +2,7 @@
   import { fade, scale } from 'svelte/transition';
   import { FileUp, X, TriangleAlert, Info, CircleCheck, Workflow, Boxes } from '@lucide/svelte';
   import { api } from '../api';
-  import { flows, type ImportResult } from '../stores/flows.svelte';
+  import { flows, type ClipboardData, type ImportResult } from '../stores/flows.svelte';
   import { live } from '../stores/live.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
@@ -11,6 +11,8 @@
   let busy = $state(false);
   let error = $state('');
   let result = $state<ImportResult | null>(null);
+  /** a Wirefly flow file (YAML of a project's flows/ or a pack's examples/): added as one new tab */
+  let tab = $state<{ title: string; missing: string[]; tab: ClipboardData } | null>(null);
   let fileInput = $state<HTMLInputElement>();
 
   const warnings = $derived(result?.report.filter((r) => r.level === 'warning') ?? []);
@@ -19,16 +21,18 @@
   async function convert() {
     error = '';
     result = null;
-    let data: unknown;
+    let data: unknown = null;
     try {
       data = JSON.parse(text);
     } catch {
-      error = 'This is not valid JSON. In Node-RED: Menu → Export → JSON → Copy to clipboard.';
-      return;
+      // not JSON: a Wirefly flow file (YAML)
     }
     busy = true;
     try {
-      result = await api.post<ImportResult>('/api/import/node-red', { flows: data, taken: flows.allIds() });
+      // Node-RED exports a list (or {flows: […]}); anything else is read as a Wirefly flow file
+      const nodeRed = Array.isArray(data) || (data !== null && typeof data === 'object' && 'flows' in data);
+      if (nodeRed) result = await api.post<ImportResult>('/api/import/node-red', { flows: data, taken: flows.allIds() });
+      else tab = await api.post('/api/import/wirefly', { text });
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     } finally {
@@ -41,6 +45,13 @@
     if (!file) return;
     text = await file.text();
     await convert();
+  }
+
+  function addTab() {
+    if (!tab) return;
+    flows.addTabFrom(tab.title, tab.tab);
+    live.toast(`“${tab.title}” added as a new tab — check its settings, then Deploy`, tab.missing.length ? 'warning' : 'success', 5);
+    onclose();
   }
 
   function add() {
@@ -58,24 +69,44 @@
 <svelte:window onkeydown={(e) => e.key === 'Escape' && onclose()} />
 
 <div class="overlay" transition:fade={{ duration: 120 }} onclick={onclose} role="presentation"></div>
-<div class="dialog" role="dialog" aria-modal="true" aria-label="Import Node-RED flows" transition:scale={{ start: 0.97, duration: 150 }}>
+<div class="dialog" role="dialog" aria-modal="true" aria-label="Import flows" transition:scale={{ start: 0.97, duration: 150 }}>
   <header>
     <FileUp size={18} />
-    <h2>Import Node-RED flows</h2>
+    <h2>Import flows</h2>
     <button class="btn btn-ghost btn-icon" aria-label="Close" onclick={onclose}><X size={16} /></button>
   </header>
 
-  {#if !result}
+  {#if tab}
+    <div class="body">
+      <div class="stats">
+        <div><Workflow size={15} /> <b>{tab.title}</b></div>
+        <div><CircleCheck size={15} /> <b>{tab.tab.nodes.length}</b> nodes</div>
+      </div>
+      {#if tab.missing.length}
+        <p class="error">
+          <TriangleAlert size={14} /> Needs node types that are not installed: {tab.missing.join(', ')}. Install their pack
+          from Manage palette, or the nodes stay unknown.
+        </p>
+      {/if}
+    </div>
+    <footer>
+      <button class="btn btn-ghost" onclick={() => (tab = null)}>Back</button>
+      <span class="grow"></span>
+      <button class="btn btn-ghost" onclick={onclose}>Cancel</button>
+      <button class="btn btn-primary" disabled={!tab.tab.nodes.length} onclick={addTab}>Add as a new tab</button>
+    </footer>
+  {:else if !result}
     <div class="body">
       <p class="hint">
-        In Node-RED: <b>Menu → Export</b>, choose <b>all flows</b> (or a selection), <b>JSON</b>, then copy it here — or pick
-        a <code>flows.json</code> file. Nothing is deployed until you press Deploy.
+        A <b>Wirefly flow file</b>: a tab's <code>.yaml</code> from a project's <code>flows/</code> folder or a pack's
+        <code>examples/</code>. Or <b>Node-RED flows</b>: in Node-RED, <b>Menu → Export</b>, <b>JSON</b>, then copy it here —
+        or pick a <code>flows.json</code> file. Nothing is deployed until you press Deploy.
       </p>
       <textarea bind:value={text} placeholder={'[{"id": "…", "type": "tab", …}]'} spellcheck="false"></textarea>
       {#if error}<p class="error">{error}</p>{/if}
     </div>
     <footer>
-      <input type="file" accept=".json,application/json" bind:this={fileInput} onchange={pick} hidden />
+      <input type="file" accept=".json,.yaml,.yml,application/json" bind:this={fileInput} onchange={pick} hidden />
       <button class="btn" onclick={() => fileInput?.click()}>Choose file…</button>
       <span class="grow"></span>
       <button class="btn btn-ghost" onclick={onclose}>Cancel</button>

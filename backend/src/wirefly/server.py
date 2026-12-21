@@ -16,7 +16,15 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from fastapi import Body, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+import yaml
+from fastapi import (
+    Body,
+    FastAPI,
+    HTTPException,
+    Request,
+    WebSocket,
+    WebSocketDisconnect,
+)
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -25,32 +33,31 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    model_serializer,
-    model_validator,
     StrictStr,
     ValidationError,
+    model_serializer,
+    model_validator,
 )
 
-from . import __version__
+from . import __version__, flowtemplates, vcs
+from .auth import Auth, AuthConfig
+from .auth.middleware import LOOPBACK, AuthGate, host_only, identify
+from .auth.roles import visible as visible_to_dashboard
+from .auth.routes import register as auth_register
 from .context import SCOPES, Context, context_rows, storable
 from .events import sanitize
-from .flowtests import tests_of
-from . import flowtemplates, vcs
 from .fields import FieldError, validate_config
+from .flowtests import tests_of
+from .history import DeployHistory
 from .importers.nodered import convert as convert_node_red
 from .jsonutil import jsonable
 from .nodes.http import BodyTooLarge, max_body, max_pending, read_body
 from .palette.routes import register as palette_register
-from .palette.updates import UpdateChecker
-from .auth import Auth, AuthConfig
-from .auth.middleware import LOOPBACK, AuthGate, identify, host_only
-from .auth.roles import visible as visible_to_dashboard
-from .auth.routes import register as auth_register
 from .palette.startup import ensure_deps, swap_pending, waiting_packs
+from .palette.updates import UpdateChecker
 from .project import ID_PATTERN, Project
-from .registry import Registry, default_registry
-from .history import DeployHistory
 from .push import service as push_service
+from .registry import Registry, default_registry
 from .runtime import ENV_SLOT, FlowDef, GroupDef, NodeDef, Runtime
 from .servers import migrate_defs
 from .settings import UPDATE_EVERY
@@ -90,7 +97,9 @@ class ApiEdge(BaseModel):
     output: int = Field(default=0, ge=0, lt=MAX_OUTPUTS)
     target: ID
     # a service wire: from a server node to the target's service port `service` (e.g. "broker")
-    service: str | None = Field(default=None, min_length=1, max_length=40, pattern=r"^[a-z][a-z0-9_]*$")
+    service: str | None = Field(
+        default=None, min_length=1, max_length=40, pattern=r"^[a-z][a-z0-9_]*$"
+    )
     disabled: bool = False  # a message wire kept but cut: nothing is sent on it
 
     @model_serializer(mode="wrap")
@@ -173,7 +182,9 @@ class ApiSubflow(ApiTab):
 class ApiFlows(BaseModel):
     tabs: list[ApiTab] = Field(max_length=500)
     subflows: list[ApiSubflow] = Field(default_factory=list, max_length=500)
-    rev: int | None = None  # in GET: the deploy these flows come from (ignored in PUT: see `base`)
+    rev: int | None = (
+        None  # in GET: the deploy these flows come from (ignored in PUT: see `base`)
+    )
 
     @model_validator(mode="after")
     def _unique_ids(self) -> ApiFlows:
@@ -186,7 +197,12 @@ class ApiFlows(BaseModel):
                 if n.id in seen:
                     raise ValueError(f"node id {n.id!r} is used twice")
                 seen.add(n.id)
-        cycle = find_cycle([SubflowDef(id=s.id, label=s.label, nodes=_graph_defs(s, None)) for s in self.subflows])
+        cycle = find_cycle(
+            [
+                SubflowDef(id=s.id, label=s.label, nodes=_graph_defs(s, None))
+                for s in self.subflows
+            ]
+        )
         if cycle:
             raise ValueError(f"a subflow cannot contain itself: {' → '.join(cycle)}")
         return self
@@ -201,8 +217,12 @@ class Placement(BaseModel):
 
 
 class DashboardData(BaseModel):
-    pages: list[Annotated[str, Field(min_length=1, max_length=60)]] = Field(max_length=100)
-    layouts: dict[Annotated[str, Field(max_length=60)], list[Placement]] = Field(default_factory=dict)
+    pages: list[Annotated[str, Field(min_length=1, max_length=60)]] = Field(
+        max_length=100
+    )
+    layouts: dict[Annotated[str, Field(max_length=60)], list[Placement]] = Field(
+        default_factory=dict
+    )
 
 
 def event_json(event: Any) -> str:
@@ -229,7 +249,9 @@ def finite_json(value: Any, _depth: int = 0) -> Any:
     if isinstance(value, float) and not math.isfinite(value):
         raise ValueError("NaN and Infinity are not valid JSON values")
     if isinstance(value, dict | list):
-        if _depth >= MAX_JSON_DEPTH:  # past it, nothing would be checked: refuse instead
+        if (
+            _depth >= MAX_JSON_DEPTH
+        ):  # past it, nothing would be checked: refuse instead
             raise ValueError(f"value nested more than {MAX_JSON_DEPTH} levels deep")
         for v in value.values() if isinstance(value, dict) else value:
             finite_json(v, _depth + 1)
@@ -271,7 +293,43 @@ class StudioCode(BaseModel):
 
 class NodeRedImport(BaseModel):
     flows: Any  # the Node-RED export, as pasted
-    taken: list[str] = Field(default_factory=list, max_length=100000)  # ids already in the editor
+    taken: list[str] = Field(
+        default_factory=list, max_length=100000
+    )  # ids already in the editor
+
+
+class WireflyImport(BaseModel):
+    text: str = Field(
+        min_length=1, max_length=5_000_000
+    )  # a flow file (flows/<tab>.yaml), as pasted
+
+
+def flow_template(
+    flow: FlowDef, registry: Registry, tid: str, tags: list[str]
+) -> dict[str, Any]:
+    """A flow file as a flow template (see flowtemplates): the editor copies its tab into a new one."""
+    nodes, edges = _graph_api(flow.nodes)
+    about = next((n.config for n in flow.nodes if n.type == "comment"), {})
+    return {
+        "id": tid,
+        "title": flow.label,
+        "description": str(about.get("text") or about.get("name") or ""),
+        "icon": "package",
+        "tags": tags,
+        "nodes": len(nodes),
+        "missing": sorted({n.type for n in flow.nodes if registry.get(n.type) is None}),
+        "tab": {
+            "wirefly": 1,
+            "nodes": [n.model_dump() for n in nodes],
+            "edges": [e.model_dump() for e in edges],
+            "groups": [
+                ApiGroup(
+                    id=g.id, label=g.label, color=g.color, nodes=g.nodes
+                ).model_dump()
+                for g in flow.groups
+            ],
+        },
+    }
 
 
 class StudioRun(BaseModel):
@@ -293,27 +351,60 @@ class StudioCases(BaseModel):
 
 def _graph_api(defs: list[NodeDef]) -> tuple[list[ApiNode], list[ApiEdge]]:
     nodes = [
-        ApiNode(id=n.id, type=n.type, x=n.position[0], y=n.position[1], config=n.config, disabled=n.disabled)
+        ApiNode(
+            id=n.id,
+            type=n.type,
+            x=n.position[0],
+            y=n.position[1],
+            config=n.config,
+            disabled=n.disabled,
+        )
         for n in defs
     ]
     edges = [
-        ApiEdge(source=n.id, output=i, target=t, disabled=i < len(n.wires_off) and t in n.wires_off[i])
+        ApiEdge(
+            source=n.id,
+            output=i,
+            target=t,
+            disabled=i < len(n.wires_off) and t in n.wires_off[i],
+        )
         for n in defs
         for i, targets in enumerate(n.wires)
         for t in targets
     ]
-    edges += [ApiEdge(source=sid, target=n.id, service=slot) for n in defs for slot, sid in n.uses.items()]
-    edges += [ApiEdge(source=eid, target=n.id, service=ENV_SLOT) for n in defs for eid in n.env_from]
+    edges += [
+        ApiEdge(source=sid, target=n.id, service=slot)
+        for n in defs
+        for slot, sid in n.uses.items()
+    ]
+    edges += [
+        ApiEdge(source=eid, target=n.id, service=ENV_SLOT)
+        for n in defs
+        for eid in n.env_from
+    ]
     return nodes, edges
 
 
-def flows_to_api(flows: list[FlowDef], subflows: list[SubflowDef] | None = None) -> ApiFlows:
+def flows_to_api(
+    flows: list[FlowDef], subflows: list[SubflowDef] | None = None
+) -> ApiFlows:
     tabs = []
     for f in flows:
         nodes, edges = _graph_api(f.nodes)
-        groups = [ApiGroup(id=g.id, label=g.label, color=g.color, nodes=g.nodes) for g in f.groups]
+        groups = [
+            ApiGroup(id=g.id, label=g.label, color=g.color, nodes=g.nodes)
+            for g in f.groups
+        ]
         tabs.append(
-            ApiTab(id=f.id, label=f.label, owner=f.owner, disabled=f.disabled, nodes=nodes, edges=edges, groups=groups)
+            ApiTab(
+                id=f.id,
+                label=f.label,
+                owner=f.owner,
+                disabled=f.disabled,
+                nodes=nodes,
+                edges=edges,
+                groups=groups,
+            )
         )
     subs = []
     for sf in subflows or []:
@@ -324,10 +415,16 @@ def flows_to_api(flows: list[FlowDef], subflows: list[SubflowDef] | None = None)
                 label=sf.label,
                 description=sf.description,
                 icon=sf.icon,
-                params=[ApiParam(name=p.name, label=p.label, type=p.type, default=p.default) for p in sf.params],
+                params=[
+                    ApiParam(name=p.name, label=p.label, type=p.type, default=p.default)
+                    for p in sf.params
+                ],
                 nodes=nodes,
                 edges=edges,
-                groups=[ApiGroup(id=g.id, label=g.label, color=g.color, nodes=g.nodes) for g in sf.groups],
+                groups=[
+                    ApiGroup(id=g.id, label=g.label, color=g.color, nodes=g.nodes)
+                    for g in sf.groups
+                ],
             )
         )
     return ApiFlows(tabs=tabs, subflows=subs)
@@ -338,11 +435,17 @@ def _graph_defs(tab: ApiTab, registry: Registry | None) -> list[NodeDef]:
     defs = []
     for n in tab.nodes:
         cls = registry.get(n.type) if registry else None
-        n_out = int(n.config.get("outputs", 0)) if cls and "outputs" in cls.Config.model_fields else 0
+        n_out = (
+            int(n.config.get("outputs", 0))
+            if cls and "outputs" in cls.Config.model_fields
+            else 0
+        )
         n_out = max(n_out, cls.outputs if cls else 0)
         wires: list[list[str]] = [[] for _ in range(n_out)]
         off: list[list[str]] = []
-        mine = [e for e in tab.edges if e.service and e.target == n.id and e.source in ids]
+        mine = [
+            e for e in tab.edges if e.service and e.target == n.id and e.source in ids
+        ]
         uses = {e.service: e.source for e in mine if e.service != ENV_SLOT}
         env_from = list(dict.fromkeys(e.source for e in mine if e.service == ENV_SLOT))
         for e in tab.edges:
@@ -360,8 +463,16 @@ def _graph_defs(tab: ApiTab, registry: Registry | None) -> list[NodeDef]:
                         off[e.output].append(e.target)
         defs.append(
             NodeDef(
-                id=n.id, type=n.type, flow_id=tab.id, config=n.config, position=(n.x, n.y), wires=wires, uses=uses,
-                env_from=env_from, disabled=n.disabled, wires_off=off,
+                id=n.id,
+                type=n.type,
+                flow_id=tab.id,
+                config=n.config,
+                position=(n.x, n.y),
+                wires=wires,
+                uses=uses,
+                env_from=env_from,
+                disabled=n.disabled,
+                wires_off=off,
             )
         )
     return defs
@@ -375,7 +486,10 @@ def api_to_flows(data: ApiFlows, registry: Registry) -> list[FlowDef]:
             nodes=_graph_defs(tab, registry),
             owner=tab.owner,
             disabled=tab.disabled,
-            groups=[GroupDef(id=g.id, label=g.label, color=g.color, nodes=list(g.nodes)) for g in tab.groups],
+            groups=[
+                GroupDef(id=g.id, label=g.label, color=g.color, nodes=list(g.nodes))
+                for g in tab.groups
+            ],
         )
         for tab in data.tabs
     ]
@@ -390,7 +504,10 @@ def api_to_subflows(data: ApiFlows, registry: Registry) -> list[SubflowDef]:
             icon=s.icon,
             params=[SubflowParam(p.name, p.label, p.type, p.default) for p in s.params],
             nodes=_graph_defs(s, registry),
-            groups=[GroupDef(id=g.id, label=g.label, color=g.color, nodes=list(g.nodes)) for g in s.groups],
+            groups=[
+                GroupDef(id=g.id, label=g.label, color=g.color, nodes=list(g.nodes))
+                for g in s.groups
+            ],
         )
         for s in data.subflows
     ]
@@ -400,6 +517,7 @@ def api_to_subflows(data: ApiFlows, registry: Registry) -> list[SubflowDef]:
 # The API has no login: any page the user visits could otherwise talk to a Wirefly on
 # localhost (a WebSocket is not bound by the browser's same-origin policy, and a plain
 # POST needs no preflight). Requests carrying an Origin must come from Wirefly's own page.
+
 
 def same_origin(headers: Any) -> bool:
     """True when the request does not come from another website.
@@ -417,7 +535,11 @@ def same_origin(headers: Any) -> bool:
         return True
     if host_only(netloc) in LOOPBACK and host_only(host) in LOOPBACK:
         return True
-    allowed = {o.strip().lower().rstrip("/") for o in os.environ.get("WIREFLY_ALLOWED_ORIGINS", "").split(",") if o.strip()}
+    allowed = {
+        o.strip().lower().rstrip("/")
+        for o in os.environ.get("WIREFLY_ALLOWED_ORIGINS", "").split(",")
+        if o.strip()
+    }
     return origin.lower().rstrip("/") in allowed
 
 
@@ -434,11 +556,23 @@ class _McpEndpoint:
 
     async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
         if scope["type"] == "http":
-            if self.token is not None and not (scope.get("wirefly.who") or {}).get("user"):
-                auth = dict(scope.get("headers") or []).get(b"authorization", b"").decode("latin-1")
+            if self.token is not None and not (scope.get("wirefly.who") or {}).get(
+                "user"
+            ):
+                auth = (
+                    dict(scope.get("headers") or [])
+                    .get(b"authorization", b"")
+                    .decode("latin-1")
+                )
                 if not secrets.compare_digest(auth, f"Bearer {self.token}"):
                     body = b'{"detail": "missing or wrong MCP token"}'
-                    await send({"type": "http.response.start", "status": 401, "headers": [(b"content-type", b"application/json")]})
+                    await send(
+                        {
+                            "type": "http.response.start",
+                            "status": 401,
+                            "headers": [(b"content-type", b"application/json")],
+                        }
+                    )
                     await send({"type": "http.response.body", "body": body})
                     return
             scope = {**scope, "path": "/", "raw_path": b"/", "root_path": ""}
@@ -475,7 +609,12 @@ class RunTests(BaseModel):
     fresh: bool = False
 
 
-def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry | None = None, auth: AuthConfig | None = None) -> FastAPI:
+def create_app(
+    project_dir: Path,
+    ui_dir: Path | None = None,
+    registry: Registry | None = None,
+    auth: AuthConfig | None = None,
+) -> FastAPI:
     """The Wirefly app of a project. `auth`: how sign-in works (None: no sign-in, as for tests and embedding;
     `wirefly run` asks for it)."""
     registry = registry or default_registry()
@@ -488,20 +627,37 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     widgets = WidgetStore(project_dir, studio.packs_dir)
     runtime.widget_exists = widgets.exists
     watchdog = LoopWatchdog(runtime)
-    updates = UpdateChecker(studio, runtime.bus.emit, lambda: UPDATE_EVERY[read_settings(project.settings()).pack_updates])
-    auth_file = Path(os.environ["WIREFLY_AUTH_FILE"]) if os.environ.get("WIREFLY_AUTH_FILE") else project_dir / "auth.yaml"
+    updates = UpdateChecker(
+        studio,
+        runtime.bus.emit,
+        lambda: UPDATE_EVERY[read_settings(project.settings()).pack_updates],
+    )
+    auth_file = (
+        Path(os.environ["WIREFLY_AUTH_FILE"])
+        if os.environ.get("WIREFLY_AUTH_FILE")
+        else project_dir / "auth.yaml"
+    )
     auth_service = Auth(auth_file, auth or AuthConfig(enabled=False))
 
     async def remind_setup() -> None:
         """Until the first account exists, say again now and then where to create it."""
         # the desktop app: its window needs no account (one is made in Settings › Users, for other devices)
-        while auth_service.needs_setup() and auth_service.setup_code and not auth_service.config.trust_loopback:
-            log.warning("No account yet: create the first one at /#/setup?code=%s (this code changes at each start)", auth_service.setup_code)
+        while (
+            auth_service.needs_setup()
+            and auth_service.setup_code
+            and not auth_service.config.trust_loopback
+        ):
+            log.warning(
+                "No account yet: create the first one at /#/setup?code=%s (this code changes at each start)",
+                auth_service.setup_code,
+            )
             await asyncio.sleep(600)
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI):  # noqa: ANN202
-        swap_pending(studio)  # dependencies an update installed while the old ones were in use
+    async def lifespan(app: FastAPI):
+        swap_pending(
+            studio
+        )  # dependencies an update installed while the old ones were in use
         studio.load_all()  # project nodes must exist before the flows that use them start
         subflows = project.load_subflows()
         flows = project.load_flows()
@@ -510,7 +666,9 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
             log.info("flows migrated to MQTT broker nodes and saved")
         sync_types(registry, subflows)
         await runtime.deploy(flows, subflows)
-        await keep_in_history("", "as Wirefly started")  # the files may have been changed by hand meanwhile
+        await keep_in_history(
+            "", "as Wirefly started"
+        )  # the files may have been changed by hand meanwhile
         await watchdog.start()
         # packs whose dependencies are not installed for this machine: install them, then start their nodes
         installing = asyncio.create_task(install_waiting(waiting_packs(studio)))
@@ -521,7 +679,9 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         reminding.cancel()
         await updates.stop()
         installing.cancel()
-        with contextlib.suppress(asyncio.CancelledError, Exception):  # logged where it happened
+        with contextlib.suppress(
+            asyncio.CancelledError, Exception
+        ):  # logged where it happened
             await installing
         await watchdog.stop()
         await runtime.stop()
@@ -529,13 +689,18 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     app = FastAPI(title="Wirefly", version=__version__, lifespan=lifespan)
 
     @app.exception_handler(RequestValidationError)
-    async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+    async def validation_error(
+        request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
         # FastAPI echoes the invalid input back; it may hold NaN, bytes… → make it JSON-safe
         try:
             detail = jsonable(exc.errors())
-        except ValueError:  # the rejected input is nested too deeply to be echoed in full
+        except (
+            ValueError
+        ):  # the rejected input is nested too deeply to be echoed in full
             detail = sanitize(exc.errors())
         return JSONResponse(status_code=422, content={"detail": detail})
+
     app.state.runtime = runtime
     app.state.project = project
     app.state.studio = studio
@@ -544,10 +709,12 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
 
     # ---- user endpoints created by "HTTP in" nodes -------------------------
     @app.middleware("http")
-    async def http_in_nodes(request: Request, call_next):  # noqa: ANN001, ANN202
+    async def http_in_nodes(request: Request, call_next):
         table = runtime.services.get("http")
         path = request.url.path
-        ours = path.startswith("/api/") or path == "/mcp" or path.startswith("/mcp/")  # not HTTP-in endpoints
+        ours = (
+            path.startswith("/api/") or path == "/mcp" or path.startswith("/mcp/")
+        )  # not HTTP-in endpoints
         if ours and not same_origin(request.headers):
             return JSONResponse({"detail": "cross-site request refused"}, 403)
         if ours and request.headers.get("sec-fetch-dest") == "iframe":
@@ -557,7 +724,11 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         if node is None:
             return await call_next(request)
         if table.busy >= max_pending():
-            return JSONResponse({"error": "too many requests waiting for an answer"}, 503, {"Retry-After": "5"})
+            return JSONResponse(
+                {"error": "too many requests waiting for an answer"},
+                503,
+                {"Retry-After": "5"},
+            )
         table.busy += 1
         try:
             return await answer_http_in(request, node, path)
@@ -568,7 +739,9 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         try:
             body = await read_body(request, max_body())
         except BodyTooLarge:
-            return JSONResponse({"error": f"request body larger than {max_body()} bytes"}, 413)
+            return JSONResponse(
+                {"error": f"request body larger than {max_body()} bytes"}, 413
+            )
         ctype = request.headers.get("content-type", "")
         payload: Any
         if request.method == "GET":
@@ -592,7 +765,9 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         if isinstance(reply.body, bytes):
             return Response(reply.body, reply.status, reply.headers)
         if isinstance(reply.body, str):
-            return Response(reply.body, reply.status, reply.headers, media_type="text/plain")
+            return Response(
+                reply.body, reply.status, reply.headers, media_type="text/plain"
+            )
         return JSONResponse(sanitize(reply.body), reply.status, reply.headers)
 
     # ---- editor API --------------------------------------------------------
@@ -605,12 +780,17 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         """Wirefly's numbers and the Metric nodes' values, in Prometheus' text format."""
         from .nodes.metric import exposition
 
-        return Response(exposition(runtime, __version__), media_type="text/plain; version=0.0.4; charset=utf-8")
+        return Response(
+            exposition(runtime, __version__),
+            media_type="text/plain; version=0.0.4; charset=utf-8",
+        )
 
     @app.get("/api/node-types")
     async def node_types() -> list[dict[str, Any]]:
         out = registry.describe()
-        for t in out:  # a pack node's "html:<name>" means its own pack's widget first: say which
+        for t in (
+            out
+        ):  # a pack node's "html:<name>" means its own pack's widget first: say which
             w = t.get("widget")
             if isinstance(w, str) and w.startswith("html:"):
                 full = widgets.resolve(w[5:], registry.pack(t["type"]))
@@ -619,7 +799,9 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         return out
 
     @app.post("/api/node-types/{type}/validate")
-    async def validate_node_config(type: str, body: ConfigCheck) -> dict[str, list[FieldError]]:
+    async def validate_node_config(
+        type: str, body: ConfigCheck
+    ) -> dict[str, list[FieldError]]:
         cls = registry.get(type)
         if cls is None:
             raise HTTPException(404, f"unknown node type {type!r}")
@@ -634,7 +816,11 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
 
     def widget_ids() -> set[str]:
         """The running nodes that have a dashboard widget: what a dashboard account may see and use."""
-        return {node_id for node_id, node in runtime.nodes.items() if getattr(node, "widget", None) is not None}
+        return {
+            node_id
+            for node_id, node in runtime.nodes.items()
+            if getattr(node, "widget", None) is not None
+        }
 
     @app.get("/api/flows")
     async def get_flows(request: Request) -> ApiFlows:
@@ -648,7 +834,9 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
             data.subflows = []
         return data
 
-    deploying = asyncio.Lock()  # two editors deploying at once: what runs and what is saved must match
+    deploying = (
+        asyncio.Lock()
+    )  # two editors deploying at once: what runs and what is saved must match
 
     async def redeploy() -> None:
         """Start the deployed nodes that could not start (their type just appeared: a pack finished loading)."""
@@ -663,7 +851,9 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
             except Exception:  # one pack must not keep the others from installing
                 log.exception("pack %s: dependencies or redeploy failed", pack)
 
-    async def deploy_locked(data: ApiFlows, by: str = "", note: str = "") -> dict[str, Any]:
+    async def deploy_locked(
+        data: ApiFlows, by: str = "", note: str = ""
+    ) -> dict[str, Any]:
         """Deploy, save, and keep in the history. The caller holds `deploying`."""
         subflows = api_to_subflows(data, registry)
         # instance node types follow their subflow (palette, outputs, parameter form)
@@ -715,12 +905,25 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
 
     async def keep_in_history(by: str, note: str = "") -> None:
         try:
-            await asyncio.to_thread(history.record, current_flows().model_dump(mode="json"), by, runtime.rev, note)
-        except OSError as exc:  # the deploy is done: a full disk must not turn it into an error
+            await asyncio.to_thread(
+                history.record,
+                current_flows().model_dump(mode="json"),
+                by,
+                runtime.rev,
+                note,
+            )
+        except (
+            OSError
+        ) as exc:  # the deploy is done: a full disk must not turn it into an error
             log.warning("deploy history not kept: %s", exc)
 
     # the same lock as the editor's deploy: an AI change reads what is deployed and applies it in one go
-    ai = AiWorkspace(current=current_flows, apply=lambda data: deploy_locked(data, "AI"), bus=runtime.bus, lock=deploying)
+    ai = AiWorkspace(
+        current=current_flows,
+        apply=lambda data: deploy_locked(data, "AI"),
+        bus=runtime.bus,
+        lock=deploying,
+    )
     app.state.ai = ai
 
     # the MCP server, at /mcp: an AI client builds and runs flows in its own tabs through the workspace
@@ -735,19 +938,30 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         json_response=True,
         stateless_http=True,
         # like the REST API, any host may call it (a LAN server, a desktop app); WIREFLY_MCP_TOKEN guards it
-        transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+        transport_security=TransportSecuritySettings(
+            enable_dns_rebinding_protection=False
+        ),
     )
     mcp_endpoint = _McpEndpoint(mcp_http, os.environ.get("WIREFLY_MCP_TOKEN") or None)
-    app.add_route("/mcp", mcp_endpoint, methods=["GET", "POST", "DELETE"])  # exact: no redirect to /mcp/
+    app.add_route(
+        "/mcp", mcp_endpoint, methods=["GET", "POST", "DELETE"]
+    )  # exact: no redirect to /mcp/
     app.mount("/mcp", mcp_endpoint)
 
     @app.put("/api/flows")
-    async def deploy(data: ApiFlows, request: Request, base: int | None = None) -> dict[str, Any]:
+    async def deploy(
+        data: ApiFlows, request: Request, base: int | None = None
+    ) -> dict[str, Any]:
         """Deploy. `base`: the deploy the editor started from — refused (409) if another editor deployed since."""
         async with deploying:
             if base is not None and base != runtime.rev:
-                raise HTTPException(409, f"the flows were deployed from another editor (rev {runtime.rev}, yours {base})")
-            return await deploy_locked(data, (request.scope.get("wirefly.who") or {}).get("user") or "")
+                raise HTTPException(
+                    409,
+                    f"the flows were deployed from another editor (rev {runtime.rev}, yours {base})",
+                )
+            return await deploy_locked(
+                data, (request.scope.get("wirefly.who") or {}).get("user") or ""
+            )
 
     # ---- Deploy history: the last deploys, to compare or deploy again -------------
     @app.get("/api/history")
@@ -769,17 +983,26 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         try:
             data = ApiFlows.model_validate(found["flows"])
         except ValidationError as exc:
-            raise HTTPException(422, f"this deploy can no longer be read: {exc.error_count()} problem(s)") from exc
+            raise HTTPException(
+                422,
+                f"this deploy can no longer be read: {exc.error_count()} problem(s)",
+            ) from exc
         when = time.strftime("%Y-%m-%d %H:%M", time.localtime(found["meta"]["time"]))
         async with deploying:
-            return await deploy_locked(data, (request.scope.get("wirefly.who") or {}).get("user") or "", f"restored the deploy of {when}")
+            return await deploy_locked(
+                data,
+                (request.scope.get("wirefly.who") or {}).get("user") or "",
+                f"restored the deploy of {when}",
+            )
 
     @app.post("/api/ai/undo/{change_id}")
     async def ai_undo(change_id: str) -> dict[str, int]:
         try:
             rev = await ai.undo(change_id)
         except KeyError as exc:
-            raise HTTPException(404, f"no AI change {change_id!r} to undo (only the last 50 are kept)") from exc
+            raise HTTPException(
+                404, f"no AI change {change_id!r} to undo (only the last 50 are kept)"
+            ) from exc
         except AiConflict as exc:
             raise HTTPException(409, str(exc)) from exc
         return {"rev": rev}
@@ -789,9 +1012,13 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         """Convert a Node-RED export; the editor adds the result to the project (nothing is deployed)."""
         try:
             # in a thread: a big export takes a while, and the runtime must keep running meanwhile
-            result = await asyncio.to_thread(convert_node_red, body.flows, set(body.taken))
+            result = await asyncio.to_thread(
+                convert_node_red, body.flows, set(body.taken)
+            )
             # what we return must be deployable as is
-            ApiFlows.model_validate({"tabs": result["tabs"], "subflows": result["subflows"]})
+            ApiFlows.model_validate(
+                {"tabs": result["tabs"], "subflows": result["subflows"]}
+            )
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         return result
@@ -818,7 +1045,9 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
             raise HTTPException(403, "this account has access to the dashboard only")
 
     @app.post("/api/widgets/{node_id}/state")
-    async def widget_state(node_id: str, data: WidgetState, request: Request) -> dict[str, Any]:
+    async def widget_state(
+        node_id: str, data: WidgetState, request: Request
+    ) -> dict[str, Any]:
         dashboard_may_use(request, node_id)
         if not await runtime.widget_set(node_id, data.topic, data.value):
             raise HTTPException(404, "node not running")
@@ -829,14 +1058,21 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         """The newest image of an Image node (ui-image): the widget's <img> reads it here."""
         dashboard_may_use(request, node_id)
         image = getattr(runtime.nodes.get(node_id), "image", None)
-        if not (isinstance(image, tuple) and len(image) == 2 and isinstance(image[0], bytes)):
+        if not (
+            isinstance(image, tuple) and len(image) == 2 and isinstance(image[0], bytes)
+        ):
             raise HTTPException(404, "no image yet")
         # an SVG opened at this address must not run its scripts on Wirefly's origin
-        headers = {"Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox"}
+        headers = {
+            "Cache-Control": "no-store",
+            "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+        }
         return Response(image[0], media_type=image[1], headers=headers)
 
     @app.post("/api/widgets/{node_id}")
-    async def widget(node_id: str, data: WidgetInput, request: Request) -> dict[str, Any]:
+    async def widget(
+        node_id: str, data: WidgetInput, request: Request
+    ) -> dict[str, Any]:
         dashboard_may_use(request, node_id)
         if not await runtime.widget_input(node_id, data.value):
             raise HTTPException(404, "node not running")
@@ -861,7 +1097,9 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
             if not auth_service.enabled or who.get("local") or who.get("user") is None:
                 return None
             now = identify(auth_service, socket.scope)
-            if now["user"] != who["user"] or auth_service.store.users.get(now["user"], {}).get("must_change"):
+            if now["user"] != who["user"] or auth_service.store.users.get(
+                now["user"], {}
+            ).get("must_change"):
                 return 4401
             return 4403 if now["role"] != who["role"] else None
 
@@ -896,7 +1134,7 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
             runtime.bus.unsubscribe(queue)
 
     # ---- Node Studio -------------------------------------------------------
-    def studio_call(fn, *args):  # noqa: ANN001, ANN202
+    def studio_call(fn, *args):
         try:
             return fn(*args)
         except StudioError as exc:
@@ -924,7 +1162,12 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     @app.get("/api/html-widgets/{name:path}")
     async def html_widget(name: str) -> dict[str, Any]:
         html = widget_call(widgets.read, name)
-        return {"name": name, "html": html, "owner": owner_of(html), "pack": name.rpartition("/")[0] or None}
+        return {
+            "name": name,
+            "html": html,
+            "owner": owner_of(html),
+            "pack": name.rpartition("/")[0] or None,
+        }
 
     @app.put("/api/html-widgets/{name}")
     async def html_widget_save(name: str, data: WidgetBody) -> dict[str, Any]:
@@ -946,7 +1189,10 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
 
     @app.get("/api/studio/widget-templates")
     async def studio_widget_templates() -> list[dict[str, str]]:
-        return [{k: t[k] for k in ("id", "label", "description")} for t in studio_templates.WIDGET_TEMPLATES]
+        return [
+            {k: t[k] for k in ("id", "label", "description")}
+            for t in studio_templates.WIDGET_TEMPLATES
+        ]
 
     @app.post("/api/studio/widgets")
     async def studio_widget_create(data: WidgetNew) -> dict[str, Any]:
@@ -962,7 +1208,10 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
 
     @app.get("/api/studio/templates")
     async def studio_list_templates() -> list[dict[str, str]]:
-        return [{k: t[k] for k in ("id", "label", "description")} for t in studio_templates.TEMPLATES]
+        return [
+            {k: t[k] for k in ("id", "label", "description")}
+            for t in studio_templates.TEMPLATES
+        ]
 
     @app.get("/api/studio/nodes")
     async def studio_list() -> list[dict[str, Any]]:
@@ -1001,12 +1250,17 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     @app.post("/api/studio/nodes/{name}/run")
     async def studio_run(name: str, data: StudioRun) -> dict[str, Any]:
         studio_call(studio.path, name)
-        return await studio.run(name, data.code, data.type, data.config, data.steps, data.timeout)
+        return await studio.run(
+            name, data.code, data.type, data.config, data.steps, data.timeout
+        )
 
     @app.put("/api/studio/nodes/{name}/cases")
     async def studio_save_cases(name: str, data: StudioCases) -> dict[str, Any]:
         target = studio_call(studio.save_cases, name, data.cases)
-        return {"ok": True, "pytest": str(target.relative_to(project_dir)) if target else None}
+        return {
+            "ok": True,
+            "pytest": str(target.relative_to(project_dir)) if target else None,
+        }
 
     @app.post("/api/studio/nodes/{name}/cases/run")
     async def studio_run_cases(name: str, data: StudioCode) -> list[dict[str, Any]]:
@@ -1019,7 +1273,9 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         return Response(
             blob,
             media_type="application/zip",
-            headers={"Content-Disposition": f'attachment; filename="wirefly-{name.replace("_", "-")}.zip"'},
+            headers={
+                "Content-Disposition": f'attachment; filename="wirefly-{name.replace("_", "-")}.zip"'
+            },
         )
 
     # ---- Manage palette: install nodes from a file or git, packs ----------
@@ -1057,7 +1313,13 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     @app.get("/api/account/push")
     async def push_devices(request: Request) -> dict[str, Any]:
         user, admin = _who(request)
-        return {"devices": [d.public() for d in push_service(runtime).devices if admin or d.user == user]}
+        return {
+            "devices": [
+                d.public()
+                for d in push_service(runtime).devices
+                if admin or d.user == user
+            ]
+        }
 
     @app.get("/api/account/push/sent")
     async def push_sent(request: Request) -> dict[str, Any]:
@@ -1070,7 +1332,9 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         """A tap on a notification's button, sent by the service worker with the notification's token."""
         user, _ = _who(request)
         try:
-            record, answer = push_service(runtime).answer(body.id, body.token, body.action, user, body.endpoint)
+            record, answer = push_service(runtime).answer(
+                body.id, body.token, body.action, user, body.endpoint
+            )
         except (KeyError, IndexError) as exc:
             raise HTTPException(404, "no such notification or button") from exc
         node = runtime.nodes.get(record.get("node", ""))
@@ -1089,7 +1353,9 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     async def push_subscribe(sub: PushSubscription, request: Request) -> dict[str, Any]:
         user, _ = _who(request)
         try:
-            d = push_service(runtime).subscribe(sub.endpoint, sub.keys.p256dh, sub.keys.auth, sub.name, user)
+            d = push_service(runtime).subscribe(
+                sub.endpoint, sub.keys.p256dh, sub.keys.auth, sub.name, user
+            )
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         return d.public()
@@ -1103,10 +1369,20 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     async def push_test(device_id: str, request: Request) -> dict[str, Any]:
         d = _mine(request, device_id)
         sent = await push_service(runtime).send(
-            {"title": "Wirefly", "body": "Notifications work on this device.", "url": "/", "tag": "wirefly-test"}, [d]
+            {
+                "title": "Wirefly",
+                "body": "Notifications work on this device.",
+                "url": "/",
+                "tag": "wirefly-test",
+            },
+            [d],
         )
         if not sent.sent:
-            raise HTTPException(502, "the device's push service did not take it" + (": it has unsubscribed" if sent.removed else ""))
+            raise HTTPException(
+                502,
+                "the device's push service did not take it"
+                + (": it has unsubscribed" if sent.removed else ""),
+            )
         return {"ok": True}
 
     # ---- Settings: the project's (wirefly.yaml) ------------------------------
@@ -1119,7 +1395,12 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         try:
             settings, stored = merge_settings(project.settings(), change)
         except ValidationError as exc:
-            raise HTTPException(422, "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors())) from exc
+            raise HTTPException(
+                422,
+                "; ".join(
+                    f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors()
+                ),
+            ) from exc
         await asyncio.to_thread(project.save_settings, stored)
         updates.reschedule()
         data = settings.model_dump()
@@ -1143,15 +1424,23 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
 
     def check_key(key: str) -> str:
         if not key or len(key) > MAX_CONTEXT_KEY:
-            raise HTTPException(422, f"a context key is 1 to {MAX_CONTEXT_KEY} characters")
+            raise HTTPException(
+                422, f"a context key is 1 to {MAX_CONTEXT_KEY} characters"
+            )
         return key
 
     @app.get("/api/context/{scope}")
     async def get_context(scope: str, id: str = "") -> dict[str, Any]:
-        return {"scope": scope, "id": id, "values": context_rows(context_of(scope, id, read=True))}
+        return {
+            "scope": scope,
+            "id": id,
+            "values": context_rows(context_of(scope, id, read=True)),
+        }
 
     @app.put("/api/context/{scope}")
-    async def put_context(scope: str, key: str, id: str = "", body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    async def put_context(
+        scope: str, key: str, id: str = "", body: dict[str, Any] = Body(...)
+    ) -> dict[str, Any]:
         ctx = context_of(scope, id)
         if "value" not in body:
             raise HTTPException(422, 'the body is {"value": ...}')
@@ -1161,7 +1450,9 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         return {"scope": scope, "id": id, "values": context_rows(ctx)}
 
     @app.delete("/api/context/{scope}")
-    async def delete_context(scope: str, id: str = "", key: str | None = None) -> dict[str, Any]:
+    async def delete_context(
+        scope: str, id: str = "", key: str | None = None
+    ) -> dict[str, Any]:
         """One key, or (no key) every key of the context."""
         ctx = context_of(scope, id)
         if key is None:
@@ -1178,7 +1469,10 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
 
     def tests_out(report: dict[str, Any]) -> dict[str, Any]:
         # row by row: sanitize() would cut the list of results at its item limit (a big test project has more)
-        return {**sanitize({k: v for k, v in report.items() if k != "results"}), "results": [sanitize(r) for r in report["results"]]}
+        return {
+            **sanitize({k: v for k, v in report.items() if k != "results"}),
+            "results": [sanitize(r) for r in report["results"]],
+        }
 
     @app.get("/api/tests")
     async def get_tests(tab: str | None = None) -> dict[str, Any]:
@@ -1186,7 +1480,11 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
 
     @app.post("/api/tests/run")
     async def run_tests(body: RunTests | None = Body(None)) -> dict[str, Any]:
-        return tests_out(await tests_of(runtime).run(tests_tab(body.tab if body else None), fresh=bool(body and body.fresh)))
+        return tests_out(
+            await tests_of(runtime).run(
+                tests_tab(body.tab if body else None), fresh=bool(body and body.fresh)
+            )
+        )
 
     # ---- Version control: the project in git ---------------------------------
     def git_call(fn: Callable[..., Any], *args: Any) -> Any:
@@ -1201,7 +1499,9 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     @app.get("/api/git")
     async def git_status() -> dict[str, Any]:
         st = await asyncio.to_thread(git_call, vcs.status)
-        st["log"] = await asyncio.to_thread(git_call, vcs.log) if st.get("repository") else []
+        st["log"] = (
+            await asyncio.to_thread(git_call, vcs.log) if st.get("repository") else []
+        )
         return st
 
     @app.post("/api/git/init")
@@ -1230,7 +1530,9 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         st = await asyncio.to_thread(git_call, vcs.pull)
         after = await asyncio.to_thread(git_call, vcs.log, 1)
         if before != after:  # new commits: run what they hold
-            st["deploy"] = await reload_from_disk(who(request), f"pulled {after[0]['short']} from git")
+            st["deploy"] = await reload_from_disk(
+                who(request), f"pulled {after[0]['short']} from git"
+            )
         return st
 
     # ---- Debugger: breakpoints and the messages they hold --------------------
@@ -1252,9 +1554,13 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         return runtime.debugger.report()
 
     @app.post("/api/debugger/held/{held_id}/continue")
-    async def continue_held(held_id: int, body: ContinueHeld | None = Body(None)) -> dict[str, Any]:
+    async def continue_held(
+        held_id: int, body: ContinueHeld | None = Body(None)
+    ) -> dict[str, Any]:
         try:
-            runtime.debugger.release(held_id, body.msg if body else None, step=bool(body and body.step))
+            runtime.debugger.release(
+                held_id, body.msg if body else None, step=bool(body and body.step)
+            )
         except KeyError as exc:
             raise HTTPException(404, "this message is no longer held") from exc
         return runtime.debugger.report()
@@ -1272,16 +1578,79 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         runtime.debugger.release_all()
         return runtime.debugger.report()
 
-    # ---- Flow templates: ready-made tabs to start from -----------------------
+    # ---- Flow templates: ready-made tabs to start from, and the example flows of the installed packs ----
+    def pack_examples() -> dict[str, tuple[str, Path]]:
+        """`<pack>.<file stem>` → (pack, example file), for every installed pack's `[examples] flows`."""
+        found = {}
+        for pack in studio.pack_names():
+            try:
+                examples = studio.pack_manifest(pack).examples
+            except ValueError:
+                continue
+            for rel in examples.flows if examples else []:
+                found[f"{pack}.{Path(rel).stem}"] = (pack, studio.pack_path(pack) / rel)
+        return found
+
+    def pack_example(tid: str, pack: str, path: Path) -> dict[str, Any] | None:
+        try:
+            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+            flow = project.parse_flow(data, path.stem, path.parent, secrets=False)
+        except (
+            OSError,
+            yaml.YAMLError,
+            AttributeError,
+            KeyError,
+            TypeError,
+            ValueError,
+        ) as exc:
+            log.warning(
+                "example flow %s of pack %s unreadable: %s", path.name, pack, exc
+            )
+            return None
+        return flow_template(flow, registry, tid, [pack, "example"])
+
+    def list_templates() -> list[dict[str, Any]]:
+        rows = flowtemplates.listing(registry)
+        for tid, (pack, path) in pack_examples().items():
+            if (t := pack_example(tid, pack, path)) is not None:
+                rows.append({k: v for k, v in t.items() if k != "tab"})
+        return sorted(rows, key=lambda r: (bool(r["missing"]), r["title"].lower()))
+
+    def get_template(tid: str) -> dict[str, Any] | None:
+        if (found := pack_examples().get(tid)) is not None:
+            return pack_example(tid, *found)
+        return flowtemplates.get(tid, registry)
+
     @app.get("/api/flow-templates")
     async def list_flow_templates() -> dict[str, Any]:
-        return {"templates": await asyncio.to_thread(flowtemplates.listing, registry)}
+        return {"templates": await asyncio.to_thread(list_templates)}
 
     @app.get("/api/flow-templates/{tid}")
     async def get_flow_template(tid: str) -> dict[str, Any]:
-        found = await asyncio.to_thread(flowtemplates.get, tid, registry)
+        found = await asyncio.to_thread(get_template, tid)
         if found is None:
             raise HTTPException(404, f"no flow template {tid!r}")
+        return found
+
+    @app.post("/api/import/wirefly")
+    async def import_wirefly(body: WireflyImport) -> dict[str, Any]:
+        """A Wirefly flow file (a tab's YAML, as in a project's flows/ or a pack's examples/), as a template."""
+        try:
+            data = yaml.safe_load(body.text)
+            if not isinstance(data, dict) or not isinstance(data.get("nodes"), list):
+                raise ValueError("not a Wirefly flow file: it has no nodes list")  # noqa: TRY004 - a 422, not a bug
+            # `$file` references cannot be read from a paste: they come in empty
+            flow = project.parse_flow(
+                data, "imported", Path("/nonexistent"), secrets=False
+            )
+            found = flow_template(flow, registry, flow.id, [])
+            ApiTab.model_validate(
+                {"id": "imported", "label": flow.label, **found["tab"]}
+            )
+        except yaml.YAMLError as exc:
+            raise HTTPException(422, f"not YAML or JSON: {exc}") from exc
+        except (AttributeError, KeyError, TypeError, ValueError) as exc:
+            raise HTTPException(422, f"not a Wirefly flow file: {exc}") from exc
         return found
 
     # ---- endpoints created by "WebSocket" nodes in server mode --------------
@@ -1302,6 +1671,10 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     if ui_dir and (ui_dir / "index.html").exists():
         app.mount("/", StaticFiles(directory=ui_dir, html=True), name="ui")
 
-    app.add_middleware(AuthGate, auth=auth_service, mcp_token=os.environ.get("WIREFLY_MCP_TOKEN") or None)
+    app.add_middleware(
+        AuthGate,
+        auth=auth_service,
+        mcp_token=os.environ.get("WIREFLY_MCP_TOKEN") or None,
+    )
     app.state.auth = auth_service
     return app
