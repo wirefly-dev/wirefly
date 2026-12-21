@@ -1,17 +1,17 @@
 <script lang="ts">
   import { fade, scale } from 'svelte/transition';
-  import { FolderGit2, X, GitCommitHorizontal, ArrowUp, ArrowDown, TriangleAlert, GitBranch, LoaderCircle } from '@lucide/svelte';
+  import { FolderGit2, X, GitCommitHorizontal, ArrowUp, ArrowDown, TriangleAlert, GitBranch, LoaderCircle, KeyRound, Copy } from '@lucide/svelte';
   import { api } from '../api';
   import { flows } from '../stores/flows.svelte';
   import { live } from '../stores/live.svelte';
-  import { ago, changeMark, type GitStatus } from './git';
+  import { ago, changeMark, overSsh, type GitStatus } from './git';
 
   let { onclose }: { onclose: () => void } = $props();
 
   let st = $state<GitStatus | null>(null);
   let failed = $state('');
   let error = $state('');
-  let busy = $state<'' | 'init' | 'commit' | 'push' | 'pull' | 'remote'>('');
+  let busy = $state<'' | 'init' | 'commit' | 'push' | 'pull' | 'remote' | 'key'>('');
   let message = $state('');
   let remote = $state('');
   let editingRemote = $state(false);
@@ -59,6 +59,12 @@
       const r = await api.post<{ deploy?: { rev: number } }>('/api/git/pull');
       live.toast(r.deploy ? 'Pulled, and the new flows deployed' : 'Already up to date', 'success', 4);
     });
+  const makeKey = () => act('key', () => api.post('/api/git/ssh-key'));
+  const copyKey = () =>
+    navigator.clipboard?.writeText(st?.ssh_key ?? '').then(
+      () => live.toast('Public key copied', 'success', 2),
+      () => {},
+    );
   const init = () => act('init', () => api.post('/api/git/init'), 'Repository created');
 
   function keydown(e: KeyboardEvent) {
@@ -125,6 +131,27 @@
             <button class="btn btn-ghost btn-sm" onclick={() => (editingRemote = true)}>Change</button>
           {/if}
         </div>
+        {#if st.remote && overSsh(st.remote)}
+          <div class="key">
+            {#if !st.ssh}
+              <p class="note warn"><TriangleAlert size={14} /> This remote is reached over SSH, and ssh is not installed on the server running Wirefly.</p>
+            {:else if st.ssh_key}
+              <span class="label">Deploy key</span>
+              <code class="url" title={st.ssh_key}>{st.ssh_key}</code>
+              <button class="btn btn-ghost btn-sm" onclick={copyKey}><Copy size={13} /> Copy</button>
+              <p class="muted hint">
+                Add this public key to the repository as a deploy key <b>with write access</b> (GitHub: Settings › Deploy keys;
+                GitLab: Settings › Repository › Deploy keys).
+              </p>
+            {:else}
+              <span class="label">Deploy key</span>
+              <span class="muted grow">The project has no SSH key yet: make one, then give its public half to the git server.</span>
+              <button class="btn btn-sm" onclick={makeKey} disabled={!!busy}>
+                {#if busy === 'key'}<LoaderCircle size={13} class="spin" />{:else}<KeyRound size={13} />{/if} Create a key
+              </button>
+            {/if}
+          </div>
+        {/if}
         {#if st.remote}
           <div class="sync">
             <span class="muted">
@@ -297,6 +324,25 @@
     display: flex;
     align-items: center;
     gap: 6px;
+  }
+  .key {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .key .note {
+    flex: 1;
+  }
+  .grow {
+    flex: 1;
+    min-width: 0;
+  }
+  .hint {
+    flex-basis: 100%;
+    margin: 0;
+    padding-left: 62px;
+    font-size: var(--text-xs);
   }
   .remote .input {
     flex: 1;

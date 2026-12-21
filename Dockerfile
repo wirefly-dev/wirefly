@@ -35,9 +35,10 @@ COPY --from=ui /src/dist /app/ui
 COPY examples /app/examples
 COPY docker/entrypoint.sh /usr/local/bin/wirefly-entrypoint
 
-# git: the Manage palette installs and updates packs from git repositories
+# git: the Manage palette installs and updates packs from git repositories, Version control pushes and pulls
+# the project; openssh-client: remotes over SSH (git@host:…), with the project's deploy key
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git \
+    && apt-get install -y --no-install-recommends git openssh-client \
     && rm -rf /var/lib/apt/lists/*
 
 RUN useradd --create-home --uid 1000 wirefly \

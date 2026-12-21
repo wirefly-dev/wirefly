@@ -15,6 +15,8 @@ export interface GitStatus {
   behind?: number;
   changes: { path: string; change: Change }[];
   tracked_secrets: string[];
+  ssh?: boolean;
+  ssh_key?: string;
   log: { sha: string; short: string; author: string; time: number; subject: string }[];
 }
 
@@ -23,6 +25,11 @@ export function changeMark(change: Change): string {
 }
 
 /** "just now", "5 min ago", "3 h ago", "2 days ago", then the date. `now` in seconds (for tests). */
+/** A remote git reaches over SSH (git@host:path, ssh://…), not over HTTPS or on disk. */
+export function overSsh(remote: string): boolean {
+  return !!remote && !/^(https?|file):\/\/|^\//.test(remote);
+}
+
 export function ago(time: number, now = Date.now() / 1000): string {
   const s = Math.max(0, now - time);
   if (s < 60) return 'just now';

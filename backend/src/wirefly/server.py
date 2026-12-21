@@ -1216,6 +1216,10 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     async def git_remote(body: GitRemote) -> dict[str, Any]:
         return await asyncio.to_thread(git_call, vcs.set_remote, body.url)
 
+    @app.post("/api/git/ssh-key")
+    async def git_ssh_key() -> dict[str, Any]:
+        return await asyncio.to_thread(git_call, vcs.ssh_key)
+
     @app.post("/api/git/push")
     async def git_push() -> dict[str, Any]:
         return await asyncio.to_thread(git_call, vcs.push)

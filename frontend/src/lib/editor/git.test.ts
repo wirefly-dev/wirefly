@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ago, changeMark } from './git';
+import { ago, changeMark, overSsh } from './git';
 
 describe('git helpers', () => {
   it('marks each change', () => {
@@ -15,5 +15,16 @@ describe('git helpers', () => {
     expect(ago(now - 86400, now)).toBe('1 day ago');
     expect(ago(now - 3 * 86400, now)).toBe('3 days ago');
     expect(ago(now - 30 * 86400, now)).toBe(new Date((now - 30 * 86400) * 1000).toLocaleDateString());
+  });
+});
+
+describe('overSsh', () => {
+  it('tells SSH remotes from HTTPS and folders', () => {
+    expect(overSsh('git@github.com:me/flows.git')).toBe(true);
+    expect(overSsh('ssh://git@host:2222/flows.git')).toBe(true);
+    expect(overSsh('https://github.com/me/flows.git')).toBe(false);
+    expect(overSsh('file:///srv/flows.git')).toBe(false);
+    expect(overSsh('/srv/flows.git')).toBe(false);
+    expect(overSsh('')).toBe(false);
   });
 });

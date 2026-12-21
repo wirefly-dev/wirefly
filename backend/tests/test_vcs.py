@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -277,3 +279,81 @@ def test_api_pull_runs_the_new_flows(tmp_path: Path) -> None:
         assert [n["id"] for n in c.get("/api/flows").json()["tabs"][0]["nodes"]] == ["a", "b"]
         assert c.get("/api/history").json()["entries"][0]["note"].startswith("pulled ")
         assert "deploy" not in c.post("/api/git/pull").json()  # nothing new: nothing deployed again
+
+
+# ------------------------------------------------------------------ SSH remotes
+
+
+FAKE_SSH = """#!/bin/sh
+# stands for ssh: notes its arguments, then runs the remote command here (git-receive-pack '<path>')
+echo "$@" >> "$SSH_LOG"
+while [ $# -gt 0 ]; do
+  case "$1" in -o|-i|-p) shift 2 ;; -*) shift ;; *) break ;; esac
+done
+shift  # the host
+exec sh -c "$*"
+"""
+
+
+@pytest.mark.skipif(not shutil.which("ssh-keygen"), reason="ssh-keygen is not installed")
+def test_ssh_remote_pushes_with_the_project_deploy_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = tmp_path / "p"
+    root.mkdir()
+    (root / "wirefly.yaml").write_text("name: p\n")
+    with pytest.raises(vcs.GitError, match="not in a git repository"):
+        vcs.ssh_key(root)
+    vcs.init(root)
+    assert vcs.status(root)["ssh_key"] == ""
+
+    key = vcs.ssh_key(root)["ssh_key"]
+    assert key.startswith("ssh-ed25519 ") and key.endswith(" wirefly@p")
+    assert vcs.ssh_key(root)["ssh_key"] == key  # made once
+    assert (root / ".ssh" / "id_ed25519").stat().st_mode & 0o077 == 0
+    assert "/.ssh/" in (root / ".gitignore").read_text().split()
+    vcs.commit(root, "first")
+    assert ".ssh/id_ed25519" not in sh(root, "ls-files")
+
+    bare = tmp_path / "remote.git"
+    subprocess.run(["git", "init", "-q", "--bare", "--initial-branch=main", str(bare)], check=True)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "ssh").write_text(FAKE_SSH)
+    (bin_dir / "ssh").chmod(0o755)
+    log = tmp_path / "ssh.log"
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.setenv("SSH_LOG", str(log))
+    monkeypatch.delenv("GIT_SSH_COMMAND", raising=False)
+    vcs.set_remote(root, f"git@example.test:{bare}")
+    assert vcs.push(root)["upstream"]
+    assert sh(bare, "log", "--format=%s") == "first\n"
+    used = log.read_text()
+    assert f"-i {root / '.ssh' / 'id_ed25519'}" in used and "IdentitiesOnly=yes" in used
+    assert f"UserKnownHostsFile={root / '.ssh' / 'known_hosts'}" in used and "StrictHostKeyChecking=accept-new" in used
+
+
+def test_an_ssh_remote_without_ssh_says_so(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = tmp_path / "p"
+    root.mkdir()
+    (root / "wirefly.yaml").write_text("name: p\n")
+    vcs.init(root)
+    vcs.commit(root, "first")
+    vcs.set_remote(root, "git@github.com:me/flows.git")
+    which = shutil.which
+    monkeypatch.setattr(vcs.shutil, "which", lambda name: None if name.startswith("ssh") else which(name))
+    assert vcs.status(root)["ssh"] is False
+    for action in (vcs.push, vcs.pull):
+        with pytest.raises(vcs.GitError, match="ssh is not installed") as exc:
+            action(root)
+        assert exc.value.status == 501
+    with pytest.raises(vcs.GitError, match="ssh-keygen not found"):
+        vcs.ssh_key(root)
+
+
+def test_api_ssh_key(tmp_path: Path) -> None:
+    client = TestClient(create_app(tmp_path))
+    client.post("/api/git/init").raise_for_status()
+    r = client.post("/api/git/ssh-key")
+    if r.status_code == 501:
+        pytest.skip("ssh-keygen is not installed")
+    assert r.json()["ssh_key"].startswith("ssh-ed25519 ")
+    assert client.get("/api/git").json()["ssh_key"] == r.json()["ssh_key"]
