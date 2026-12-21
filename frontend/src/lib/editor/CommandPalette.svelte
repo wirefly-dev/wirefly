@@ -174,7 +174,7 @@
     {
       id: 'export-flow',
       group: 'Actions',
-      label: 'Export this flow (Wirefly file)…',
+      label: 'Export this flow or subflow (Wirefly file)…',
       icon: FileDown,
       run: () => exportFlow(flows.activeId),
     },
