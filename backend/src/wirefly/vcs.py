@@ -5,12 +5,17 @@ editor): a push that needs a password fails with git's message instead of hangin
 always limited to the project folder (`-- .`), so a project inside a larger repository commits its own files
 only. `secrets.yaml` and `auth.yaml` stay out of git: they are added to .gitignore, and a commit is refused
 while git tracks one of them.
+
+SSH remotes use the project's own deploy key, `.ssh/id_ed25519` (made on request, kept out of git like the
+secrets), with the hosts it met in `.ssh/known_hosts`: a key that lives with the project, not with the machine
+(a container's home is not kept). A GIT_SSH_COMMAND set on the server wins over all of this.
 """
 
 from __future__ import annotations
 
 import os
 import re
+import shlex
 import shutil
 import subprocess
 from dataclasses import dataclass
@@ -19,7 +24,9 @@ from typing import Any
 
 from .project import ignore_in_git
 
-NEVER = ("secrets.yaml", "auth.yaml")  # passwords, sessions: never in a repository
+NEVER = ("secrets.yaml", "auth.yaml", ".ssh/")  # passwords, sessions, the deploy key: never in a repository
+SSH_DIR = ".ssh"
+SSH_KEY = "id_ed25519"
 TIMEOUT = 30.0  # seconds, local commands
 NETWORK_TIMEOUT = 90.0  # seconds, push and pull
 MAX_MESSAGE = 2000
@@ -45,14 +52,23 @@ def available() -> bool:
     return shutil.which("git") is not None
 
 
-def _env() -> dict[str, str]:
+def _ssh_command(root: Path) -> str:
+    """ssh never asks: no password prompt, and a host met for the first time is trusted (then pinned)."""
+    args = ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new"]
+    key = root / SSH_DIR / SSH_KEY
+    if key.exists():
+        args += ["-i", str(key), "-o", "IdentitiesOnly=yes", "-o", f"UserKnownHostsFile={key.parent / 'known_hosts'}"]
+    return shlex.join(args)
+
+
+def _env(root: Path) -> dict[str, str]:
     env = dict(os.environ)
     env.update(
         GIT_TERMINAL_PROMPT="0",  # no "Username for https://…": fail instead
         GIT_ASKPASS="",
         SSH_ASKPASS="",
         GIT_EDITOR="true",
-        GIT_SSH_COMMAND=env.get("GIT_SSH_COMMAND", "ssh -o BatchMode=yes"),
+        GIT_SSH_COMMAND=env.get("GIT_SSH_COMMAND") or _ssh_command(root),
         LC_ALL="C",
         GIT_OPTIONAL_LOCKS="0",  # a status reads, and writes nothing (not even the index's stat cache)
     )
@@ -64,7 +80,7 @@ def git(root: Path, *args: str, timeout: float = TIMEOUT, check: bool = True) ->
         raise GitError("git is not installed on the server", 501)
     try:
         p = subprocess.run(
-            ["git", "-C", str(root), *args], capture_output=True, text=True, timeout=timeout, env=_env(), stdin=subprocess.DEVNULL
+            ["git", "-C", str(root), *args], capture_output=True, text=True, timeout=timeout, env=_env(root), stdin=subprocess.DEVNULL
         )
     except subprocess.TimeoutExpired as exc:
         raise GitError(f"git {args[0]} took more than {timeout:g} s and was stopped") from exc
@@ -159,6 +175,8 @@ def status(root: Path) -> dict[str, Any]:
         "behind": counts[1] if counts else 0,
         "changes": _changes(root),
         "tracked_secrets": _tracked_secrets(root),
+        "ssh": shutil.which("ssh") is not None,
+        "ssh_key": _public_key(root),
     }
 
 
@@ -244,10 +262,44 @@ def set_remote(root: Path, url: str) -> dict[str, Any]:
     return status(root)
 
 
-def push(root: Path) -> dict[str, Any]:
-    st = status(root)
+def _public_key(root: Path) -> str:
+    pub = root / SSH_DIR / f"{SSH_KEY}.pub"
+    return pub.read_text(encoding="utf-8").strip() if pub.exists() else ""
+
+
+def ssh_key(root: Path) -> dict[str, Any]:
+    """Make the project's deploy key (once): its public half goes to the git server, with write access."""
+    if toplevel(root) is None:
+        raise GitError("the project is not in a git repository yet")
+    keep_secrets_out(root)
+    key = root / SSH_DIR / SSH_KEY
+    if not key.exists():
+        if shutil.which("ssh-keygen") is None:
+            raise GitError("ssh is not installed on the server running Wirefly (ssh-keygen not found)", 501)
+        key.parent.mkdir(mode=0o700, exist_ok=True)
+        res = subprocess.run(
+            ["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", f"wirefly@{root.resolve().name}", "-f", str(key)],
+            capture_output=True,
+            text=True,
+            timeout=TIMEOUT,
+            stdin=subprocess.DEVNULL,
+            check=False,
+        )
+        if res.returncode != 0:
+            raise GitError(f"ssh-keygen failed: {(res.stderr or res.stdout).strip()}", 500)
+    return status(root)
+
+
+def _ready_for_network(st: dict[str, Any]) -> None:
     if not st["repository"] or not st["remote"]:
         raise GitError("set a remote (origin) first")
+    if not re.match(r"^(https?|file)://|^/", st["remote"]) and not st["ssh"]:
+        raise GitError("the remote is reached over SSH, and ssh is not installed on the server running Wirefly", 501)
+
+
+def push(root: Path) -> dict[str, Any]:
+    st = status(root)
+    _ready_for_network(st)
     if not st["commits"]:
         raise GitError("nothing to push: commit first")
     git(root, "push", "-u", "origin", "HEAD", timeout=NETWORK_TIMEOUT)
@@ -257,8 +309,7 @@ def push(root: Path) -> dict[str, Any]:
 def pull(root: Path) -> dict[str, Any]:
     """Bring the remote's commits (fast-forward only: no merge made on the server). The caller reloads the flows."""
     st = status(root)
-    if not st["repository"] or not st["remote"]:
-        raise GitError("set a remote (origin) first")
+    _ready_for_network(st)
     if st["changes"]:
         raise GitError("commit the changes first: a pull needs a clean project")
     if st["upstream"]:
