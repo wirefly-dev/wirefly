@@ -155,6 +155,20 @@ class DashboardStore {
     this.page = n;
     this.save();
   }
+
+  /** Widget nodes assigned to a page: while there are some, the page comes back (knownPages). */
+  widgetsOn(page: string): number {
+    return flows.allNodes.filter((n) => this.widgetOf(n.data.type) && (n.data.config.group ?? 'Home') === page).length;
+  }
+
+  /** Delete an empty page (never the last one). */
+  deletePage(name: string) {
+    if (this.knownPages.length < 2 || this.widgetsOn(name)) return;
+    this.pages = this.pages.filter((p) => p !== name);
+    delete this.layouts[name];
+    if (this.page === name) this.page = this.knownPages[0];
+    this.save();
+  }
 }
 
 export const dashboard = new DashboardStore();
