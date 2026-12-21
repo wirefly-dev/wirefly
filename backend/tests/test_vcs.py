@@ -357,3 +357,18 @@ def test_api_ssh_key(tmp_path: Path) -> None:
         pytest.skip("ssh-keygen is not installed")
     assert r.json()["ssh_key"].startswith("ssh-ed25519 ")
     assert client.get("/api/git").json()["ssh_key"] == r.json()["ssh_key"]
+
+
+def test_a_remote_in_another_hash_algorithm_is_explained(tmp_path: Path) -> None:
+    root = tmp_path / "p"
+    root.mkdir()
+    vcs.init(root)
+    (root / "a").write_text("1")
+    vcs.commit(root, "one")
+    bare = tmp_path / "remote.git"
+    made = subprocess.run(["git", "init", "-q", "--bare", "--object-format=sha256", str(bare)], capture_output=True)
+    if made.returncode != 0:
+        pytest.skip("this git cannot make a SHA-256 repository")
+    vcs.set_remote(root, str(bare))
+    with pytest.raises(vcs.GitError, match="remote repository stores its commits in SHA256, this one in SHA1"):
+        vcs.push(root)
