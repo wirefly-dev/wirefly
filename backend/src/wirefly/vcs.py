@@ -302,7 +302,18 @@ def push(root: Path) -> dict[str, Any]:
     _ready_for_network(st)
     if not st["commits"]:
         raise GitError("nothing to push: commit first")
-    git(root, "push", "-u", "origin", "HEAD", timeout=NETWORK_TIMEOUT)
+    try:
+        git(root, "push", "-u", "origin", "HEAD", timeout=NETWORK_TIMEOUT)
+    except GitError as exc:
+        if "hash algorithm" not in str(exc):
+            raise
+        mine = git(root, "rev-parse", "--show-object-format", check=False).out.strip() or "sha1"
+        other = "sha256" if mine == "sha1" else "sha1"
+        raise GitError(
+            f"the remote repository stores its commits in {other.upper()}, this one in {mine.upper()}: git cannot push "
+            f"from one to the other. Make the remote again in {mine.upper()} (GitHub's default), or start this "
+            f"repository again in {other.upper()}."
+        ) from exc
     return status(root)
 
 
