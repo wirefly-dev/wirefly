@@ -229,6 +229,16 @@ export function liveGroups(tab: FlowTab): ApiGroup[] {
     .filter((g) => g.nodes.length);
 }
 
+/** A subflow of a flow file (template, pack example, import): its properties and its graph to paste. */
+export interface FileSubflow {
+  id: string;
+  label: string;
+  description: string;
+  icon: string;
+  params: ApiParam[];
+  graph: ClipboardData;
+}
+
 /** What POST /api/import/node-red returns. */
 export interface ImportResult {
   tabs: ApiTab[];
@@ -824,6 +834,35 @@ class FlowStore {
   }
 
   /** A new flow tab holding a copy of `data` (a flow template), with fresh ids. Saved at the next deploy. */
+  /** A flow file's content: its subflows as new ones (fresh ids, so they never replace the project's own), then
+   * its tab, if it has one. Returns the new tab's id, or the first subflow's (then opened). */
+  addFromFile(title: string, tab: ClipboardData | null, subflows: FileSubflow[] = []): string {
+    const types = new Map(subflows.map((s) => [SUBFLOW_PREFIX + s.id, SUBFLOW_PREFIX + uid('subflow')]));
+    const retype = (d: ClipboardData): ClipboardData => ({
+      ...d,
+      nodes: d.nodes.map((n) => ({ ...n, type: types.get(n.type) ?? n.type })),
+    });
+    const made = subflows.map((s) => {
+      const sf = new FlowTab(types.get(SUBFLOW_PREFIX + s.id)!.slice(SUBFLOW_PREFIX.length), s.label, [], [], 'subflow');
+      sf.description = s.description;
+      sf.params = s.params.map((p) => ({ ...p }));
+      sf.setIcon(s.icon || 'boxes');
+      return sf;
+    });
+    // every subflow exists before any graph is pasted: their instances refer to each other
+    this.subflows = [...this.subflows, ...made];
+    subflows.forEach((s, i) => {
+      this.activeId = made[i].id;
+      this.paste(retype(s.graph), { x: 80, y: 80 });
+      made[i].nodes = made[i].nodes.map((n) => ({ ...n, selected: false }));
+      this.history.delete(made[i].id);
+    });
+    this.structureDirty = true;
+    if (tab) return this.addTabFrom(title, retype(tab));
+    this.openSubflow(made[0].id);
+    return made[0].id;
+  }
+
   addTabFrom(label: string, data: ClipboardData): string {
     this.addTab();
     const tab = this.active;

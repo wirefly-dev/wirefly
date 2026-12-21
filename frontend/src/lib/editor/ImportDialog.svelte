@@ -2,7 +2,7 @@
   import { fade, scale } from 'svelte/transition';
   import { FileUp, X, TriangleAlert, Info, CircleCheck, Workflow, Boxes } from '@lucide/svelte';
   import { api } from '../api';
-  import { flows, type ClipboardData, type ImportResult } from '../stores/flows.svelte';
+  import { flows, type ClipboardData, type FileSubflow, type ImportResult } from '../stores/flows.svelte';
   import { live } from '../stores/live.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
@@ -12,7 +12,9 @@
   let error = $state('');
   let result = $state<ImportResult | null>(null);
   /** a Wirefly flow file (YAML of a project's flows/ or a pack's examples/): added as one new tab */
-  let tab = $state<{ title: string; missing: string[]; tab: ClipboardData } | null>(null);
+  let tab = $state<{ title: string; missing: string[]; nodes: number; tab: ClipboardData | null; subflows: FileSubflow[] } | null>(
+    null,
+  );
   let fileInput = $state<HTMLInputElement>();
 
   const warnings = $derived(result?.report.filter((r) => r.level === 'warning') ?? []);
@@ -49,8 +51,9 @@
 
   function addTab() {
     if (!tab) return;
-    flows.addTabFrom(tab.title, tab.tab);
-    live.toast(`“${tab.title}” added as a new tab — check its settings, then Deploy`, tab.missing.length ? 'warning' : 'success', 5);
+    flows.addFromFile(tab.title, tab.tab, tab.subflows);
+    const what = tab.tab ? 'as a new tab' : 'as a subflow';
+    live.toast(`“${tab.title}” added ${what} — check its settings, then Deploy`, tab.missing.length ? 'warning' : 'success', 5);
     onclose();
   }
 
@@ -80,7 +83,8 @@
     <div class="body">
       <div class="stats">
         <div><Workflow size={15} /> <b>{tab.title}</b></div>
-        <div><CircleCheck size={15} /> <b>{tab.tab.nodes.length}</b> nodes</div>
+        <div><CircleCheck size={15} /> <b>{tab.nodes}</b> nodes</div>
+        {#if tab.subflows.length}<div><Boxes size={15} /> <b>{tab.subflows.length}</b> subflow{tab.subflows.length === 1 ? '' : 's'}</div>{/if}
       </div>
       {#if tab.missing.length}
         <p class="error">
@@ -93,7 +97,7 @@
       <button class="btn btn-ghost" onclick={() => (tab = null)}>Back</button>
       <span class="grow"></span>
       <button class="btn btn-ghost" onclick={onclose}>Cancel</button>
-      <button class="btn btn-primary" disabled={!tab.tab.nodes.length} onclick={addTab}>Add as a new tab</button>
+      <button class="btn btn-primary" disabled={!tab.nodes} onclick={addTab}>{tab.tab ? 'Add as a new tab' : 'Add the subflow'}</button>
     </footer>
   {:else if !result}
     <div class="body">

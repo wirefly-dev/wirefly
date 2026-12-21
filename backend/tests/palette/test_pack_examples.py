@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from itertools import pairwise
 from pathlib import Path
 
 import yaml
@@ -172,7 +173,7 @@ def test_a_tab_is_exported_as_a_flow_file_without_its_secrets(tmp_path: Path) ->
         "groups": [],
     }
     with TestClient(create_app(root, registry=default_registry())) as c:
-        r = c.post("/api/export/wirefly", json=tab)
+        r = c.post("/api/export/wirefly", json={"tab": tab})
         assert r.status_code == 200, r.text
         out = r.json()
         assert out["filename"] == "my-home-lights.yaml"
@@ -191,3 +192,67 @@ def test_a_tab_is_exported_as_a_flow_file_without_its_secrets(tmp_path: Path) ->
             "/api/import/wirefly", json={"text": text}
         ).json()  # and it imports again
         assert back["title"] == "My Home: lights!" and back["nodes"] == 4
+
+
+def sub(sid: str, label: str, inner: list[dict], params: list[dict] | None = None) -> dict:
+    """An editor subflow: in → inner nodes (chained) → out."""
+    nodes = [
+        {"id": f"{sid}-in", "type": "subflow-in", "x": 0, "y": 0, "config": {}},
+        *inner,
+        {"id": f"{sid}-out", "type": "subflow-out", "x": 400, "y": 0, "config": {"port": 1}},
+    ]
+    chain = [n["id"] for n in nodes]
+    edges = [{"source": a, "target": b} for a, b in pairwise(chain)]
+    return {"id": sid, "label": label, "icon": "boxes", "params": params or [], "nodes": nodes, "edges": edges, "groups": []}
+
+
+def test_the_subflows_a_tab_uses_go_with_it(tmp_path: Path) -> None:
+    root = tmp_path / "project"
+    (root / "flows").mkdir(parents=True)
+    code = "def on_message(msg, send):\n    return msg\n"
+    inner = sub("sf-inner", "Inner", [{"id": "deep", "type": "function", "x": 200, "y": 0, "config": {"code": code}}])
+    outer = sub(
+        "sf-outer",
+        "Outer",
+        [
+            {"id": "use-inner", "type": "subflow:sf-inner", "x": 200, "y": 0, "config": {}},
+            {"id": "pw", "type": "mqtt-broker", "x": 200, "y": 100, "config": {"host": "h", "password": "hunter2"}},
+        ],
+        [{"name": "room", "label": "Room", "type": "str", "default": "kitchen"}],
+    )
+    unused = sub("sf-unused", "Unused", [])
+    tab = {
+        "id": "t",
+        "label": "Uses subflows",
+        "nodes": [
+            {"id": "go", "type": "inject", "x": 0, "y": 0, "config": {}},
+            {"id": "one", "type": "subflow:sf-outer", "x": 200, "y": 0, "config": {"room": "hall"}},
+        ],
+        "edges": [{"source": "go", "target": "one"}],
+        "groups": [],
+    }
+    with TestClient(create_app(root, registry=default_registry())) as c:
+        out = c.post("/api/export/wirefly", json={"tab": tab, "subflows": [inner, outer, unused]}).json()
+        assert "hunter2" not in out["text"]
+        data = yaml.safe_load(out["text"])
+        assert [sf["id"] for sf in data["subflows"]] == ["sf-outer", "sf-inner"]  # used ones, nested too
+        assert {n["id"]: n for n in data["subflows"][1]["nodes"]}["deep"]["config"]["code"] == code
+        assert data["subflows"][0]["params"][0]["default"] == "kitchen"
+
+        back = c.post("/api/import/wirefly", json={"text": out["text"]}).json()
+        assert back["missing"] == []  # the subflow types come with the file
+        assert [sf["id"] for sf in back["subflows"]] == ["sf-outer", "sf-inner"]
+        assert back["subflows"][0]["params"][0]["name"] == "room"
+        assert {n["type"] for n in back["subflows"][0]["graph"]["nodes"]} >= {"subflow:sf-inner", "subflow-in"}
+        assert [n["type"] for n in back["tab"]["nodes"]] == ["inject", "subflow:sf-outer"]
+
+        # a subflow alone: a file with no tab, only subflows
+        one = c.post("/api/export/wirefly", json={"subflows": [inner, outer], "subflow": "sf-outer"}).json()
+        assert one["filename"] == "outer.yaml"
+        alone = yaml.safe_load(one["text"])
+        assert "nodes" not in alone and [sf["id"] for sf in alone["subflows"]] == ["sf-outer", "sf-inner"]
+        back = c.post("/api/import/wirefly", json={"text": one["text"]}).json()
+        assert back["tab"] is None and back["title"] == "Outer" and back["missing"] == []
+
+        assert c.post("/api/export/wirefly", json={"subflows": [inner], "subflow": "nope"}).status_code == 404
+        assert c.post("/api/export/wirefly", json={}).status_code == 422

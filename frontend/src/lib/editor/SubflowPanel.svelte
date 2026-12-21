@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Plus, Trash2, X, Crosshair, LogIn, LogOut } from '@lucide/svelte';
+  import { Plus, Trash2, X, Crosshair, LogIn, LogOut, FileDown } from '@lucide/svelte';
+  import { exportFlow } from './exportflow';
   import { flows, type FlowTab } from '../stores/flows.svelte';
   import { live } from '../stores/live.svelte';
   import { canvas } from './canvas';
@@ -50,6 +51,9 @@
       </div>
     </div>
     <div class="tools">
+      <button class="btn btn-ghost btn-icon" title="Export subflow (Wirefly file)" aria-label="Export subflow" onclick={() => exportFlow(sf.id)}>
+        <FileDown size={15} />
+      </button>
       <button class="btn btn-ghost btn-icon danger" title="Delete subflow" onclick={remove}><Trash2 size={15} /></button>
       <button class="btn btn-ghost btn-icon" title="Close" onclick={() => flows.closeSubflow(sf.id)}><X size={15} /></button>
     </div>
