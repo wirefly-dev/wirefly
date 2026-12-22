@@ -22,8 +22,8 @@ LABELS = {"admin": "Admin", "dashboard": "Dashboard", "view": "Dashboard, read o
 _READ = re.compile(r"^/api/(info|node-types|flows|dashboard|html-widgets(/.+)?|widgets/[^/]+/image|metrics|ws)$")
 # its own account, but its access tokens
 _ACCOUNT = re.compile(r"^/api/account(/(?!tokens(/|$)).*)?$")
-# the widgets' own actions: a click, a slider, an HTML widget's send and set
-_ACT = re.compile(r"^/api/widgets/[^/]+(/state)?$")
+# the widgets' own actions: a click, a slider, a file, an HTML widget's send and set
+_ACT = re.compile(r"^/api/widgets/[^/]+(/state|/file)?$")
 
 # live events a dashboard account gets; those naming a node, only for widget nodes
 _EVENTS = {"value", "series", "point", "status", "dashboard", "widget-file", "deployed", "catalog", "toast", "notified"}

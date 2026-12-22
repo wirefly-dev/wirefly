@@ -16,6 +16,7 @@ from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated, Any, Literal
+from urllib.parse import unquote
 
 import yaml
 from fastapi import Body, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
@@ -42,6 +43,7 @@ from .fields import FieldError, validate_config
 from .importers.nodered import convert as convert_node_red
 from .jsonutil import jsonable
 from .nodes.http import BodyTooLarge, max_body, max_pending, read_body
+from .nodes.widgets import UiFile, file_name
 from .palette.routes import register as palette_register
 from .palette.updates import UpdateChecker
 from .auth import Auth, AuthConfig
@@ -904,6 +906,30 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         # an SVG opened at this address must not run its scripts on Wirefly's origin
         headers = {"Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox"}
         return Response(image[0], media_type=image[1], headers=headers)
+
+    @app.post("/api/widgets/{node_id}/file")
+    async def widget_file(node_id: str, request: Request) -> dict[str, Any]:
+        """A file for a File node (ui-file): the body is its content, X-Filename its name (percent-encoded)."""
+        dashboard_may_use(request, node_id)
+        node = runtime.nodes.get(node_id)
+        if not isinstance(node, UiFile):
+            raise HTTPException(404, "no File node running here")
+        name = file_name(unquote(request.headers.get("x-filename", "")))
+        media_type = request.headers.get("content-type", "") or "application/octet-stream"
+        if not node.takes(name, media_type):
+            raise HTTPException(415, f"not an accepted file ({node.config.accept})")
+        try:
+            content = await read_body(request, node.max_bytes)
+        except BodyTooLarge:
+            raise HTTPException(413, f"larger than {node.config.max_mb} MB") from None
+        if runtime.nodes.get(node_id) is not node:
+            raise HTTPException(409, "the flow was deployed meanwhile: send the file again")
+        try:
+            await node.on_file(name, media_type, content)
+        except Exception as exc:
+            runtime.report_error(node, exc, None)
+            raise HTTPException(500, "the flow could not take the file") from exc
+        return {"ok": True}
 
     @app.post("/api/widgets/{node_id}")
     async def widget(node_id: str, data: WidgetInput, request: Request) -> dict[str, Any]:
