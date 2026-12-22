@@ -369,3 +369,10 @@ def test_image_served_to_the_dashboard(tmp_path: Path) -> None:
         r = client.get("/api/widgets/img/image")
         assert r.status_code == 200 and r.headers["content-type"].startswith("image/svg+xml")
         assert "sandbox" in r.headers["content-security-policy"]
+
+
+@pytest.mark.parametrize("page", sorted(BUILTIN_DIR.glob("*.html")), ids=lambda p: p.stem)
+def test_no_widget_relies_on_a_form_submit(page: Path) -> None:
+    """The widgets' frame has no allow-forms: the browser drops a submit before its event."""
+    html = page.read_text()
+    assert "onsubmit" not in html and 'type="submit"' not in html
