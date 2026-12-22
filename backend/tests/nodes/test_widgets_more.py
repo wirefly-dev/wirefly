@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from wirefly.nodes import widgets as w
-from wirefly.nodes.widgets import UiForm, UiHeatmap, UiImage, UiStatus, UiThermostat, jpeg_frames, parse_fields
+from wirefly.nodes.widgets import UiFile, UiForm, UiHeatmap, UiImage, UiStatus, UiThermostat, jpeg_frames, parse_fields
 from wirefly.testing import NodeHarness
 from wirefly.widgets import BUILTIN_DIR
 
@@ -38,6 +38,7 @@ def value(h: NodeHarness) -> Any:
         (UiHeatmap, "ui-heatmap", "html:wirefly/heatmap", 1),
         (UiStatus, "ui-status", "html:wirefly/status", 1),
         (UiImage, "ui-image", "image", 0),
+        (UiFile, "ui-file", "file", 1),
     ],
 )
 def test_metadata(cls: Any, type_: str, widget: str, outputs: int) -> None:

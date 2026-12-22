@@ -25,6 +25,7 @@ const DEFAULT_SIZE: Record<string, { w: number; h: number }> = {
   table: { w: 6, h: 4 },
   map: { w: 6, h: 4 },
   image: { w: 4, h: 4 },
+  file: { w: 4, h: 2 },
   'html:wirefly/thermostat': { w: 3, h: 5 },
   'html:wirefly/form': { w: 4, h: 5 },
   'html:wirefly/heatmap': { w: 8, h: 3 },

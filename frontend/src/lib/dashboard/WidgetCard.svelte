@@ -13,6 +13,7 @@
   import TableWidget from './widgets/TableWidget.svelte';
   import MapWidget from './widgets/MapWidget.svelte';
   import ImageWidget from './widgets/ImageWidget.svelte';
+  import FileWidget from './widgets/FileWidget.svelte';
   import ChartWidget from './widgets/ChartWidget.svelte';
   import FlowWidget from './widgets/FlowWidget.svelte';
   import LightWidget from './widgets/LightWidget.svelte';
@@ -30,6 +31,7 @@
     table: TableWidget,
     map: MapWidget,
     image: ImageWidget,
+    file: FileWidget,
     chart: ChartWidget,
     flow: FlowWidget,
     light: LightWidget,

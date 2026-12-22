@@ -73,8 +73,10 @@ def test_policy_table() -> None:
         assert not allowed(role, "GET", "/api/flowsx")
     assert allowed("dashboard", "POST", "/api/widgets/btn")
     assert allowed("dashboard", "POST", "/api/widgets/btn/state")
+    assert allowed("dashboard", "POST", "/api/widgets/up/file")
     assert not allowed("view", "POST", "/api/widgets/btn")
     assert not allowed("view", "POST", "/api/widgets/btn/state")
+    assert not allowed("view", "POST", "/api/widgets/up/file")
     assert allowed("admin", "PUT", "/api/flows")
 
 
@@ -126,6 +128,7 @@ def test_dashboard_account_uses_widgets(client: TestClient) -> None:
     # a node that is not a widget, through the widget route: refused
     assert client.post("/api/widgets/fn", json={"value": True}).status_code == 403
     assert client.post("/api/widgets/fn/state", json={"topic": None, "value": 1}).status_code == 403
+    assert client.post("/api/widgets/fn/file", content=b"x").status_code == 403
 
 
 def test_view_account_reads_only(client: TestClient) -> None:
