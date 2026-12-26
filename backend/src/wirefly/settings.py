@@ -23,6 +23,8 @@ class Settings(BaseModel):
     pack_updates: PackUpdates = "1d"
     #: commit the project to its git repository after each deploy (when it is in one)
     git_autocommit: bool = False
+    #: back the project up every night, in its backups/ folder
+    nightly_backup: bool = False
 
 
 def read(data: dict[str, Any]) -> Settings:

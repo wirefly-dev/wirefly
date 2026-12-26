@@ -21,8 +21,9 @@ from urllib.parse import unquote
 import yaml
 from fastapi import Body, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.background import BackgroundTask
 from pydantic import (
     AfterValidator,
     BaseModel,
@@ -38,7 +39,7 @@ from . import __version__
 from .context import SCOPES, Context, context_rows, storable
 from .events import sanitize
 from .flowtests import tests_of
-from . import flowtemplates, vcs
+from . import backup, flowtemplates, vcs
 from .fields import FieldError, validate_config
 from .importers.nodered import convert as convert_node_red
 from .jsonutil import jsonable
@@ -72,6 +73,10 @@ log = logging.getLogger("wirefly.server")
 
 # ---------------------------------------------------------------- API models
 # The editor's view of a flow: nodes with a position, and edges between ports.
+
+
+class BackupIn(BaseModel):
+    passphrase: str = Field(default="", max_length=1000)
 
 
 # Ids end up in file names (flows/<tab>.yaml, flows/<tab>/<node>.py): no dots, no slashes.
@@ -550,6 +555,7 @@ class RunTests(BaseModel):
 def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry | None = None, auth: AuthConfig | None = None) -> FastAPI:
     """The Wirefly app of a project. `auth`: how sign-in works (None: no sign-in, as for tests and embedding;
     `wirefly run` asks for it)."""
+    backup.apply_staged(project_dir)  # before anything reads the project
     registry = registry or default_registry()
     runtime = Runtime(registry)
     runtime.project_root = project_dir
@@ -561,6 +567,7 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     runtime.widget_exists = widgets.exists
     watchdog = LoopWatchdog(runtime)
     updates = UpdateChecker(studio, runtime.bus.emit, lambda: UPDATE_EVERY[read_settings(project.settings()).pack_updates])
+    nightly = backup.NightlyBackup(project_dir, lambda: read_settings(project.settings()).nightly_backup, runtime.bus.emit)
     auth_file = Path(os.environ["WIREFLY_AUTH_FILE"]) if os.environ.get("WIREFLY_AUTH_FILE") else project_dir / "auth.yaml"
     auth_service = Auth(auth_file, auth or AuthConfig(enabled=False))
 
@@ -588,9 +595,11 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         installing = asyncio.create_task(install_waiting(waiting_packs(studio)))
         updates.start()
         reminding = asyncio.create_task(remind_setup())
+        backing_up = asyncio.create_task(nightly.run())
         async with app.state.mcp.session_manager.run():
             yield
         reminding.cancel()
+        backing_up.cancel()
         await updates.stop()
         installing.cancel()
         with contextlib.suppress(asyncio.CancelledError, Exception):  # logged where it happened
@@ -1221,6 +1230,56 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         data = settings.model_dump()
         runtime.bus.emit({"t": "settings", "data": data})
         return data
+
+    # ---- Backup: the whole project in a zip, and its restoration at the next start ----
+    @app.get("/api/backup")
+    async def backup_state() -> dict[str, Any]:
+        newest = next(iter(backup.automatic(project_dir)), None)
+        waiting = backup.staged(project_dir)
+        return {
+            "last": {"name": newest.name, "time": newest.stat().st_mtime, "size": newest.stat().st_size} if newest else None,
+            "passphrase": bool(os.environ.get(backup.PASSPHRASE_ENV)),
+            "waiting": waiting and {"created": waiting["created"], "private": waiting["private"]},
+        }
+
+    @app.post("/api/backup")
+    async def backup_download(body: BackupIn) -> FileResponse:
+        target = backup.temporary()
+        try:
+            runtime.contexts.flush()  # what the nodes keep, as it is now
+            await asyncio.to_thread(backup.create, project_dir, target, body.passphrase)
+        except (ValueError, OSError) as exc:
+            target.unlink(missing_ok=True)
+            raise HTTPException(422 if isinstance(exc, ValueError) else 500, str(exc)) from exc
+        return FileResponse(target, media_type="application/zip", filename=backup.file_name(), background=BackgroundTask(target.unlink, missing_ok=True))
+
+    restoring = asyncio.Lock()
+
+    @app.post("/api/backup/restore")
+    async def backup_restore(request: Request, without_private: bool = False) -> dict[str, Any]:
+        """Check a backup (the body) and keep it for the next start. X-Passphrase: percent-encoded."""
+        target = backup.temporary()
+        try:
+            size = 0
+            with target.open("wb") as f:
+                async for chunk in request.stream():
+                    size += len(chunk)
+                    if size > backup.MAX_SIZE:
+                        raise HTTPException(413, "the backup is too large")
+                    await asyncio.to_thread(f.write, chunk)
+            async with restoring:
+                plan = await asyncio.to_thread(backup.stage, project_dir, target, unquote(request.headers.get("x-passphrase", "")), without_private)
+        except (ValueError, OSError) as exc:
+            raise HTTPException(422 if isinstance(exc, ValueError) else 500, str(exc)) from exc
+        finally:
+            target.unlink(missing_ok=True)
+        return {"created": plan["created"], "private": plan["private"]}
+
+    @app.delete("/api/backup/restore")
+    async def backup_restore_cancel() -> dict[str, bool]:
+        async with restoring:
+            await asyncio.to_thread(backup.cancel, project_dir)
+        return {"ok": True}
 
     # ---- Context: what the nodes keep (global, per flow, per node) ----------
     def context_of(scope: str, id: str, *, read: bool = False) -> Context:
