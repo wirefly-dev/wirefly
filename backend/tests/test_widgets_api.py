@@ -15,7 +15,7 @@ W = "/api/html-widgets"
 # Every GET route, read once: none of them changes anything (a widget's frame may load any of them by
 # navigating, with no Origin header). A new GET route fails this test until someone reads it and adds it.
 SAFE_GETS = {
-    "/api/info",
+    "/api/backup", "/api/info",
     "/api/account/push",  # the devices, read from push/devices.json if it exists
     "/api/account/push/sent",  # the notifications sent, read from push/sent.json if it exists
     "/api/widgets/{node_id}/image",  # the newest image an Image node keeps in memory
