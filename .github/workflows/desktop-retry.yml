@@ -1,0 +1,40 @@
+name: Desktop app retry
+
+# GitHub cancels a job that got no machine in 15 minutes, which happens to about one Apple Silicon build in
+# five. This asks again until one is free, then the rerun adds the missing file to the release. A build or a
+# test that really failed is left alone. Runs from the default branch (workflow_run).
+on:
+  workflow_run:
+    workflows: ["Desktop app"]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    name: Ask for a machine again
+    # the first attempt only: the loop below follows the next ones
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ github.event.workflow_run.id }}
+    steps:
+      - name: Rerun what got no machine
+        run: |
+          jobs() { gh api "repos/$GH_REPO/actions/runs/$RUN/jobs?per_page=100" --jq "[.jobs[] | select($1) | .name] | join(\", \")"; }
+          for try in 1 2 3 4 5 6 7 8; do
+            failed=$(jobs '.conclusion == "failure"')
+            [ -z "$failed" ] || { echo "Really failed, not retried: $failed"; exit 0; }
+            waiting=$(jobs '.conclusion == "cancelled" and (.runner_id // 0) == 0')
+            [ -n "$waiting" ] || { echo "Nothing is waiting for a machine"; exit 0; }
+            echo "$(date -u +%H:%M) try $try: $waiting"
+            sleep 600
+            gh run rerun "$RUN" --failed
+            sleep 30
+            until [ "$(gh api "repos/$GH_REPO/actions/runs/$RUN" --jq .status || true)" = completed ]; do sleep 30; done
+          done
+          [ -z "$(jobs '.conclusion == "cancelled"')" ] || { echo "::error::Still no machine after 8 tries"; exit 1; }

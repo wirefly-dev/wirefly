@@ -3,8 +3,9 @@ name: Desktop app
 # Builds the standalone desktop app (PyInstaller) for macOS (Intel, Apple Silicon), Linux (AppImage) and
 # Windows (installer), and smoke-tests the packaged file on its OS; the AppImage is also tested on other
 # distributions. Manual (Actions → Desktop app → Run workflow) and on version tags only: macOS and Windows
-# minutes are costly. On a version tag, `release` attaches the four files and their checksums to the
-# GitHub release, only when every build and test passed.
+# minutes are costly. On a version tag, `release` attaches the files and their checksums to the GitHub
+# release, only when no build or test failed. GitHub is short of Apple Silicon machines and gives up on a job
+# that got none in 15 minutes: the release then goes out without that file, and desktop-retry.yml adds it.
 on:
   workflow_dispatch:
   push:
@@ -281,18 +282,29 @@ jobs:
   release:
     name: Attach to the GitHub release
     needs: [build, appimage-distros]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.appimage-distros.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      actions: read
     steps:
+      - name: No build failed (one that got no machine is "cancelled")
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          failed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion == "failure") | .name')
+          [ -z "$failed" ] || { echo "::error::Failed: $failed"; exit 1; }
       - uses: actions/download-artifact@v4
         with:
           merge-multiple: true
       - name: Checksums
         run: |
-          FILES="Wirefly-x86_64.AppImage Wirefly-Setup-x64.exe Wirefly-macos-arm64.zip Wirefly-macos-x86_64.zip"
+          FILES="Wirefly-x86_64.AppImage Wirefly-Setup-x64.exe Wirefly-macos-x86_64.zip"
+          if [ -f Wirefly-macos-arm64.zip ]; then FILES="$FILES Wirefly-macos-arm64.zip"
+          else echo "::warning::No Apple Silicon machine yet: released without Wirefly-macos-arm64.zip"; fi
           sha256sum $FILES > SHA256SUMS && cat SHA256SUMS
+          echo "FILES=$FILES" >> "$GITHUB_ENV"
       # creates the release when the tag has none yet; re-running replaces the assets (--clobber)
       - name: Create or update the release
         env:
@@ -308,5 +320,4 @@ jobs:
               "${GITHUB_REPOSITORY_OWNER,,}" "$VERSION" "$NOTES" > notes.md
             gh release edit "$TAG" --notes-file notes.md
           fi
-          gh release upload "$TAG" Wirefly-x86_64.AppImage Wirefly-Setup-x64.exe Wirefly-macos-arm64.zip \
-            Wirefly-macos-x86_64.zip SHA256SUMS --clobber
+          gh release upload "$TAG" $FILES SHA256SUMS --clobber
