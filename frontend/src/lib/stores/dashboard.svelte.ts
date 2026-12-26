@@ -25,6 +25,7 @@ const DEFAULT_SIZE: Record<string, { w: number; h: number }> = {
   table: { w: 6, h: 4 },
   map: { w: 6, h: 4 },
   image: { w: 4, h: 4 },
+  file: { w: 4, h: 2 },
   'html:wirefly/thermostat': { w: 3, h: 5 },
   'html:wirefly/form': { w: 4, h: 5 },
   'html:wirefly/heatmap': { w: 8, h: 3 },
@@ -153,6 +154,20 @@ class DashboardStore {
     this.pages = [...this.pages, n];
     this.layouts[n] = [];
     this.page = n;
+    this.save();
+  }
+
+  /** Widget nodes assigned to a page: while there are some, the page comes back (knownPages). */
+  widgetsOn(page: string): number {
+    return flows.allNodes.filter((n) => this.widgetOf(n.data.type) && (n.data.config.group ?? 'Home') === page).length;
+  }
+
+  /** Delete an empty page (never the last one). */
+  deletePage(name: string) {
+    if (this.knownPages.length < 2 || this.widgetsOn(name)) return;
+    this.pages = this.pages.filter((p) => p !== name);
+    delete this.layouts[name];
+    if (this.page === name) this.page = this.knownPages[0];
     this.save();
   }
 }

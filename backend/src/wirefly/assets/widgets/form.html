@@ -20,7 +20,7 @@
 <body>
 <form id="form" autocomplete="off">
   <div id="fields" style="display: contents"></div>
-  <div style="display: flex; align-items: center; gap: 10px"><button id="send" type="submit">Send</button><span id="sent"></span></div>
+  <div style="display: flex; align-items: center; gap: 10px"><button id="send" type="button">Send</button><span id="sent"></span></div>
 </form>
 <script>
   const form = document.getElementById('form'), fieldsEl = document.getElementById('fields');
@@ -63,8 +63,9 @@
     }
   }
 
-  form.onsubmit = (e) => {
-    e.preventDefault();
+  // no submit event: the widget's frame is sandboxed without allow-forms, the browser drops it
+  function submit() {
+    if (!form.reportValidity()) return;
     const out = {};
     for (const f of fields) {
       const el = form.querySelector('[name="' + f.key + '"]');
@@ -73,6 +74,10 @@
     wirefly.send({ topic: 'submit', payload: out });
     const s = document.getElementById('sent');
     s.textContent = 'Sent'; setTimeout(() => (s.textContent = ''), 2000);
+  }
+  document.getElementById('send').onclick = submit;
+  form.onkeydown = (e) => {
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT' && !e.isComposing) { e.preventDefault(); submit(); }
   };
 
   // the node's value: {fields: [{key, label, type, options}], values: {key: value}, button, seq}

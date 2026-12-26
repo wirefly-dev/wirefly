@@ -7,7 +7,7 @@
   import { flows } from '../stores/flows.svelte';
   import { ui } from '../stores/ui.svelte';
   import { live } from '../stores/live.svelte';
-  import type { ClipboardData } from '../stores/flows.svelte';
+  import type { ClipboardData, FileSubflow } from '../stores/flows.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -21,7 +21,10 @@
     missing: string[];
   }
   interface Template extends Summary {
-    tab: ClipboardData;
+    /** none in a file holding only a subflow */
+    tab: ClipboardData | null;
+    /** a pack example's subflows */
+    subflows?: FileSubflow[];
   }
 
   let rows = $state<Summary[] | null>(null);
@@ -59,8 +62,8 @@
     if (!detail || detail.missing.length) return;
     busy = true;
     ui.setView('editor');
-    flows.addTabFrom(detail.title, detail.tab);
-    live.toast(`“${detail.title}” added as a new tab: change its settings, then Deploy`, 'success', 5);
+    flows.addFromFile(detail.title, detail.tab, detail.subflows);
+    live.toast(`“${detail.title}” added${detail.tab ? ' as a new tab' : ''}: change its settings, then Deploy`, 'success', 5);
     onclose();
   }
 
@@ -118,7 +121,7 @@
           {/if}
           <h4>{detail.nodes} nodes</h4>
           <ul class="nodes">
-            {#each detail.tab.nodes as n (n.id)}
+            {#each [...(detail.tab?.nodes ?? []), ...(detail.subflows ?? []).flatMap((s) => s.graph.nodes)] as n (n.id)}
               <li class:missing={detail.missing.includes(n.type)}>
                 <span class="name">{(n.config?.name as string) || label(n.type)}</span>
                 <span class="type">{label(n.type)}</span>

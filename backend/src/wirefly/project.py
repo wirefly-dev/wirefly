@@ -30,6 +30,7 @@ import yaml
 from .legacy import adopt_project_file
 from .registry import Registry
 from .runtime import FlowDef, GroupDef, NodeDef
+from .subflows import PREFIX as SUBFLOW_PREFIX
 from .subflows import SubflowDef, SubflowParam
 
 log = logging.getLogger("wirefly.project")
@@ -146,20 +147,24 @@ class Project:
         return [self._load_flow(files[i]) for i in ids]
 
     def _load_flow(self, path: Path) -> FlowDef:
-        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        return self.parse_flow(yaml.safe_load(path.read_text(encoding="utf-8")) or {}, path.stem, self.flows_dir)
+
+    def parse_flow(self, data: dict[str, Any], default_id: str, base: Path, *, secrets: bool = True) -> FlowDef:
+        """A flow file's content; its `$file` references are read in `base`. A flow from elsewhere (a pack's
+        example, an imported file) takes no secrets: the project's are keyed by its own node ids."""
         owner = "ai" if data.get("owner") == "ai" else ""
         flow = FlowDef(
-            id=str(data.get("id", path.stem)),
-            label=str(data.get("label", path.stem)),
+            id=str(data.get("id", default_id)),
+            label=str(data.get("label", default_id)),
             owner=owner,
             disabled=data.get("disabled") is True,
         )
-        flow.nodes = self._load_nodes(data, flow.id, self.flows_dir)
+        flow.nodes = self._load_nodes(data, flow.id, base, secrets=secrets)
         flow.groups = _load_groups(data.get("groups"), {n.id for n in flow.nodes})
         return flow
 
-    def _load_nodes(self, data: dict[str, Any], graph_id: str, base: Path) -> list[NodeDef]:
-        secrets = self.load_secrets()
+    def _load_nodes(self, data: dict[str, Any], graph_id: str, base: Path, *, secrets: bool = True) -> list[NodeDef]:
+        rows = self.load_secrets() if secrets else {}
         return [
             NodeDef(
                 id=str(n["id"]),
@@ -167,7 +172,7 @@ class Project:
                 flow_id=graph_id,
                 config=_with_row_secrets(
                     {k: self._resolve(v, base) for k, v in (n.get("config") or {}).items()},
-                    secrets.get(str(n["id"]), {}),
+                    rows.get(str(n["id"]), {}),
                 ),
                 position=(float(n.get("x", 0)), float(n.get("y", 0))),
                 wires=[[str(t) for t in out] for out in (n.get("wires") or [])],
@@ -225,11 +230,35 @@ class Project:
         settings["flows"] = [f.id for f in flows]
         write_file(self.root / "wirefly.yaml", _dump(settings))
 
-    def _dump_nodes(self, graph_id: str, defs: list[NodeDef], base: Path, keep: set[Path]) -> list[dict[str, Any]]:
+    @_locked
+    def export_flow(self, flow: FlowDef | None, subflows: list[SubflowDef], only: str = "") -> str:
+        """A tab (or, with `only`, one subflow) as a file to share, with every subflow it uses, nested ones too:
+        code inline, passwords and secret Env rows left out. Under the lock no save is under way, so nothing is
+        written nor collected."""
+        by_id = {sf.id: sf for sf in subflows}
+        todo, used = [only] if only else _subflows_used(flow.nodes if flow else []), []
+        while todo:
+            sid = todo.pop(0)
+            if sid in by_id and sid not in used:
+                used.append(sid)
+                todo += _subflows_used(by_id[sid].nodes)
+        data: dict[str, Any] = {}
+        if flow is not None:
+            groups = _dump_groups(flow.groups, {n.id for n in flow.nodes})
+            data = {"id": flow.id, "label": flow.label, **({"groups": groups} if groups else {})}
+            data["nodes"] = self._dump_nodes(flow.id, flow.nodes, self.flows_dir, set(), export=True)
+        if used:
+            data["subflows"] = [self._subflow_data(by_id[sid], set(), export=True) for sid in used]
+        return _dump(data)
+
+    def _dump_nodes(
+        self, graph_id: str, defs: list[NodeDef], base: Path, keep: set[Path], *, export: bool = False
+    ) -> list[dict[str, Any]]:
         nodes = []
         for n in defs:
             safe_id(n.id)
-            self._dumped.add(n.id)
+            if not export:
+                self._dumped.add(n.id)
             config = {}
             defaults = self._defaults(n.type)
             items = n.config
@@ -242,7 +271,7 @@ class Project:
                     continue  # passwords live in secrets.yaml, not in files shared through git
                 if key in defaults and defaults[key] == value and not self._is_code(n.type, key):
                     continue  # keep files small: defaults are implied
-                if self._is_code(n.type, key) and isinstance(value, str):
+                if self._is_code(n.type, key) and isinstance(value, str) and not export:
                     rel = f"{graph_id}/{n.id}.py" if key == "code" else f"{graph_id}/{n.id}.{key}.py"
                     target = base / rel
                     target.parent.mkdir(parents=True, exist_ok=True)
@@ -290,27 +319,30 @@ class Project:
         out = []
         for path in sorted(self.subflows_dir.glob("*.yaml")):
             data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-            sid = str(data.get("id", path.stem))
-            out.append(
-                SubflowDef(
-                    id=sid,
-                    label=str(data.get("label", sid)),
-                    description=str(data.get("description") or ""),
-                    icon=str(data.get("icon") or "boxes"),
-                    params=[
-                        SubflowParam(
-                            name=str(p["name"]),
-                            label=str(p.get("label") or ""),
-                            type=p.get("type", "str"),
-                            default=p.get("default", ""),
-                        )
-                        for p in data.get("params") or []
-                    ],
-                    nodes=self._load_nodes(data, sid, self.subflows_dir),
-                )
-            )
-            out[-1].groups = _load_groups(data.get("groups"), {n.id for n in out[-1].nodes})
+            out.append(self.parse_subflow(data, path.stem, self.subflows_dir))
         return out
+
+    def parse_subflow(self, data: dict[str, Any], default_id: str, base: Path, *, secrets: bool = True) -> SubflowDef:
+        """A subflow file's content (see parse_flow)."""
+        sid = str(data.get("id", default_id))
+        sf = SubflowDef(
+            id=sid,
+            label=str(data.get("label", sid)),
+            description=str(data.get("description") or ""),
+            icon=str(data.get("icon") or "boxes"),
+            params=[
+                SubflowParam(
+                    name=str(p["name"]),
+                    label=str(p.get("label") or ""),
+                    type=p.get("type", "str"),
+                    default=p.get("default", ""),
+                )
+                for p in data.get("params") or []
+            ],
+            nodes=self._load_nodes(data, sid, base, secrets=secrets),
+        )
+        sf.groups = _load_groups(data.get("groups"), {n.id for n in sf.nodes})
+        return sf
 
     @_locked
     def save_subflows(self, subflows: list[SubflowDef]) -> None:
@@ -329,21 +361,22 @@ class Project:
         if subflows:
             self.subflows_dir.mkdir(parents=True, exist_ok=True)
         for sf in subflows:
-            safe_id(sf.id)
-            data: dict[str, Any] = {"id": sf.id, "label": sf.label, "icon": sf.icon}
-            if sf.description:
-                data["description"] = sf.description
-            data["params"] = [
-                {"name": p.name, "label": p.label, "type": p.type, "default": p.default} for p in sf.params
-            ]
-            groups = _dump_groups(sf.groups, {n.id for n in sf.nodes})
-            if groups:
-                data["groups"] = groups
-            data["nodes"] = self._dump_nodes(sf.id, sf.nodes, self.subflows_dir, keep)
             path = self.subflows_dir / f"{sf.id}.yaml"
-            write_file(path, _dump(data))
+            write_file(path, _dump(self._subflow_data(sf, keep)))
             keep.add(path)
         self._prune(self.subflows_dir, keep)
+
+    def _subflow_data(self, sf: SubflowDef, keep: set[Path], *, export: bool = False) -> dict[str, Any]:
+        safe_id(sf.id)
+        data: dict[str, Any] = {"id": sf.id, "label": sf.label, "icon": sf.icon}
+        if sf.description:
+            data["description"] = sf.description
+        data["params"] = [{"name": p.name, "label": p.label, "type": p.type, "default": p.default} for p in sf.params]
+        groups = _dump_groups(sf.groups, {n.id for n in sf.nodes})
+        if groups:
+            data["groups"] = groups
+        data["nodes"] = self._dump_nodes(sf.id, sf.nodes, self.subflows_dir, keep, export=export)
+        return data
 
     def _defaults(self, type_: str) -> dict[str, Any]:
         cls = self.registry.get(type_)
@@ -524,3 +557,8 @@ def _dump_groups(groups: list[GroupDef], ids: set[str]) -> list[dict[str, Any]]:
 
 
 _COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def _subflows_used(nodes: list[NodeDef]) -> list[str]:
+    """The ids of the subflows whose instances are among `nodes` (`subflow:<id>` types), in order."""
+    return list(dict.fromkeys(n.type.removeprefix(SUBFLOW_PREFIX) for n in nodes if n.type.startswith(SUBFLOW_PREFIX)))

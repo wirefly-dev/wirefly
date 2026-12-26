@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from wirefly.nodes import widgets as w
-from wirefly.nodes.widgets import UiForm, UiHeatmap, UiImage, UiStatus, UiThermostat, jpeg_frames, parse_fields
+from wirefly.nodes.widgets import UiFile, UiForm, UiHeatmap, UiImage, UiStatus, UiThermostat, jpeg_frames, parse_fields
 from wirefly.testing import NodeHarness
 from wirefly.widgets import BUILTIN_DIR
 
@@ -38,6 +38,7 @@ def value(h: NodeHarness) -> Any:
         (UiHeatmap, "ui-heatmap", "html:wirefly/heatmap", 1),
         (UiStatus, "ui-status", "html:wirefly/status", 1),
         (UiImage, "ui-image", "image", 0),
+        (UiFile, "ui-file", "file", 1),
     ],
 )
 def test_metadata(cls: Any, type_: str, widget: str, outputs: int) -> None:
@@ -369,3 +370,10 @@ def test_image_served_to_the_dashboard(tmp_path: Path) -> None:
         r = client.get("/api/widgets/img/image")
         assert r.status_code == 200 and r.headers["content-type"].startswith("image/svg+xml")
         assert "sandbox" in r.headers["content-security-policy"]
+
+
+@pytest.mark.parametrize("page", sorted(BUILTIN_DIR.glob("*.html")), ids=lambda p: p.stem)
+def test_no_widget_relies_on_a_form_submit(page: Path) -> None:
+    """The widgets' frame has no allow-forms: the browser drops a submit before its event."""
+    html = page.read_text()
+    assert "onsubmit" not in html and 'type="submit"' not in html

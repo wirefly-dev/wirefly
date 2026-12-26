@@ -6,6 +6,8 @@ export interface ProjectSettings {
   pack_updates: PackUpdatesEvery;
   /** commit the project to its git repository after each deploy */
   git_autocommit: boolean;
+  /** back the project up every night, in its backups/ folder */
+  nightly_backup: boolean;
 }
 
 export const EVERY_CHOICES: { id: PackUpdatesEvery; label: string }[] = [

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { fade, fly } from 'svelte/transition';
-  import { Pencil, Check, Plus, Smartphone, Monitor, LayoutGrid, Maximize } from '@lucide/svelte';
+  import { Pencil, Check, Plus, Smartphone, Monitor, LayoutGrid, Maximize, Trash2 } from '@lucide/svelte';
   import { ui } from '../stores/ui.svelte';
   import { auth } from '../stores/auth.svelte';
   import { dashboard, COLS, type Placement } from '../stores/dashboard.svelte';
@@ -157,6 +157,17 @@
         {:else}
           <button class="add-page" title="Add page" onclick={() => (newPage = '')}><Plus size={14} /></button>
         {/if}
+        {@const used = dashboard.widgetsOn(dashboard.page)}
+        <button
+          class="add-page"
+          aria-label="Delete page {dashboard.page}"
+          title={dashboard.knownPages.length < 2
+            ? 'The last page cannot be deleted'
+            : used
+              ? `${used} widget${used > 1 ? 's are' : ' is'} assigned to "${dashboard.page}": move or delete ${used > 1 ? 'them' : 'it'} in the flows first`
+              : `Delete page "${dashboard.page}"`}
+          disabled={dashboard.knownPages.length < 2 || used > 0}
+          onclick={() => dashboard.deletePage(dashboard.page)}><Trash2 size={14} /></button>
       {/if}
     </nav>
     <div class="tools">
@@ -323,6 +334,10 @@
     display: grid;
     place-items: center;
     border: 1px dashed var(--border-strong);
+  }
+  .pages .add-page:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
   }
   .tools {
     display: flex;

@@ -1,9 +1,10 @@
-"""Ready-made dashboard widgets: Clock, Timer, Calendar, Alerts, Thermostat, Form, Heatmap, Status and Image.
+"""Ready-made dashboard widgets: Clock, Timer, Calendar, Alerts, Thermostat, Form, Heatmap, Status, Image and File.
 
-Each node but Image shows one of Wirefly's own HTML widgets (`assets/widgets/<name>.html`, named
+Each node but Image and File shows one of Wirefly's own HTML widgets (`assets/widgets/<name>.html`, named
 `wirefly/<name>`) and keeps what it shows in its widget value, as the other dashboard nodes do; the
 widget's buttons come back through `on_widget`. Image is a widget of the dashboard itself: a picture does not
-fit in a widget value, so the browser fetches it from `/api/widgets/<node id>/image`.
+fit in a widget value, so the browser fetches it from `/api/widgets/<node id>/image`. So is File, whose files
+come in at `/api/widgets/<node id>/file`.
 """
 
 from __future__ import annotations
@@ -1355,6 +1356,104 @@ class UiImage(Node):
                 self._set(frames[-1])
 
 
+# --------------------------------------------------------------------- File
+
+
+EXTENSION_RE = re.compile(r"\.[a-z0-9]+(\.[a-z0-9]+)*")
+MEDIA_TYPE_RE = re.compile(r"[a-z]+/(\*|[a-z0-9][a-z0-9.+-]*)")
+
+
+def parse_accept(text: str) -> list[str]:
+    """`.csv, TXT image/*` → [".csv", ".txt", "image/*"]; ValueError on what is neither an extension nor a type."""
+    found = []
+    for part in text.lower().replace(",", " ").split():
+        if MEDIA_TYPE_RE.fullmatch(part):
+            found.append(part)
+            continue
+        ext = "." + part.removeprefix("*").removeprefix(".")
+        if not EXTENSION_RE.fullmatch(ext):
+            raise ValueError(f"{part!r} is neither a file extension, such as .csv, nor a type, such as image/*")
+        found.append(ext)
+    return found
+
+
+def file_name(name: str) -> str:
+    """The name alone, whatever the browser says: a flow may write a file under it."""
+    base = re.split(r"[/\\]", name)[-1]
+    base = "".join(c for c in base if c.isprintable()).strip()[-200:]
+    return "file" if base in ("", ".", "..") else base
+
+
+class UiFile(Node):
+    """Sends a file from the dashboard to the flow: dropped on the widget, or picked on a phone.
+
+    ### Outputs
+    - **Output** — one message per file: `payload` is its content (bytes), `filename` its name, `type` its
+      media type as the browser gives it (`text/csv`; `application/octet-stream` when it does not know), and
+      `topic` the node's **Topic**.
+
+    ### Configuration
+    - **Dashboard page** — the dashboard page where the widget appears. Default `Home`.
+    - **Label** — title of the widget's card; empty for none.
+    - **Accepted files** — extensions and types, separated by commas: `.csv, .txt`, `image/*`, `application/pdf`.
+      Empty (default): every file.
+    - **Largest file (MB)** — a larger file is refused. Default 10, at most 100.
+    - **Files at once** — how many files can be dropped or picked together. Default 1, at most 100. With more,
+      nothing is sent.
+    - **Topic** — `topic` of the messages sent.
+
+    ### Details
+    - Several files are sent one after the other, a message each.
+    - The file stays in memory: nothing is written on the server's disk. To keep it, wire a File out node.
+    - `payload` is bytes, even for a text file. In a Function node, `msg["payload"].decode()` gives the text.
+    - The extension and the type are what the browser says: a flow that opens the file must expect any content.
+    - **Files at once** is kept by the widget: it does not limit how many files are sent in a day.
+    - Accounts that may only look at the dashboard cannot send files.
+    - Status: green `report.csv · 12.3 kB`, the last file received.
+    - A proxy in front of Wirefly may have its own, smaller limit.
+    """
+
+    type = "ui-file"
+    label = "File"
+    category = "dashboard"
+    icon = "file-up"
+    widget = "file"
+    inputs = 0
+
+    class Config(Node.Config):
+        group: str = page_field()
+        label: str = Field(default="", title="Label")
+        accept: str = Field(default="", title="Accepted files", hint="such as .csv, image/*; empty for all", max_length=500)
+        max_mb: int = Field(default=10, ge=1, le=100, title="Largest file (MB)")
+        max_files: int = Field(default=1, ge=1, le=100, title="Files at once")
+        topic: str = Field(default="", title="Topic")
+
+        @field_validator("accept")
+        @classmethod
+        def _accept(cls, v: str) -> str:
+            parse_accept(v)
+            return v
+
+    @property
+    def max_bytes(self) -> int:
+        return self.config.max_mb * 1_000_000
+
+    def takes(self, name: str, media_type: str) -> bool:
+        name, kind = name.lower(), media_type.split(";")[0].strip().lower()
+        wanted = parse_accept(self.config.accept)
+        return not wanted or any(
+            name.endswith(w) if w.startswith(".") else kind.startswith(w[:-1]) if w.endswith("/*") else kind == w
+            for w in wanted
+        )
+
+    async def on_file(self, name: str, media_type: str, content: bytes) -> None:
+        """A whole file came in, its name and size already checked (server.py)."""
+        size = len(content)
+        shown = f"{size / 1e6:.1f} MB" if size >= 1e6 else f"{size / 1e3:.1f} kB"
+        self.status("green", f"{name[:80]} · {shown}")
+        await self.send({"topic": self.config.topic, "payload": content, "filename": name, "type": media_type})
+
+
 NODES = [
     UiClock,
     UiTimer,
@@ -1365,4 +1464,5 @@ NODES = [
     UiHeatmap,
     UiStatus,
     UiImage,
+    UiFile,
 ]

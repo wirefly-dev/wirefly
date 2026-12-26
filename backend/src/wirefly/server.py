@@ -8,6 +8,7 @@ import json
 import logging
 import math
 import os
+import re
 import secrets
 import time
 from collections.abc import Callable
@@ -15,11 +16,14 @@ from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated, Any, Literal
+from urllib.parse import unquote
 
+import yaml
 from fastapi import Body, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.background import BackgroundTask
 from pydantic import (
     AfterValidator,
     BaseModel,
@@ -35,11 +39,12 @@ from . import __version__
 from .context import SCOPES, Context, context_rows, storable
 from .events import sanitize
 from .flowtests import tests_of
-from . import flowtemplates, vcs
+from . import backup, flowtemplates, vcs
 from .fields import FieldError, validate_config
 from .importers.nodered import convert as convert_node_red
 from .jsonutil import jsonable
 from .nodes.http import BodyTooLarge, max_body, max_pending, read_body
+from .nodes.widgets import UiFile, file_name
 from .palette.routes import register as palette_register
 from .palette.updates import UpdateChecker
 from .auth import Auth, AuthConfig
@@ -58,6 +63,7 @@ from .settings import merge as merge_settings
 from .settings import read as read_settings
 from .studio import templates as studio_templates
 from .studio.service import Studio, StudioError
+from .subflows import PREFIX as SUBFLOW_PREFIX
 from .subflows import SubflowDef, SubflowParam, check_param, find_cycle, sync_types
 from .watchdog import LoopWatchdog
 from .widgets import WidgetError, WidgetNotFound, WidgetStore, owner_of
@@ -67,6 +73,14 @@ log = logging.getLogger("wirefly.server")
 
 # ---------------------------------------------------------------- API models
 # The editor's view of a flow: nodes with a position, and edges between ports.
+
+
+class BackupIn(BaseModel):
+    passphrase: str = Field(default="", max_length=1000)
+
+
+class RestoreIn(BackupIn):
+    without_private: bool = False
 
 
 # Ids end up in file names (flows/<tab>.yaml, flows/<tab>/<node>.py): no dots, no slashes.
@@ -274,6 +288,73 @@ class NodeRedImport(BaseModel):
     taken: list[str] = Field(default_factory=list, max_length=100000)  # ids already in the editor
 
 
+class WireflyImport(BaseModel):
+    text: str = Field(min_length=1, max_length=5_000_000)  # a flow file (flows/<tab>.yaml), as pasted
+
+
+class WireflyExport(BaseModel):
+    """The editor's tab, or one of its subflows (`subflow`), with all the editor's subflows to pick from."""
+
+    tab: ApiTab | None = None
+    subflows: list[ApiSubflow] = Field(default_factory=list, max_length=500)
+    subflow: str = Field(default="", max_length=200)
+
+
+def _clip(groups: list[GroupDef], defs: list[NodeDef]) -> dict[str, Any]:
+    """A graph as the editor pastes it (ClipboardData)."""
+    nodes, edges = _graph_api(defs)
+    return {
+        "wirefly": 1,
+        "nodes": [n.model_dump() for n in nodes],
+        "edges": [e.model_dump() for e in edges],
+        "groups": [ApiGroup(id=g.id, label=g.label, color=g.color, nodes=g.nodes).model_dump() for g in groups],
+    }
+
+
+def flow_template(
+    flow: FlowDef | None, subflows: list[SubflowDef], registry: Registry, tid: str, tags: list[str]
+) -> dict[str, Any]:
+    """A flow file as a flow template (see flowtemplates): the editor copies its subflows, then its tab (none in
+    a file holding only a subflow)."""
+    every = [*(flow.nodes if flow else []), *(n for sf in subflows for n in sf.nodes)]
+    about = next((n.config for n in every if n.type == "comment"), {})
+    brought = {SUBFLOW_PREFIX + sf.id for sf in subflows}
+    return {
+        "id": tid,
+        "title": flow.label if flow else subflows[0].label,
+        "description": str(about.get("text") or about.get("name") or (subflows[0].description if subflows else "")),
+        "icon": "package",
+        "tags": tags,
+        "nodes": len(every),
+        "missing": sorted({n.type for n in every if registry.get(n.type) is None and n.type not in brought}),
+        "tab": _clip(flow.groups, flow.nodes) if flow else None,
+        "subflows": [
+            {
+                "id": sf.id,
+                "label": sf.label,
+                "description": sf.description,
+                "icon": sf.icon,
+                "params": [{"name": p.name, "label": p.label, "type": p.type, "default": p.default} for p in sf.params],
+                "graph": _clip(sf.groups, sf.nodes),
+            }
+            for sf in subflows
+        ],
+    }
+
+
+def read_flow_file(project: Project, data: Any, default_id: str, base: Path) -> tuple[FlowDef | None, list[SubflowDef]]:
+    """A flow file from elsewhere: a tab with the subflows it uses, or only subflows (an exported subflow)."""
+    if not isinstance(data, dict) or not isinstance(data.get("nodes", []), list):
+        raise ValueError("not a Wirefly flow file: it has no nodes list")  # noqa: TRY004 - a 422, not a bug
+    subs = data.get("subflows") or []
+    if not isinstance(subs, list) or not all(isinstance(sf, dict) for sf in subs):
+        raise ValueError("not a Wirefly flow file: its subflows are not a list")
+    if "nodes" not in data and not subs:
+        raise ValueError("not a Wirefly flow file: it has no nodes list")
+    flow = project.parse_flow(data, default_id, base, secrets=False) if "nodes" in data else None
+    return flow, [project.parse_subflow(sf, f"{default_id}-{i}", base, secrets=False) for i, sf in enumerate(subs)]
+
+
 class StudioRun(BaseModel):
     code: str
     type: str | None = None
@@ -478,6 +559,7 @@ class RunTests(BaseModel):
 def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry | None = None, auth: AuthConfig | None = None) -> FastAPI:
     """The Wirefly app of a project. `auth`: how sign-in works (None: no sign-in, as for tests and embedding;
     `wirefly run` asks for it)."""
+    backup.apply_staged(project_dir)  # before anything reads the project
     registry = registry or default_registry()
     runtime = Runtime(registry)
     runtime.project_root = project_dir
@@ -489,6 +571,7 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     runtime.widget_exists = widgets.exists
     watchdog = LoopWatchdog(runtime)
     updates = UpdateChecker(studio, runtime.bus.emit, lambda: UPDATE_EVERY[read_settings(project.settings()).pack_updates])
+    nightly = backup.NightlyBackup(project_dir, lambda: read_settings(project.settings()).nightly_backup, runtime.bus.emit)
     auth_file = Path(os.environ["WIREFLY_AUTH_FILE"]) if os.environ.get("WIREFLY_AUTH_FILE") else project_dir / "auth.yaml"
     auth_service = Auth(auth_file, auth or AuthConfig(enabled=False))
 
@@ -516,9 +599,11 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         installing = asyncio.create_task(install_waiting(waiting_packs(studio)))
         updates.start()
         reminding = asyncio.create_task(remind_setup())
+        backing_up = asyncio.create_task(nightly.run())
         async with app.state.mcp.session_manager.run():
             yield
         reminding.cancel()
+        backing_up.cancel()
         await updates.stop()
         installing.cancel()
         with contextlib.suppress(asyncio.CancelledError, Exception):  # logged where it happened
@@ -835,6 +920,30 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         headers = {"Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox"}
         return Response(image[0], media_type=image[1], headers=headers)
 
+    @app.post("/api/widgets/{node_id}/file")
+    async def widget_file(node_id: str, request: Request) -> dict[str, Any]:
+        """A file for a File node (ui-file): the body is its content, X-Filename its name (percent-encoded)."""
+        dashboard_may_use(request, node_id)
+        node = runtime.nodes.get(node_id)
+        if not isinstance(node, UiFile):
+            raise HTTPException(404, "no File node running here")
+        name = file_name(unquote(request.headers.get("x-filename", "")))
+        media_type = request.headers.get("content-type", "") or "application/octet-stream"
+        if not node.takes(name, media_type):
+            raise HTTPException(415, f"not an accepted file ({node.config.accept})")
+        try:
+            content = await read_body(request, node.max_bytes)
+        except BodyTooLarge:
+            raise HTTPException(413, f"larger than {node.config.max_mb} MB") from None
+        if runtime.nodes.get(node_id) is not node:
+            raise HTTPException(409, "the flow was deployed meanwhile: send the file again")
+        try:
+            await node.on_file(name, media_type, content)
+        except Exception as exc:
+            runtime.report_error(node, exc, None)
+            raise HTTPException(500, "the flow could not take the file") from exc
+        return {"ok": True}
+
     @app.post("/api/widgets/{node_id}")
     async def widget(node_id: str, data: WidgetInput, request: Request) -> dict[str, Any]:
         dashboard_may_use(request, node_id)
@@ -1126,6 +1235,69 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         runtime.bus.emit({"t": "settings", "data": data})
         return data
 
+    # ---- Backup: the whole project in a zip, and its restoration at the next start ----
+    @app.get("/api/backup")
+    async def backup_state() -> dict[str, Any]:
+        newest = next(iter(backup.automatic(project_dir)), None)
+        waiting = backup.staged(project_dir)
+        return {
+            "last": {"name": newest.name, "time": newest.stat().st_mtime, "size": newest.stat().st_size} if newest else None,
+            "passphrase": bool(os.environ.get(backup.PASSPHRASE_ENV)),
+            "waiting": waiting and {"created": waiting["created"], "private": waiting["private"]},
+        }
+
+    @app.post("/api/backup")
+    async def backup_download(body: BackupIn) -> FileResponse:
+        target = backup.temporary()
+        try:
+            runtime.contexts.flush()  # what the nodes keep, as it is now
+            await asyncio.to_thread(backup.create, project_dir, target, body.passphrase)
+        except (ValueError, OSError) as exc:
+            target.unlink(missing_ok=True)
+            raise HTTPException(422 if isinstance(exc, ValueError) else 500, str(exc)) from exc
+        return FileResponse(target, media_type="application/zip", filename=backup.file_name(), background=BackgroundTask(target.unlink, missing_ok=True))
+
+    restoring = asyncio.Lock()
+
+    @app.post("/api/backup/restore")
+    async def backup_restore(request: Request) -> dict[str, Any]:
+        """Check a backup and keep it for the next start. The body: a line of JSON (RestoreIn), then the zip. Not a
+        header nor the URL for the passphrase: reverse proxies write them in their logs."""
+        target = backup.temporary()
+        try:
+            size, head, asked = 0, b"", None
+            with target.open("wb") as f:
+                async for chunk in request.stream():
+                    if asked is None:
+                        head += chunk
+                        line, found, chunk = head.partition(b"\n")
+                        if len(line) > 10_000 or not found:
+                            if len(head) > 10_000:
+                                break
+                            continue
+                        asked = RestoreIn.model_validate_json(line)
+                    size += len(chunk)
+                    if size > backup.MAX_SIZE:
+                        raise HTTPException(413, "the backup is too large")
+                    await asyncio.to_thread(f.write, chunk)
+            if asked is None:
+                raise backup.BackupError("a line of JSON is expected before the zip")
+            async with restoring:
+                plan = await asyncio.to_thread(backup.stage, project_dir, target, asked.passphrase, asked.without_private)
+        except ValidationError:  # its text would repeat the passphrase
+            raise HTTPException(422, "the line of JSON before the zip is not the expected one") from None
+        except (ValueError, OSError) as exc:
+            raise HTTPException(422 if isinstance(exc, ValueError) else 500, str(exc)) from exc
+        finally:
+            target.unlink(missing_ok=True)
+        return {"created": plan["created"], "private": plan["private"]}
+
+    @app.delete("/api/backup/restore")
+    async def backup_restore_cancel() -> dict[str, bool]:
+        async with restoring:
+            await asyncio.to_thread(backup.cancel, project_dir)
+        return {"ok": True}
+
     # ---- Context: what the nodes keep (global, per flow, per node) ----------
     def context_of(scope: str, id: str, *, read: bool = False) -> Context:
         """The context of a deployed flow or node; `read`: an empty stand-in when it has none yet (a read
@@ -1216,6 +1388,10 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     async def git_remote(body: GitRemote) -> dict[str, Any]:
         return await asyncio.to_thread(git_call, vcs.set_remote, body.url)
 
+    @app.post("/api/git/ssh-key")
+    async def git_ssh_key() -> dict[str, Any]:
+        return await asyncio.to_thread(git_call, vcs.ssh_key)
+
     @app.post("/api/git/push")
     async def git_push() -> dict[str, Any]:
         return await asyncio.to_thread(git_call, vcs.push)
@@ -1268,16 +1444,85 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         runtime.debugger.release_all()
         return runtime.debugger.report()
 
-    # ---- Flow templates: ready-made tabs to start from -----------------------
+    # ---- Flow templates: ready-made tabs to start from, and the example flows of the installed packs ----
+    def pack_examples() -> dict[str, tuple[str, Path]]:
+        """`<pack>.<file stem>` → (pack, example file), for every installed pack's `[examples] flows`."""
+        found = {}
+        for pack in studio.pack_names():
+            try:
+                examples = studio.pack_manifest(pack).examples
+            except ValueError:
+                continue
+            for rel in examples.flows if examples else []:
+                found[f"{pack}.{Path(rel).stem}"] = (pack, studio.pack_path(pack) / rel)
+        return found
+
+    def pack_example(tid: str, pack: str, path: Path) -> dict[str, Any] | None:
+        try:
+            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+            flow, subflows = read_flow_file(project, data, path.stem, path.parent)
+        except (OSError, yaml.YAMLError, AttributeError, KeyError, TypeError, ValueError) as exc:
+            log.warning("example flow %s of pack %s unreadable: %s", path.name, pack, exc)
+            return None
+        return flow_template(flow, subflows, registry, tid, [pack, "example"])
+
+    def list_templates() -> list[dict[str, Any]]:
+        rows = flowtemplates.listing(registry)
+        for tid, (pack, path) in pack_examples().items():
+            if (t := pack_example(tid, pack, path)) is not None:
+                rows.append({k: v for k, v in t.items() if k not in ("tab", "subflows")})
+        return sorted(rows, key=lambda r: (bool(r["missing"]), r["title"].lower()))
+
+    def get_template(tid: str) -> dict[str, Any] | None:
+        if (found := pack_examples().get(tid)) is not None:
+            return pack_example(tid, *found)
+        return flowtemplates.get(tid, registry)
+
     @app.get("/api/flow-templates")
     async def list_flow_templates() -> dict[str, Any]:
-        return {"templates": await asyncio.to_thread(flowtemplates.listing, registry)}
+        return {"templates": await asyncio.to_thread(list_templates)}
 
     @app.get("/api/flow-templates/{tid}")
     async def get_flow_template(tid: str) -> dict[str, Any]:
-        found = await asyncio.to_thread(flowtemplates.get, tid, registry)
+        found = await asyncio.to_thread(get_template, tid)
         if found is None:
             raise HTTPException(404, f"no flow template {tid!r}")
+        return found
+
+    @app.post("/api/export/wirefly")
+    async def export_wirefly(body: WireflyExport) -> dict[str, Any]:
+        """A tab (deployed or not) or a subflow as a Wirefly flow file, with every subflow it uses: code inline,
+        passwords left out."""
+        data = ApiFlows(tabs=[body.tab] if body.tab else [], subflows=body.subflows)
+        subflows = api_to_subflows(data, registry)
+        if body.subflow:
+            name = next((sf.label for sf in subflows if sf.id == body.subflow), None)
+            if name is None:
+                raise HTTPException(404, f"no subflow {body.subflow!r}")
+            flow = None
+        elif body.tab:
+            flow, name = api_to_flows(data, registry)[0], body.tab.label
+        else:
+            raise HTTPException(422, "nothing to export: give a tab or a subflow")
+        text = await asyncio.to_thread(project.export_flow, flow, subflows, body.subflow)
+        return {"filename": f"{re.sub(r'[^A-Za-z0-9_-]+', '-', name).strip('-').lower() or 'flow'}.yaml", "text": text}
+
+    @app.post("/api/import/wirefly")
+    async def import_wirefly(body: WireflyImport) -> dict[str, Any]:
+        """A Wirefly flow file (a tab's YAML, as in a project's flows/ or a pack's examples/), as a template."""
+        try:
+            data = yaml.safe_load(body.text)
+            # `$file` references cannot be read from a paste: they come in empty
+            flow, subflows = read_flow_file(project, data, "imported", Path("/nonexistent"))
+            found = flow_template(flow, subflows, registry, flow.id if flow else "imported", [])
+            if found["tab"]:
+                ApiTab.model_validate({"id": "imported", "label": found["title"], **found["tab"]})
+            for sf in found["subflows"]:
+                ApiSubflow.model_validate({**sf, **sf["graph"]})
+        except yaml.YAMLError as exc:
+            raise HTTPException(422, f"not YAML or JSON: {exc}") from exc
+        except (AttributeError, KeyError, TypeError, ValueError) as exc:
+            raise HTTPException(422, f"not a Wirefly flow file: {exc}") from exc
         return found
 
     # ---- endpoints created by "WebSocket" nodes in server mode --------------
