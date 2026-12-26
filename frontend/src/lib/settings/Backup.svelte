@@ -141,9 +141,11 @@
     <form onsubmit={(e) => (e.preventDefault(), restore())}>
       <button type="button" class="btn" onclick={() => input?.click()}>{file ? file.name : 'Choose a backup…'}</button>
       {#if file}
-        <input class="input" type="password" placeholder="Its passphrase, if it has one" aria-label="Passphrase of the backup" bind:value={filePhrase} disabled={withoutPrivate} autocomplete="off" />
-        <label class="check"><input type="checkbox" bind:checked={withoutPrivate} /> Leave out its secrets and accounts, keep mine</label>
-        <button class="btn btn-primary" disabled={!!busy}>{busy === 'restore' ? 'Checking…' : 'Restore'}</button>
+        {#if !withoutPrivate}
+          <input class="input" type="password" placeholder="Its passphrase, if it has one" aria-label="Passphrase of the backup" bind:value={filePhrase} autocomplete="off" />
+        {/if}
+        <label class="check"><input type="checkbox" bind:checked={withoutPrivate} /> Leave out its secrets and accounts, keep mine (no passphrase needed)</label>
+        <button class="btn btn-primary" disabled={!!busy}>{busy === 'restore' ? 'Checking…' : withoutPrivate ? 'Restore without its secrets' : 'Restore'}</button>
       {/if}
     </form>
   {/if}

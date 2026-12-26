@@ -65,8 +65,10 @@ export async function downloadBackup(passphrase: string): Promise<{ blob: Blob; 
 
 /** Has a backup checked, and put in place when Wirefly next starts. */
 export async function restoreBackup(file: Blob, passphrase: string, withoutPrivate: boolean): Promise<void> {
-  const headers = { 'Content-Type': 'application/zip', 'X-Passphrase': encodeURIComponent(passphrase) };
-  await checked(await fetch(`/api/backup/restore?without_private=${withoutPrivate}`, { method: 'POST', headers, body: file }));
+  // in the body, before the zip: reverse proxies log headers and addresses
+  const asked = JSON.stringify({ passphrase: withoutPrivate ? '' : passphrase, without_private: withoutPrivate });
+  const headers = { 'Content-Type': 'application/octet-stream' };
+  await checked(await fetch('/api/backup/restore', { method: 'POST', headers, body: new Blob([asked, '\n', file]) }));
 }
 
 export const api = {
