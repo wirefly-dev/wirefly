@@ -50,6 +50,25 @@ export function upload(path: string, file: File, onprogress: (sent: number) => v
   });
 }
 
+async function checked(res: Response): Promise<Response> {
+  if (!res.ok) throw failure(res.status, res.statusText, await res.text());
+  return res;
+}
+
+/** The whole project in a zip; without a passphrase, its private files are left out. */
+export async function downloadBackup(passphrase: string): Promise<{ blob: Blob; name: string }> {
+  const headers = { 'Content-Type': 'application/json' };
+  const res = await checked(await fetch('/api/backup', { method: 'POST', headers, body: JSON.stringify({ passphrase }) }));
+  const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'wirefly-backup.zip';
+  return { blob: await res.blob(), name };
+}
+
+/** Has a backup checked, and put in place when Wirefly next starts. */
+export async function restoreBackup(file: Blob, passphrase: string, withoutPrivate: boolean): Promise<void> {
+  const headers = { 'Content-Type': 'application/zip', 'X-Passphrase': encodeURIComponent(passphrase) };
+  await checked(await fetch(`/api/backup/restore?without_private=${withoutPrivate}`, { method: 'POST', headers, body: file }));
+}
+
 export const api = {
   get: <T>(path: string) => request<T>('GET', path),
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),

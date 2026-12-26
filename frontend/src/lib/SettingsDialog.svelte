@@ -1,13 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { fade, scale } from 'svelte/transition';
-  import { Settings, X, SlidersHorizontal, UserRound, Users as UsersIcon, BellRing } from '@lucide/svelte';
+  import { Settings, X, SlidersHorizontal, UserRound, Users as UsersIcon, BellRing, Archive } from '@lucide/svelte';
   import { ui } from './stores/ui.svelte';
   import { auth } from './stores/auth.svelte';
   import General from './settings/General.svelte';
   import Account from './settings/Account.svelte';
   import Users from './settings/Users.svelte';
   import Notifications from './settings/Notifications.svelte';
+  import Backup from './settings/Backup.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -17,6 +18,7 @@
     { id: 'account', label: 'Account', icon: UserRound },
     { id: 'notifications', label: 'Notifications', icon: BellRing },
     { id: 'users', label: 'Users', icon: UsersIcon },
+    { id: 'backup', label: 'Backup', icon: Archive },
   ] as const;
   // a dashboard account: its own account only
   const sections = auth.admin ? all : all.filter((s) => s.id === 'account' || s.id === 'notifications');
@@ -64,6 +66,8 @@
         <Account />
       {:else if ui.settingsSection === 'notifications'}
         <Notifications />
+      {:else if ui.settingsSection === 'backup'}
+        <Backup />
       {:else}
         <Users />
       {/if}

@@ -126,11 +126,11 @@ def test_no_pack_no_check_needed(client: TestClient) -> None:
 
 
 def test_settings_default_and_saved_in_the_project(client: TestClient, tmp_path: Path) -> None:
-    assert client.get("/api/settings").json() == {"pack_updates": "1d", "git_autocommit": False}
+    assert client.get("/api/settings").json() == {"pack_updates": "1d", "git_autocommit": False, "nightly_backup": False}
     r = client.put("/api/settings", json={"pack_updates": "7d"})
-    assert r.status_code == 200 and r.json() == {"pack_updates": "7d", "git_autocommit": False}
+    assert r.status_code == 200 and r.json() == {"pack_updates": "7d", "git_autocommit": False, "nightly_backup": False}
     data = yaml.safe_load((tmp_path / "wirefly.yaml").read_text())
-    assert data["settings"] == {"pack_updates": "7d", "git_autocommit": False}
+    assert data["settings"] == {"pack_updates": "7d", "git_autocommit": False, "nightly_backup": False}
     assert client.get(UPDATES).json()["every"] == 7 * 86400
     assert client.put("/api/settings", json={"pack_updates": "off"}).status_code == 200
     assert client.get(UPDATES).json()["every"] is None
@@ -139,17 +139,17 @@ def test_settings_default_and_saved_in_the_project(client: TestClient, tmp_path:
 def test_settings_refuse_unknown_keys_and_values(client: TestClient) -> None:
     assert client.put("/api/settings", json={"pack_updates": "2d"}).status_code == 422
     assert client.put("/api/settings", json={"colour": "blue"}).status_code == 422
-    assert client.get("/api/settings").json() == {"pack_updates": "1d", "git_autocommit": False}
+    assert client.get("/api/settings").json() == {"pack_updates": "1d", "git_autocommit": False, "nightly_backup": False}
 
 
 def test_settings_file_kept_around_them(client: TestClient, tmp_path: Path) -> None:
     f = tmp_path / "wirefly.yaml"
     data = yaml.safe_load(f.read_text()) if f.exists() else {}
     f.write_text(yaml.safe_dump({**(data or {}), "name": "mine", "settings": {"pack_updates": "weekly", "later": 1}}))
-    assert client.get("/api/settings").json() == {"pack_updates": "1d", "git_autocommit": False}  # not understood: the default
+    assert client.get("/api/settings").json() == {"pack_updates": "1d", "git_autocommit": False, "nightly_backup": False}  # not understood: the default
     client.put("/api/settings", json={"pack_updates": "1h"})
     data = yaml.safe_load(f.read_text())
-    assert data["name"] == "mine" and data["settings"] == {"pack_updates": "1h", "git_autocommit": False, "later": 1}  # a newer Wirefly's key kept
+    assert data["name"] == "mine" and data["settings"] == {"pack_updates": "1h", "git_autocommit": False, "nightly_backup": False, "later": 1}  # a newer Wirefly's key kept
 
 
 # ------------------------------------------------------------- the schedule

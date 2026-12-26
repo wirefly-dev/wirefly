@@ -9,6 +9,7 @@ import getpass
 import logging
 import os
 import sys
+import zipfile
 from pathlib import Path
 
 import uvicorn
@@ -66,6 +67,16 @@ def main() -> None:
     check.add_argument("folder", nargs="?", default=".", type=Path, help="the pack's folder (default: .)")
     check.add_argument("--head", action="store_true", help="check the last commit only, as an install from git sees it")
     check.add_argument("--json", action="store_true", help="print the preview as JSON")
+    save = sub.add_parser("backup", help="write the whole project to one zip")
+    save.add_argument("project", nargs="?", default=".", type=Path, help="project folder (default: .)")
+    save.add_argument("-o", "--output", type=Path, default=None, help="the zip to write (default: wirefly-<date>.zip here)")
+    restore = sub.add_parser("restore", help="restore a backup: checked now, put in place when Wirefly next starts")
+    restore.add_argument("file", type=Path, help="the zip")
+    restore.add_argument("project", nargs="?", default=".", type=Path, help="project folder (default: .)")
+    for p in (save, restore):
+        p.add_argument(
+            "--without-secrets", action="store_true", help="leave out accounts, secrets, deploy history and other private files"
+        )
     test = sub.add_parser(
         "test",
         help="run a project's tests (Assert nodes, started by Injects marked Test input)",
@@ -82,6 +93,8 @@ def main() -> None:
         sys.exit(test_command(args))
     if args.cmd == "user":
         sys.exit(user_command(args))
+    if args.cmd in ("backup", "restore"):
+        sys.exit(backup_command(args))
     if args.cmd == "pack":
         sys.exit(pack_check_command(args))
 
@@ -161,6 +174,48 @@ def user_command(args: argparse.Namespace) -> int:
 
 
 # ---------------------------------------------------------------- wirefly pack check
+
+
+def _passphrase(confirm: bool) -> str:
+    """WIREFLY_BACKUP_PASSPHRASE, else typed at a terminal, else one line of standard input."""
+    from .backup import PASSPHRASE_ENV
+
+    if found := os.environ.get(PASSPHRASE_ENV):
+        return found
+    if not sys.stdin.isatty():
+        return sys.stdin.readline().rstrip("\n")
+    typed = getpass.getpass("Passphrase: ")
+    if confirm and getpass.getpass("Again: ") != typed:
+        raise SystemExit("the two passphrases differ")
+    return typed
+
+
+def backup_command(args: argparse.Namespace) -> int:
+    from . import backup
+
+    root = args.project.resolve()
+    try:
+        if args.cmd == "backup":
+            if not (root / "wirefly.yaml").is_file() and not (root / "flows").is_dir():
+                raise backup.BackupError(f"{root} is not a Wirefly project (no wirefly.yaml, no flows/)")
+            passphrase = "" if args.without_secrets else _passphrase(confirm=True)
+            if not passphrase and not args.without_secrets:
+                raise backup.BackupError("no passphrase given: give one, or use --without-secrets")
+            target = args.output or Path(backup.file_name())
+            about = backup.create(root, target, passphrase)
+            print(f"{target}: {about['files']} files, " + ("secrets included, encrypted" if passphrase else "WITHOUT secrets and accounts"))  # noqa: T201
+        else:
+            with zipfile.ZipFile(args.file) as z:
+                sealed = backup.SEALED in z.namelist() and not args.without_secrets
+            plan = backup.stage(root, args.file, _passphrase(confirm=False) if sealed else "", args.without_secrets)
+            print(  # noqa: T201
+                f"Backup of {plan['created']} checked{'' if plan['private'] else ', WITHOUT secrets and accounts'}. "
+                f"Start Wirefly (or restart it) to put it in place in {root}."
+            )
+    except (ValueError, OSError, zipfile.BadZipFile) as exc:
+        print(f"wirefly {args.cmd}: {exc}", file=sys.stderr)  # noqa: T201
+        return 1
+    return 0
 
 
 def test_command(args: argparse.Namespace) -> int:
