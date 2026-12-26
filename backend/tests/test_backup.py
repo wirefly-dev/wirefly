@@ -367,6 +367,9 @@ def test_the_command(home: Path, tmp_path: Path) -> None:
     assert "not a Wirefly project" in run("backup", "nowhere", stdin=PHRASE).stderr
     out = run("backup", "home", "-o", "b.zip", stdin=PHRASE + "\n")
     assert out.returncode == 0 and "encrypted" in out.stdout
+    shutil.rmtree(home / "backups")
+    assert run("backup", "home", "-o", "home/backups/mine.zip", "--without-secrets").returncode == 0
+    assert (home / "backups/mine.zip").exists() and "/backups/" in (home / ".gitignore").read_text().splitlines()
     assert run("restore", "b.zip", "new", stdin="wrong horse").returncode == 1
     out = run("restore", "b.zip", "new", stdin=PHRASE)
     assert out.returncode == 0 and "Start Wirefly" in out.stdout

@@ -135,6 +135,8 @@ def create(root: Path, target: Path, passphrase: str = "") -> dict[str, Any]:
     """Write a backup of the project to `target`; what it says of itself."""
     if passphrase and len(passphrase) < MIN_PASSPHRASE:
         raise BackupError(f"the passphrase needs {MIN_PASSPHRASE} characters at least")
+    if target.parent.resolve() == (root / FOLDER).resolve():
+        data_dir(root, FOLDER)  # made, and kept out of git
     ignored = _ignored(root)
     size = files = left_out = 0
     inner = io.BytesIO()  # shortcut: the private files are held in memory, stream them if projects keep gigabytes there
@@ -357,8 +359,7 @@ def last_night(now: datetime) -> datetime:
 
 
 def create_automatic(root: Path) -> Path:
-    folder = data_dir(root, FOLDER)
-    target = folder / f"auto-{file_name()}"
+    target = root / FOLDER / f"auto-{file_name()}"
     create(root, target, os.environ.get(PASSPHRASE_ENV, ""))
     for old in automatic(root)[KEEP:]:
         old.unlink(missing_ok=True)
