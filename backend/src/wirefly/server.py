@@ -79,6 +79,10 @@ class BackupIn(BaseModel):
     passphrase: str = Field(default="", max_length=1000)
 
 
+class RestoreIn(BackupIn):
+    without_private: bool = False
+
+
 # Ids end up in file names (flows/<tab>.yaml, flows/<tab>/<node>.py): no dots, no slashes.
 ID = Annotated[str, Field(pattern=ID_PATTERN, max_length=80)]
 MAX_OUTPUTS = 64
@@ -1256,19 +1260,32 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     restoring = asyncio.Lock()
 
     @app.post("/api/backup/restore")
-    async def backup_restore(request: Request, without_private: bool = False) -> dict[str, Any]:
-        """Check a backup (the body) and keep it for the next start. X-Passphrase: percent-encoded."""
+    async def backup_restore(request: Request) -> dict[str, Any]:
+        """Check a backup and keep it for the next start. The body: a line of JSON (RestoreIn), then the zip. Not a
+        header nor the URL for the passphrase: reverse proxies write them in their logs."""
         target = backup.temporary()
         try:
-            size = 0
+            size, head, asked = 0, b"", None
             with target.open("wb") as f:
                 async for chunk in request.stream():
+                    if asked is None:
+                        head += chunk
+                        line, found, chunk = head.partition(b"\n")
+                        if len(line) > 10_000 or not found:
+                            if len(head) > 10_000:
+                                break
+                            continue
+                        asked = RestoreIn.model_validate_json(line)
                     size += len(chunk)
                     if size > backup.MAX_SIZE:
                         raise HTTPException(413, "the backup is too large")
                     await asyncio.to_thread(f.write, chunk)
+            if asked is None:
+                raise backup.BackupError("a line of JSON is expected before the zip")
             async with restoring:
-                plan = await asyncio.to_thread(backup.stage, project_dir, target, unquote(request.headers.get("x-passphrase", "")), without_private)
+                plan = await asyncio.to_thread(backup.stage, project_dir, target, asked.passphrase, asked.without_private)
+        except ValidationError:  # its text would repeat the passphrase
+            raise HTTPException(422, "the line of JSON before the zip is not the expected one") from None
         except (ValueError, OSError) as exc:
             raise HTTPException(422 if isinstance(exc, ValueError) else 500, str(exc)) from exc
         finally:

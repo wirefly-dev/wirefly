@@ -11,8 +11,8 @@ import sys
 import zipfile
 from datetime import datetime, timedelta
 from pathlib import Path
-from urllib.parse import quote
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from wirefly import backup as b
@@ -335,7 +335,7 @@ def test_the_night() -> None:
 def test_the_api_from_one_wirefly_to_another(home: Path, tmp_path: Path, monkeypatch) -> None:
     monkeypatch.delenv(b.PASSPHRASE_ENV, raising=False)
     (home / "nodes/packs/packs.yaml").unlink()
-    phrase = "clé très secrète"  # a header holds no accent as it is
+    phrase = "clé très secrète"
     with TestClient(create_app(home)) as c:
         assert c.post("/api/backup", json={"passphrase": "short"}).status_code == 422
         r = c.post("/api/backup", json={"passphrase": phrase})
@@ -344,14 +344,22 @@ def test_the_api_from_one_wirefly_to_another(home: Path, tmp_path: Path, monkeyp
     new = tmp_path / "new"
     with TestClient(create_app(new)) as c:
         url = "/api/backup/restore"
-        assert c.post(url, content=b"nope").status_code == 422
-        assert "passphrase" in c.post(url, content=r.content).json()["detail"]
-        ok = c.post(url, content=r.content, headers={"X-Passphrase": quote(phrase)})
+
+        def restore(**asked) -> httpx.Response:
+            return c.post(url, content=json.dumps(asked).encode() + b"\n" + r.content)
+
+        for body in (b"", b"nope", b"nope\n", b"x" * 20_000, b"x" * 20_000 + b"\n", b"{}\n", b"{}\nnope", r.content):
+            assert c.post(url, content=body).status_code == 422
+        assert "s3cret" not in c.post(url, content=b'{"passphrase": ["s3cret"]}\n').text
+        assert "needs its passphrase" in restore().json()["detail"]
+        assert "wrong passphrase" in restore(passphrase="wrong horse").json()["detail"]
+        assert c.get("/api/backup").json()["waiting"] is None
+        ok = restore(passphrase=phrase)
         assert ok.status_code == 200 and ok.json()["private"] is True
         assert c.get("/api/backup").json()["waiting"]["private"] is True
         assert c.get("/api/flows").json()["tabs"] == []  # the running project is not touched
         assert c.delete(url).status_code == 200 and c.get("/api/backup").json()["waiting"] is None
-        c.post(f"{url}?without_private=true", content=r.content)
+        assert restore(without_private=True).json()["private"] is False
     with TestClient(create_app(new)) as c:  # restarted
         assert [t["id"] for t in c.get("/api/flows").json()["tabs"]] == ["f1"]
         assert c.get("/api/context/global").status_code == 200 and '"n": 1' in (new / "context/context.json").read_text()
