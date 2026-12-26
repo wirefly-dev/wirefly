@@ -172,6 +172,13 @@ def test_the_passphrase(home: Path, full: Path) -> None:
     assert b.stage(home, full, without_private=True)["private"] is False  # lost: the rest can still be had
 
 
+def test_a_passphrase_for_a_backup_that_has_none_is_said(home: Path, tmp_path: Path) -> None:
+    b.create(home, tmp_path / "b.zip")
+    with pytest.raises(b.BackupError, match="has no passphrase"):
+        b.stage(home, tmp_path / "b.zip", PHRASE)
+    assert b.staged(home) is None
+
+
 def bad_zip(path: Path, name: str, data: str = "x", **about) -> Path:
     with zipfile.ZipFile(path, "w") as z:
         z.writestr(b.MANIFEST, json.dumps({"format": 1, "wirefly": "0.1.0", "created": "x", **about}))
