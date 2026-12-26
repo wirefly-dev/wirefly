@@ -257,6 +257,8 @@ def stage(root: Path, file: Path, passphrase: str = "", without_private: bool = 
             sealed = z.read(SEALED) if SEALED in z.namelist() and not without_private else b""
             if sealed and not passphrase:
                 raise BackupError("this backup needs its passphrase")
+            if passphrase and not sealed and not without_private:
+                raise BackupError("this backup has no passphrase: it was made without the secrets and accounts. Leave it empty")
             root.mkdir(parents=True, exist_ok=True)
             ignore_in_git(root, f"{STAGED}*/")
             tmp.mkdir(mode=0o700)

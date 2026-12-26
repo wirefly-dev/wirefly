@@ -15,6 +15,7 @@
 
   let info = $state<State | null>(null);
   let error = $state('');
+  let failed = $state<'download' | 'restore' | 'settings'>('settings');
   let busy = $state<'' | 'download' | 'restore' | 'settings'>('');
   let phrase = $state('');
   let again = $state('');
@@ -23,6 +24,7 @@
   let withoutPrivate = $state(false);
   let input: HTMLInputElement | undefined = $state();
 
+  const show = (el: HTMLElement) => el.scrollIntoView({ block: 'nearest' });
   const load = async () => (info = await api.get<State>('/api/backup'));
   const when = (t: number | string) => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
   const megabytes = (n: number) => `${(n / 1e6).toFixed(1)} MB`;
@@ -34,6 +36,7 @@
       await job();
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
+      failed = what;
     } finally {
       busy = '';
     }
@@ -66,18 +69,10 @@
   const cancel = () => run('restore', async () => (await api.del('/api/backup/restore'), await load()));
 </script>
 
-{#if error}<p class="error" role="alert">{error}</p>{/if}
-
-{#if info?.waiting}
-  <section class="waiting" role="status">
-    <p>
-      <strong>Restart Wirefly to finish the restoration</strong> of the backup of {when(info.waiting.created)}{info.waiting.private
-        ? ''
-        : ', without its secrets and accounts: those of this project stay'}. What it replaces is kept in the project's folder.
-    </p>
-    <button class="btn btn-ghost btn-sm" disabled={!!busy} onclick={cancel}>Cancel the restoration</button>
-  </section>
-{/if}
+<!-- beside the button it answers: the page scrolls, a message at its top is not seen from its bottom -->
+{#snippet problem(where: typeof failed)}
+  {#if error && failed === where}<p class="error" role="alert" {@attach show}>{error}</p>{/if}
+{/snippet}
 
 <section>
   <div class="where"><Download size={14} /> Download a backup</div>
@@ -94,6 +89,7 @@
       {busy === 'download' ? 'Preparing…' : phrase ? 'Download' : 'Download without secrets'}
     </button>
   </form>
+  {@render problem('download')}
 </section>
 
 <section>
@@ -125,20 +121,33 @@
       </span>
     </div>
   {/if}
+  {@render problem('settings')}
 </section>
 
 <section>
   <div class="where"><Upload size={14} /> Restore a backup</div>
-  <p class="note">It is checked now, and replaces this project when Wirefly next starts.</p>
-  <input type="file" accept=".zip,application/zip" hidden bind:this={input} onchange={(e) => (file = e.currentTarget.files?.[0] ?? null)} />
-  <form onsubmit={(e) => (e.preventDefault(), restore())}>
-    <button type="button" class="btn" onclick={() => input?.click()}>{file ? file.name : 'Choose a backup…'}</button>
-    {#if file}
-      <input class="input" type="password" placeholder="Its passphrase, if it has one" aria-label="Passphrase of the backup" bind:value={filePhrase} disabled={withoutPrivate} autocomplete="off" />
-      <label class="check"><input type="checkbox" bind:checked={withoutPrivate} /> Leave out its secrets and accounts, keep mine</label>
-      <button class="btn btn-primary" disabled={!!busy}>{busy === 'restore' ? 'Checking…' : 'Restore'}</button>
-    {/if}
-  </form>
+  {#if info?.waiting}
+    <div class="waiting" role="status" {@attach show}>
+      <p>
+        <strong>Restart Wirefly to finish the restoration</strong> of the backup of {when(info.waiting.created)}{info.waiting.private
+          ? ''
+          : ', without its secrets and accounts: those of this project stay'}. What it replaces is kept in the project's folder.
+      </p>
+      <button class="btn btn-ghost btn-sm" disabled={!!busy} onclick={cancel}>Cancel the restoration</button>
+    </div>
+  {:else}
+    <p class="note">It is checked now, and replaces this project when Wirefly next starts.</p>
+    <input type="file" accept=".zip,application/zip" hidden bind:this={input} onchange={(e) => (file = e.currentTarget.files?.[0] ?? null)} />
+    <form onsubmit={(e) => (e.preventDefault(), restore())}>
+      <button type="button" class="btn" onclick={() => input?.click()}>{file ? file.name : 'Choose a backup…'}</button>
+      {#if file}
+        <input class="input" type="password" placeholder="Its passphrase, if it has one" aria-label="Passphrase of the backup" bind:value={filePhrase} disabled={withoutPrivate} autocomplete="off" />
+        <label class="check"><input type="checkbox" bind:checked={withoutPrivate} /> Leave out its secrets and accounts, keep mine</label>
+        <button class="btn btn-primary" disabled={!!busy}>{busy === 'restore' ? 'Checking…' : 'Restore'}</button>
+      {/if}
+    </form>
+  {/if}
+  {@render problem('restore')}
 </section>
 
 <style>
