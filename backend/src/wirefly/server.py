@@ -53,6 +53,7 @@ from .auth.roles import visible as visible_to_dashboard
 from .auth.routes import register as auth_register
 from .palette.startup import ensure_deps, swap_pending, waiting_packs
 from .project import ID_PATTERN, Project
+from .recorder import RecordError, Recorder, decode
 from .registry import Registry, default_registry
 from .history import DeployHistory
 from .push import service as push_service
@@ -548,6 +549,18 @@ class ContinueHeld(BaseModel):
     step: bool = False
 
 
+class StartRecording(BaseModel):
+    nodes: list[str]
+
+
+class StartReplay(BaseModel):
+    """One message (`index`) or all of them. `hold`: in a copy of the flows, where nothing really acts."""
+
+    index: int | None = None
+    pace: Literal["fast", "recorded"] = "fast"
+    hold: bool = True
+
+
 class RunTests(BaseModel):
     """What POST /api/tests/run runs: one flow tab, or every tab."""
 
@@ -609,6 +622,10 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         with contextlib.suppress(asyncio.CancelledError, Exception):  # logged where it happened
             await installing
         await watchdog.stop()
+        try:
+            await runtime.recorder.close()
+        except (OSError, RecordError):
+            log.exception("the recording in progress could not be kept")
         await runtime.stop()
 
     app = FastAPI(title="Wirefly", version=__version__, lifespan=lifespan)
@@ -1404,6 +1421,61 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         if before != after:  # new commits: run what they hold
             st["deploy"] = await reload_from_disk(who(request), f"pulled {after[0]['short']} from git")
         return st
+
+    # ---- Record and replay ---------------------------------------------------
+    recorder = runtime.recorder = Recorder(runtime)
+
+    @contextlib.contextmanager
+    def recording_errors() -> Iterator[None]:
+        try:
+            yield
+        except KeyError as exc:
+            raise HTTPException(404, "no such recording or message") from exc
+        except RecordError as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+    @app.get("/api/recordings")
+    async def get_recordings() -> dict[str, Any]:
+        return {**recorder.state(), "recordings": await asyncio.to_thread(recorder.list)}
+
+    @app.post("/api/recordings")
+    async def start_recording(body: StartRecording) -> dict[str, Any]:
+        with recording_errors():
+            recorder.start(body.nodes)
+        return recorder.state()
+
+    @app.post("/api/recordings/stop")
+    async def stop_recording() -> dict[str, Any]:
+        """`id`: the recording kept, null when no message came."""
+        with recording_errors():
+            return {"id": await recorder.stop()}
+
+    @app.get("/api/recordings/{rid}")
+    async def get_recording(rid: str) -> dict[str, Any]:
+        with recording_errors():
+            about, messages = await asyncio.to_thread(recorder.load, rid)
+            return {**about, "messages": [{**m, "msg": sanitize(decode(m["msg"]))} for m in messages]}
+
+    @app.delete("/api/recordings/{rid}")
+    async def delete_recording(rid: str) -> dict[str, Any]:
+        with recording_errors():
+            recorder.delete(rid)
+        return {"ok": True}
+
+    @app.post("/api/recordings/{rid}/replay")
+    async def start_replay(rid: str, body: StartReplay) -> dict[str, Any]:
+        with recording_errors():
+            return recorder.start_replay(rid, body.index, body.pace, body.hold).report()
+
+    @app.get("/api/replay")
+    async def get_replay() -> dict[str, Any] | None:
+        return recorder.replay.report() if recorder.replay else None
+
+    @app.post("/api/replay/stop")
+    async def stop_replay() -> dict[str, Any] | None:
+        if recorder.replay:
+            await recorder.replay.stop()
+        return await get_replay()
 
     # ---- Debugger: breakpoints and the messages they hold --------------------
     @app.get("/api/debugger")

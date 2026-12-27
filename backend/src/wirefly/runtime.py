@@ -235,6 +235,7 @@ class Runtime:
         from .debugger import Debugger
 
         self.debugger = Debugger(self)  # breakpoints: messages held on their way into a node
+        self.recorder: Any = None  # recorder.Recorder, set by the server: the messages of some nodes, kept to replay them
         # called on every node error (e.g. the HTTP table answers pending requests with a 500)
         self.error_hooks: list[Callable[[Node, Exception, Msg | None], None]] = []
 

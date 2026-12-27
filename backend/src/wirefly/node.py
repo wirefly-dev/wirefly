@@ -179,6 +179,7 @@ class Node:
         self._queue: asyncio.Queue[Msg] = asyncio.Queue(maxsize=1000)
         self._tasks: set[asyncio.Task[Any]] = set()
         self._worker: asyncio.Task[None] | None = None
+        self._busy = False  # in on_message now
         self.context = runtime.node_context(id)  # kept across redeploys (and restarts, see context.py)
         self.env: dict[str, str] = {}  # parameters of the enclosing subflow instance
         self.ui = WidgetHandle(self)
@@ -290,10 +291,15 @@ class Node:
             self._queue.put_nowait(msg)
         except asyncio.QueueFull:
             self.status("red", "queue full — dropping messages")
+            return
+        recorder = getattr(self._rt, "recorder", None)
+        if recorder is not None and self.id in recorder.nodes:
+            recorder.add(self, msg)
 
     async def _wirefly_inputs(self) -> None:  # a name no node defines: a node of its own `_run` broke input
         while True:
             msg = await self._queue.get()
+            self._busy = True
             try:
                 await self.on_message(msg, self.send)
             except asyncio.CancelledError:
@@ -303,6 +309,8 @@ class Node:
             else:
                 if not type(self).defers_completion:
                     self._rt.completed(self, msg)
+            finally:
+                self._busy = False
 
     async def _start(self) -> None:
         await self.on_start()

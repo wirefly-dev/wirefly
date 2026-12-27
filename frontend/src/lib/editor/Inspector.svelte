@@ -1,6 +1,7 @@
 <script lang="ts">
   import { debug } from '../stores/debugger.svelte';
-  import { MousePointer2, LayoutDashboard, Copy, Trash2, ScrollText, BookOpen, Boxes, Pencil, Play, Plus, Power, PowerOff, CirclePause } from '@lucide/svelte';
+  import { MousePointer2, LayoutDashboard, Copy, Trash2, ScrollText, BookOpen, Boxes, Pencil, Play, Plus, Power, PowerOff, CirclePause, Disc } from '@lucide/svelte';
+  import { recordings } from '../stores/recordings.svelte';
   import { live } from '../stores/live.svelte';
   import { consoleFilter } from '../stores/console.svelte';
   import { flows, canDisable } from '../stores/flows.svelte';
@@ -17,6 +18,15 @@
   /** the node whose "Add after" list is open (a phone) */
   let addingFrom = $state<string | null>(null);
   const selectedCount = $derived(flows.active?.nodes.filter((n) => n.selected).length ?? 0);
+
+  async function record(id: string) {
+    try {
+      await recordings.start([id]);
+      ui.sideTab = 'recordings';
+    } catch (e) {
+      live.toast(e instanceof Error ? e.message : String(e), 'error');
+    }
+  }
 
   function remove() {
     if (!node) return;
@@ -61,6 +71,11 @@
         onclick={() => debug.toggle(node.id).catch((e) => live.toast(`Breakpoint: ${e instanceof Error ? e.message : e}`, 'error'))}
       >
         <CirclePause size={14} /> {debug.breakpoints.has(node.id) ? 'Breakpoint on' : 'Breakpoint'}
+      </button>
+    {/if}
+    {#if !node.data.disabled && flows.active.kind === 'flow' && t.inputs && !recordings.current}
+      <button class="tool" title="Keep the messages that reach this node, to replay them after a change" onclick={() => record(node.id)}>
+        <Disc size={14} /> Record
       </button>
     {/if}
     {#if canDisable(node.data.type)}
