@@ -7,6 +7,8 @@
   import { links } from './linkstate.svelte';
   import { serviceIn, SERVICE_OUT, type BNNode } from '../types';
   import { ENV_SLOT, dropEnvWiresOf, envHandleShown } from './connection';
+  import { profiler } from '../stores/profiler.svelte';
+  import { LONG_BLOCK, ms, pct, rate, share, statOf } from './profile';
   import { envDrag } from './envdrag.svelte';
   import { debug } from '../stores/debugger.svelte';
 
@@ -44,6 +46,9 @@
   // a link out or link call: the other tabs its channel reaches, or no link in at all
   const remote = $derived(links.map.remote[id] ?? []);
   const orphan = $derived(links.map.orphans.has(id));
+
+  const stat = $derived(profiler.shown && profiler.report ? statOf(profiler.report.nodes, id, !!sub) : null);
+  const seconds = $derived(profiler.report?.seconds ?? 0);
 
   // flash when a message leaves this node
   let flash = $state(false);
@@ -196,6 +201,20 @@
       />
     {/if}
 
+    {#if stat}
+      <span
+        class="stat"
+        class:slow={stat.block >= LONG_BLOCK || stat.waiting > 0}
+        title={sub
+          ? `Its nodes hold Wirefly ${pct(share(stat.busy, seconds))} of the time\nLongest time holding the other nodes: ${ms(stat.block)}\n${stat.errors} errors, ${stat.waiting} messages waiting\nOpen the subflow to see each node`
+          : stat.count
+          ? `${stat.count} messages in, ${stat.sent} out, ${stat.errors} errors\nPer message: ${ms(stat.total / stat.count)}, of which ${ms(stat.busy / stat.count)} running code\nLongest message: ${ms(stat.longest)}\nLongest time holding the other nodes: ${ms(stat.block)}\nWaiting: ${stat.waiting} now, ${stat.queue} at most`
+          : `${stat.sent} messages out, ${stat.errors} errors`}
+      >
+        {#if sub}{pct(share(stat.busy, seconds))} busy{:else if stat.count}{ms(stat.total / stat.count)} · {rate(stat.count, seconds)}{:else}{rate(stat.sent, seconds)}{/if}{#if stat.waiting}&nbsp;· {stat.waiting} waiting{/if}
+      </span>
+    {/if}
+
     {#if data.disabled}
       <div class="status">
         <span class="dot grey"></span>disabled
@@ -209,6 +228,24 @@
 {/if}
 
 <style>
+  .stat {
+    position: absolute;
+    top: -11px;
+    left: 10px;
+    z-index: 2;
+    padding: 1px 7px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--surface);
+    color: var(--text-2);
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .stat.slow {
+    border-color: var(--danger);
+    color: var(--danger);
+  }
   .node {
     position: relative;
     display: flex;

@@ -10,6 +10,7 @@ import { packUpdates, projectSettings } from './updates.svelte';
 import { updatesText, type ProjectSettings, type UpdatesSnapshot } from './packupdates';
 import { ui } from './ui.svelte';
 import { tests, type TestResult } from './tests.svelte';
+import { profiler } from './profiler.svelte';
 import { recordings, type About, type ReplayState } from './recordings.svelte';
 import { debug, type DebuggerState } from './debugger.svelte';
 import { auth } from './auth.svelte';
@@ -65,6 +66,7 @@ type Event =
   | ({ t: 'debugger' } & DebuggerState)
   | { t: 'recording'; recording: About | null }
   | ({ t: 'replay' } & ReplayState)
+  | { t: 'profile'; running: boolean }
   | { t: 'ai-change'; id: string; tab: string; label: string; action: 'created' | 'updated' | 'deleted'; undo?: boolean }
   | { t: 'dashboard'; data: unknown }
   | { t: 'catalog' }
@@ -181,6 +183,9 @@ class Live {
         break;
       case 'debugger':
         debug.apply(ev);
+        break;
+      case 'profile':
+        profiler.changed();
         break;
       case 'recording':
         recordings.recordingChanged(ev.recording);

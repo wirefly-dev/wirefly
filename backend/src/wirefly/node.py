@@ -301,7 +301,11 @@ class Node:
             msg = await self._queue.get()
             self._busy = True
             try:
-                await self.on_message(msg, self.send)
+                profiler = getattr(self._rt, "profiler", None)
+                if profiler is not None and profiler.running:
+                    await profiler.handle(self, self.on_message(msg, self.send))
+                else:
+                    await self.on_message(msg, self.send)
             except asyncio.CancelledError:
                 raise
             except NODE_FAILURES as exc:
