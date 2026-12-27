@@ -10,8 +10,9 @@ import math
 import os
 import re
 import secrets
+import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
@@ -1417,6 +1418,48 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     @app.post("/api/git/push")
     async def git_push() -> dict[str, Any]:
         return await asyncio.to_thread(git_call, vcs.push)
+
+    def read_flows(folder: Path) -> ApiFlows:
+        """The flows in a folder's files, without the secrets, which git never holds."""
+        p = Project(folder, registry)
+        try:
+            return flows_to_api(p.load_flows(secrets=False), p.load_subflows(secrets=False))
+        except (yaml.YAMLError, AttributeError, KeyError, TypeError, ValueError, OSError) as exc:
+            raise vcs.GitError(f"the flow files cannot be read: {exc}", 422) from exc
+
+    def flows_at(root: Path, rev: str) -> ApiFlows:
+        with tempfile.TemporaryDirectory() as tmp:
+            vcs.export(root, rev, Path(tmp))
+            return read_flows(Path(tmp))
+
+    @app.get("/api/git/diff")
+    async def git_diff() -> dict[str, Any]:
+        """What a commit would hold: the flows of the last commit, and those of the files now."""
+
+        def compare(root: Path) -> dict[str, Any]:
+            st = vcs.status(root)
+            if not st["repository"]:
+                raise vcs.GitError("the project is not in a git repository yet")
+            before = flows_at(root, "HEAD") if st["commits"] else ApiFlows(tabs=[])
+            return {"from": before, "to": read_flows(root), "files": st["changes"]}
+
+        return await asyncio.to_thread(git_call, compare)
+
+    @app.post("/api/git/incoming")
+    async def git_incoming() -> dict[str, Any]:
+        """What a pull would bring: the remote's commits are fetched, and nothing of the project changes."""
+
+        def compare(root: Path) -> dict[str, Any]:
+            st, base, theirs = vcs.fetch(root)
+            return {
+                "from": flows_at(root, base),
+                "to": flows_at(root, theirs),
+                "files": vcs.files_between(root, base, theirs),
+                "ahead": st["ahead"],
+                "behind": st["behind"],
+            }
+
+        return await asyncio.to_thread(git_call, compare)
 
     @app.post("/api/git/pull")
     async def git_pull(request: Request) -> dict[str, Any]:

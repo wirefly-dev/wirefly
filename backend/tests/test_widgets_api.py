@@ -25,6 +25,7 @@ SAFE_GETS = {
     "/api/metrics",  # counters and the Metric nodes' values, read from memory
     "/api/history",  # the kept deploys, read from history/ if it exists
     "/api/history/{entry_id}",
+    "/api/git/diff",  # the last commit's flows and the files' own; git runs without its optional locks
     "/api/node-types",
     "/api/flows",
     "/api/html-widgets",
