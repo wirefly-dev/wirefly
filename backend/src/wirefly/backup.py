@@ -57,7 +57,7 @@ KEEP = 7  # automatic backups
 HOUR = 3  # of the night, local time
 PASSPHRASE_ENV = "WIREFLY_BACKUP_PASSPHRASE"
 
-PRIVATE = {"auth.yaml", "secrets.yaml", "push", "history", ".ssh", ".env"}  # even when .gitignore does not say so
+PRIVATE = {"auth.yaml", "secrets.yaml", "push", "history", "recordings", ".ssh", ".env"}  # even when .gitignore does not say so
 CLEAR = {"context", "charts", "maps", "heatmaps"}
 SKIPPED_DIRS = {"__pycache__", ".venv", "node_modules"}
 _CREDENTIALS = re.compile(rb"://[^/\s@]+@")
