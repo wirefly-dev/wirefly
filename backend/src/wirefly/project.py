@@ -140,14 +140,14 @@ class Project:
     def name(self) -> str:
         return str(self._settings().get("name") or self.root.name)
 
-    def load_flows(self) -> list[FlowDef]:
+    def load_flows(self, *, secrets: bool = True) -> list[FlowDef]:
         order: list[str] = self._settings().get("flows") or []
         files = {p.stem: p for p in sorted(self.flows_dir.glob("*.yaml"))}
         ids = [i for i in order if i in files] + [i for i in files if i not in order]
-        return [self._load_flow(files[i]) for i in ids]
+        return [self._load_flow(files[i], secrets=secrets) for i in ids]
 
-    def _load_flow(self, path: Path) -> FlowDef:
-        return self.parse_flow(yaml.safe_load(path.read_text(encoding="utf-8")) or {}, path.stem, self.flows_dir)
+    def _load_flow(self, path: Path, *, secrets: bool = True) -> FlowDef:
+        return self.parse_flow(yaml.safe_load(path.read_text(encoding="utf-8")) or {}, path.stem, self.flows_dir, secrets=secrets)
 
     def parse_flow(self, data: dict[str, Any], default_id: str, base: Path, *, secrets: bool = True) -> FlowDef:
         """A flow file's content; its `$file` references are read in `base`. A flow from elsewhere (a pack's
@@ -315,11 +315,11 @@ class Project:
 
     # --------------------------------------------------------------- subflows
 
-    def load_subflows(self) -> list[SubflowDef]:
+    def load_subflows(self, *, secrets: bool = True) -> list[SubflowDef]:
         out = []
         for path in sorted(self.subflows_dir.glob("*.yaml")):
             data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-            out.append(self.parse_subflow(data, path.stem, self.subflows_dir))
+            out.append(self.parse_subflow(data, path.stem, self.subflows_dir, secrets=secrets))
         return out
 
     def parse_subflow(self, data: dict[str, Any], default_id: str, base: Path, *, secrets: bool = True) -> SubflowDef:

@@ -1,9 +1,10 @@
 <script lang="ts">
   import { fade, scale } from 'svelte/transition';
-  import { FolderGit2, X, GitCommitHorizontal, ArrowUp, ArrowDown, TriangleAlert, GitBranch, LoaderCircle, KeyRound, Copy } from '@lucide/svelte';
+  import { Workflow, FolderGit2, X, GitCommitHorizontal, ArrowUp, ArrowDown, TriangleAlert, GitBranch, LoaderCircle, KeyRound, Copy } from '@lucide/svelte';
   import { api } from '../api';
   import { flows } from '../stores/flows.svelte';
   import { live } from '../stores/live.svelte';
+  import GitDiff from './GitDiff.svelte';
   import { ago, changeMark, overSsh, type GitStatus } from './git';
 
   let { onclose }: { onclose: () => void } = $props();
@@ -15,6 +16,7 @@
   let message = $state('');
   let remote = $state('');
   let editingRemote = $state(false);
+  let comparing = $state<'' | 'commit' | 'pull'>('');
 
   async function load() {
     try {
@@ -159,6 +161,7 @@
               {:else if !st.ahead && !st.behind}Up to date with the remote
               {:else}{st.ahead ? `${st.ahead} to push` : ''}{st.ahead && st.behind ? ' · ' : ''}{st.behind ? `${st.behind} to pull` : ''}{/if}
             </span>
+            <button class="btn btn-ghost btn-sm" onclick={() => (comparing = 'pull')} disabled={!!busy || !st.commits} title="Ask the remote for its new commits and show them on the canvas, without bringing them">See what’s new</button>
             <button class="btn btn-sm" onclick={pull} disabled={!!busy || st.changes.length > 0} title={st.changes.length ? 'Commit the changes first' : 'Bring the remote’s commits, and deploy them'}>
               {#if busy === 'pull'}<LoaderCircle size={13} class="spin" />{:else}<ArrowDown size={13} />{/if} Pull
             </button>
@@ -173,6 +176,7 @@
           <p class="note">The editor has changes not deployed: they are not in the files yet. Deploy to commit them.</p>
         {/if}
         {#if st.changes.length}
+          <button class="btn btn-sm" onclick={() => (comparing = 'commit')}><Workflow size={13} /> See them on the canvas</button>
           <ul class="files">
             {#each st.changes as c (c.path)}
               <li><span class="mark {c.change}">{changeMark(c.change)}</span> {c.path}</li>
@@ -213,6 +217,15 @@
     </div>
   {/if}
 </div>
+
+{#if comparing}
+  <GitDiff
+    incoming={comparing === 'pull'}
+    blocked={st?.changes.length ? 'Commit the changes first' : ''}
+    onclose={() => ((comparing = ''), void load())}
+    onpull={() => ((comparing = ''), void pull())}
+  />
+{/if}
 
 <style>
   .overlay {

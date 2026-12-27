@@ -18,6 +18,8 @@ import re
 import shlex
 import shutil
 import subprocess
+import tarfile
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -315,6 +317,44 @@ def push(root: Path) -> dict[str, Any]:
             f"repository again in {other.upper()}."
         ) from exc
     return status(root)
+
+
+def export(root: Path, rev: str, into: Path) -> None:
+    """The flow files of the project as they were at `rev`, written in the folder `into`."""
+    there = git(root, "ls-tree", "--name-only", "-z", rev).out.split("\0")
+    names = [n for n in ("wirefly.yaml", "flows", "subflows") if n in there]
+    if not names:
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        tar = Path(tmp) / "flows.tar"
+        git(root, "archive", "--format=tar", "-o", str(tar), rev, "--", *names)
+        try:
+            with tarfile.open(tar) as t:
+                t.extractall(into, filter="data")  # no link nor path out of the folder: it may come from a remote
+        except (tarfile.TarError, OSError) as exc:
+            raise GitError(f"the files of {rev} could not be read: {exc}") from exc
+
+
+def fetch(root: Path) -> tuple[dict[str, Any], str, str]:
+    """Learn the remote's commits, without bringing them. The status, the commit both sides share, the remote's last."""
+    st = status(root)
+    _ready_for_network(st)
+    if not st["commits"]:
+        raise GitError("commit first: there is nothing to compare the remote with")
+    git(root, "fetch", "-q", "origin", timeout=NETWORK_TIMEOUT)
+    remote = "@{upstream}" if git(root, "rev-parse", "-q", "--verify", "@{upstream}", check=False).code == 0 else f"origin/{st['branch']}"
+    theirs = git(root, "rev-parse", "--verify", remote).out.strip()
+    base = git(root, "merge-base", "HEAD", theirs, check=False).out.strip()
+    if not base:
+        raise GitError("the remote's history has nothing in common with this one")
+    return status(root), base, theirs
+
+
+def files_between(root: Path, a: str, b: str) -> list[dict[str, str]]:
+    """The project's files that differ from one commit to another."""
+    out = git(root, "diff", "--name-status", "--no-renames", "--relative", "-z", a, b, "--", ".").out.split("\0")
+    kinds = {"A": "added", "D": "deleted"}
+    return [{"path": path, "change": kinds.get(code, "modified")} for code, path in zip(out[::2], out[1::2], strict=False)]
 
 
 def pull(root: Path) -> dict[str, Any]:
