@@ -1534,6 +1534,17 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
             await recorder.replay.stop()
         return await get_replay()
 
+    # ---- Profiling: how long each node takes ----------------------------------
+    @app.get("/api/profile")
+    async def get_profile() -> dict[str, Any]:
+        return runtime.profiler.report()
+
+    @app.post("/api/profile/{action}")
+    async def set_profile(action: Literal["start", "stop"]) -> dict[str, Any]:
+        """`start` begins again from zero."""
+        (runtime.profiler.start if action == "start" else runtime.profiler.stop)()
+        return runtime.profiler.report()
+
     # ---- Debugger: breakpoints and the messages they hold --------------------
     @app.get("/api/debugger")
     async def debugger_state() -> dict[str, Any]:
