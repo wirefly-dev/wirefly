@@ -10,8 +10,9 @@ import math
 import os
 import re
 import secrets
+import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
@@ -53,6 +54,8 @@ from .auth.roles import visible as visible_to_dashboard
 from .auth.routes import register as auth_register
 from .palette.startup import ensure_deps, swap_pending, waiting_packs
 from .project import ID_PATTERN, Project
+from .maketest import make_test
+from .recorder import RecordError, Recorder, decode
 from .registry import Registry, default_registry
 from .history import DeployHistory
 from .push import service as push_service
@@ -548,6 +551,22 @@ class ContinueHeld(BaseModel):
     step: bool = False
 
 
+class StartRecording(BaseModel):
+    nodes: list[str]
+
+
+class StartReplay(BaseModel):
+    """One message (`index`) or all of them. `hold`: in a copy of the flows, where nothing really acts."""
+
+    index: int | None = None
+    pace: Literal["fast", "recorded"] = "fast"
+    hold: bool = True
+
+
+class MakeTest(BaseModel):
+    index: int
+
+
 class RunTests(BaseModel):
     """What POST /api/tests/run runs: one flow tab, or every tab."""
 
@@ -609,6 +628,10 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         with contextlib.suppress(asyncio.CancelledError, Exception):  # logged where it happened
             await installing
         await watchdog.stop()
+        try:
+            await runtime.recorder.close()
+        except (OSError, RecordError):
+            log.exception("the recording in progress could not be kept")
         await runtime.stop()
 
     app = FastAPI(title="Wirefly", version=__version__, lifespan=lifespan)
@@ -1396,6 +1419,48 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     async def git_push() -> dict[str, Any]:
         return await asyncio.to_thread(git_call, vcs.push)
 
+    def read_flows(folder: Path) -> ApiFlows:
+        """The flows in a folder's files, without the secrets, which git never holds."""
+        p = Project(folder, registry)
+        try:
+            return flows_to_api(p.load_flows(secrets=False), p.load_subflows(secrets=False))
+        except (yaml.YAMLError, AttributeError, KeyError, TypeError, ValueError, OSError) as exc:
+            raise vcs.GitError(f"the flow files cannot be read: {exc}", 422) from exc
+
+    def flows_at(root: Path, rev: str) -> ApiFlows:
+        with tempfile.TemporaryDirectory() as tmp:
+            vcs.export(root, rev, Path(tmp))
+            return read_flows(Path(tmp))
+
+    @app.get("/api/git/diff")
+    async def git_diff() -> dict[str, Any]:
+        """What a commit would hold: the flows of the last commit, and those of the files now."""
+
+        def compare(root: Path) -> dict[str, Any]:
+            st = vcs.status(root)
+            if not st["repository"]:
+                raise vcs.GitError("the project is not in a git repository yet")
+            before = flows_at(root, "HEAD") if st["commits"] else ApiFlows(tabs=[])
+            return {"from": before, "to": read_flows(root), "files": st["changes"]}
+
+        return await asyncio.to_thread(git_call, compare)
+
+    @app.post("/api/git/incoming")
+    async def git_incoming() -> dict[str, Any]:
+        """What a pull would bring: the remote's commits are fetched, and nothing of the project changes."""
+
+        def compare(root: Path) -> dict[str, Any]:
+            st, base, theirs = vcs.fetch(root)
+            return {
+                "from": flows_at(root, base),
+                "to": flows_at(root, theirs),
+                "files": vcs.files_between(root, base, theirs),
+                "ahead": st["ahead"],
+                "behind": st["behind"],
+            }
+
+        return await asyncio.to_thread(git_call, compare)
+
     @app.post("/api/git/pull")
     async def git_pull(request: Request) -> dict[str, Any]:
         before = await asyncio.to_thread(git_call, vcs.log, 1)
@@ -1404,6 +1469,81 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
         if before != after:  # new commits: run what they hold
             st["deploy"] = await reload_from_disk(who(request), f"pulled {after[0]['short']} from git")
         return st
+
+    # ---- Record and replay ---------------------------------------------------
+    recorder = runtime.recorder = Recorder(runtime)
+
+    @contextlib.contextmanager
+    def recording_errors() -> Iterator[None]:
+        try:
+            yield
+        except KeyError as exc:
+            raise HTTPException(404, "no such recording or message") from exc
+        except RecordError as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+    @app.get("/api/recordings")
+    async def get_recordings() -> dict[str, Any]:
+        return {**recorder.state(), "recordings": await asyncio.to_thread(recorder.list)}
+
+    @app.post("/api/recordings")
+    async def start_recording(body: StartRecording) -> dict[str, Any]:
+        with recording_errors():
+            recorder.start(body.nodes)
+        return recorder.state()
+
+    @app.post("/api/recordings/stop")
+    async def stop_recording() -> dict[str, Any]:
+        """`id`: the recording kept, null when no message came."""
+        with recording_errors():
+            return {"id": await recorder.stop()}
+
+    @app.get("/api/recordings/{rid}")
+    async def get_recording(rid: str) -> dict[str, Any]:
+        with recording_errors():
+            about, messages = await asyncio.to_thread(recorder.load, rid)
+            return {**about, "messages": [{**m, "msg": sanitize(decode(m["msg"]))} for m in messages]}
+
+    @app.delete("/api/recordings/{rid}")
+    async def delete_recording(rid: str) -> dict[str, Any]:
+        with recording_errors():
+            recorder.delete(rid)
+        return {"ok": True}
+
+    @app.post("/api/recordings/{rid}/replay")
+    async def start_replay(rid: str, body: StartReplay) -> dict[str, Any]:
+        with recording_errors():
+            return recorder.start_replay(rid, body.index, body.pace, body.hold).report()
+
+    @app.post("/api/recordings/{rid}/test")
+    async def test_from_recording(rid: str, body: MakeTest) -> dict[str, Any]:
+        """A tab for the editor: nothing is deployed."""
+        with recording_errors():
+            _, messages = await asyncio.to_thread(recorder.load, rid)
+            if not 0 <= body.index < len(messages):
+                raise KeyError(body.index)
+            return await make_test(runtime, messages[body.index]["node"], messages[body.index])
+
+    @app.get("/api/replay")
+    async def get_replay() -> dict[str, Any] | None:
+        return recorder.replay.report() if recorder.replay else None
+
+    @app.post("/api/replay/stop")
+    async def stop_replay() -> dict[str, Any] | None:
+        if recorder.replay:
+            await recorder.replay.stop()
+        return await get_replay()
+
+    # ---- Profiling: how long each node takes ----------------------------------
+    @app.get("/api/profile")
+    async def get_profile() -> dict[str, Any]:
+        return runtime.profiler.report()
+
+    @app.post("/api/profile/{action}")
+    async def set_profile(action: Literal["start", "stop"]) -> dict[str, Any]:
+        """`start` begins again from zero."""
+        (runtime.profiler.start if action == "start" else runtime.profiler.stop)()
+        return runtime.profiler.report()
 
     # ---- Debugger: breakpoints and the messages they hold --------------------
     @app.get("/api/debugger")

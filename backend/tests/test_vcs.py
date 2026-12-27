@@ -372,3 +372,96 @@ def test_a_remote_in_another_hash_algorithm_is_explained(tmp_path: Path) -> None
     vcs.set_remote(root, str(bare))
     with pytest.raises(vcs.GitError, match="remote repository stores its commits in SHA256, this one in SHA1"):
         vcs.push(root)
+
+
+# ------------------------------------------------------------------ what a commit, or a pull, would change
+
+
+def names(f: dict) -> list[str]:
+    return [n["id"] for t in f["tabs"] for n in t["nodes"]]
+
+
+def test_api_diff_of_the_files_with_the_last_commit(tmp_path: Path) -> None:
+    root = tmp_path / "repo" / "house"  # a project inside a larger repository
+    root.mkdir(parents=True)
+    (root.parent / "flows").mkdir()
+    (root.parent / "flows" / "other.yaml").write_text("id: other\nnodes: [{id: zz, type: debug}]\n")
+    with TestClient(create_app(root)) as c:
+        assert c.get("/api/git/diff").status_code == 409  # no repository yet
+        sh(root.parent, "init", "-q")
+        broker = {"id": "b", "type": "mqtt-broker", "x": 0, "y": 0, "config": {"name": "B", "password": "hidden-pw"}}
+        code = {"id": "f", "type": "function", "x": 0, "y": 90, "config": {"code": "one = 1\n"}}
+        env = {"id": "e", "type": "env", "x": 0, "y": 180, "config": {"vars": [{"name": "T", "value": "hidden-row", "secret": True}]}}
+        first = {"tabs": [{"id": "main", "label": "Main", "nodes": [broker, code, env], "edges": []}]}
+        assert c.put("/api/flows", json=first).status_code == 200
+        d = c.get("/api/git/diff").json()
+        assert d["from"]["tabs"] == [] and names(d["to"]) == ["b", "f", "e"]  # before the first commit
+        assert "hidden" not in c.get("/api/git/diff").text
+
+        sh(root.parent, "-c", "user.name=o", "-c", "user.email=o@o", "add", "-A", "flows")
+        c.post("/api/git/commit", json={"message": "one"})
+        same = c.get("/api/git/diff").json()
+        assert same["from"]["tabs"] == same["to"]["tabs"] and same["files"] == []
+
+        code["config"] = {"code": "two = 2\n"}
+        first["tabs"][0]["nodes"] = [code, env]
+        assert c.put("/api/flows", json=first).status_code == 200
+        before = sh(root, "status", "--porcelain")
+        d = c.get("/api/git/diff").json()
+        assert names(d["from"]) == ["b", "f", "e"] and names(d["to"]) == ["f", "e"]
+        assert d["from"]["tabs"][0]["nodes"][1]["config"]["code"] == "one = 1\n"
+        assert d["to"]["tabs"][0]["nodes"][0]["config"]["code"] == "two = 2\n"
+        assert {f["path"] for f in d["files"]} >= {"flows/main.yaml"}
+        assert sh(root, "status", "--porcelain") == before
+
+        (root / "flows" / "main.yaml").write_text("nodes: [")
+        assert c.get("/api/git/diff").status_code == 422
+
+
+def test_api_incoming_shows_a_pull_and_changes_nothing(tmp_path: Path) -> None:
+    bare = tmp_path / "remote.git"
+    subprocess.run(["git", "init", "-q", "--bare", "--initial-branch=main", str(bare)], check=True)
+    root = tmp_path / "p"
+    root.mkdir()
+    app = create_app(root)
+    with TestClient(app) as c:
+        c.post("/api/git/init")
+        assert c.post("/api/git/incoming").status_code == 409  # no remote
+        c.put("/api/flows", json=flows("a"))
+        c.put("/api/git/remote", json={"url": str(bare)})
+        assert c.post("/api/git/incoming").status_code == 409  # no commit
+        c.post("/api/git/commit", json={"message": "a"})
+        assert c.post("/api/git/incoming").status_code == 409  # nothing on the remote
+        c.post("/api/git/push")
+        r = c.post("/api/git/incoming").json()
+        assert (r["ahead"], r["behind"], r["files"]) == (0, 0, []) and r["from"] == r["to"]
+
+        other = tmp_path / "other"
+        subprocess.run(["git", "clone", "-q", str(bare), str(other)], check=True)
+        with TestClient(create_app(other)) as o:
+            o.put("/api/flows", json=flows("a", "b"))
+            o.post("/api/git/commit", json={"message": "b"})
+            assert o.post("/api/git/push").status_code == 200
+
+        # a commit of our own too: only what the remote brings is shown
+        c.put("/api/flows", json=flows("a", "mine"))
+        c.post("/api/git/commit", json={"message": "mine"})
+        head, rev = sh(root, "rev-parse", "HEAD"), app.state.runtime.rev
+        r = c.post("/api/git/incoming").json()
+        assert (r["ahead"], r["behind"]) == (1, 1)
+        assert names(r["from"]) == ["a"] and names(r["to"]) == ["a", "b"]
+        assert {f["path"]: f["change"] for f in r["files"]}["flows/main.yaml"] == "modified"
+        assert (sh(root, "rev-parse", "HEAD"), app.state.runtime.rev) == (head, rev)
+
+
+def test_a_version_with_a_link_out_of_the_project_is_refused(tmp_path: Path) -> None:
+    root = tmp_path / "p"
+    (root / "flows").mkdir(parents=True)
+    (tmp_path / "outside.yaml").write_text("id: x\nlabel: private\nnodes: []\n")
+    (root / "flows" / "x.yaml").symlink_to("../../outside.yaml")
+    sh(root, "init", "-q")
+    vcs.commit(root, "a link")
+    into = tmp_path / "into"
+    into.mkdir()
+    with pytest.raises(vcs.GitError, match="could not be read"):
+        vcs.export(root, "HEAD", into)

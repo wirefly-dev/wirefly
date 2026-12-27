@@ -11,7 +11,7 @@
     type EdgeTypes,
     type Node,
   } from '@xyflow/svelte';
-  import { Plus, ZoomIn, ZoomOut, Maximize, Wand2, Map as MapIcon, Undo2, Redo2, Boxes, X, FileUp, FileDown, Pencil, Trash2, UserCheck, Power, PowerOff, MousePointer2, Ungroup } from '@lucide/svelte';
+  import { Plus, ZoomIn, ZoomOut, Maximize, Wand2, Map as MapIcon, Undo2, Redo2, Boxes, X, FileUp, FileDown, Pencil, Trash2, UserCheck, Power, PowerOff, MousePointer2, Ungroup, Gauge } from '@lucide/svelte';
   import { live } from '../stores/live.svelte';
   import type { ClipboardData } from '../stores/flows.svelte';
   import Wirefly from './Wirefly.svelte';
@@ -33,6 +33,8 @@
   import type { Connection } from '@xyflow/svelte';
   import { canvas } from './canvas';
   import { autoLayout } from './layout';
+  import ProfilePanel from './ProfilePanel.svelte';
+  import { profiler } from '../stores/profiler.svelte';
   import EdgePeek from './EdgePeek.svelte';
   import GroupFrames from './GroupFrames.svelte';
   import { peek } from './peek.svelte';
@@ -548,6 +550,7 @@
             height={110}
           />
         {/if}
+        <Panel position="top-right"><ProfilePanel /></Panel>
         <Panel position="bottom-left">
           <div class="toolbar">
             <button onclick={() => zoomIn({ duration: 200 })} title="Zoom in"><ZoomIn size={15} /></button>
@@ -562,6 +565,9 @@
             <button onclick={() => flows.redo()} disabled={!flows.canRedo} title="Redo (Ctrl+Shift+Z)"><Redo2 size={15} /></button>
             <button class:on={showMinimap} onclick={() => (showMinimap = !showMinimap)} title="Minimap">
               <MapIcon size={15} />
+            </button>
+            <button class:on={profiler.shown} onclick={() => profiler.toggle().catch((e) => live.toast(String(e?.message ?? e), 'error'))} title="Profiling: the time each node takes" aria-label="Profiling">
+              <Gauge size={15} />
             </button>
             {/if}
           </div>

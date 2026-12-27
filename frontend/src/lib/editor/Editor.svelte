@@ -1,6 +1,6 @@
 <script lang="ts">
   import { SvelteFlowProvider } from '@xyflow/svelte';
-  import { SlidersVertical, Bug, PanelRightClose, PanelLeftOpen, BookOpen, Database, FlaskConical } from '@lucide/svelte';
+  import { SlidersVertical, Bug, PanelRightClose, PanelLeftOpen, BookOpen, Database, FlaskConical, Disc } from '@lucide/svelte';
   import Palette from './Palette.svelte';
   import FlowCanvas from './FlowCanvas.svelte';
   import Inspector from './Inspector.svelte';
@@ -8,6 +8,8 @@
   import HelpPanel from '../help/HelpPanel.svelte';
   import ContextPanel from './ContextPanel.svelte';
   import TestsPanel from './TestsPanel.svelte';
+  import RecordingsPanel from './RecordingsPanel.svelte';
+  import { recordings } from '../stores/recordings.svelte';
   import { tests } from '../stores/tests.svelte';
   import { debug } from '../stores/debugger.svelte';
   import { onMount } from 'svelte';
@@ -60,7 +62,7 @@
     if (ui.phone) ui.sideOpen = false;
   });
 
-  function openSide(tab: 'inspector' | 'debug' | 'context' | 'tests' | 'help') {
+  function openSide(tab: 'inspector' | 'debug' | 'context' | 'tests' | 'recordings' | 'help') {
     ui.sideTab = tab;
     ui.sideOpen = true;
   }
@@ -111,6 +113,10 @@
         <FlaskConical size={15} />
         {#if tests.summary.fail}<span class="count fail">{tests.summary.fail}</span>{/if}
       </button>
+      <button onclick={() => openSide('recordings')} title="Recordings" aria-label="Recordings">
+        <Disc size={15} />
+        {#if recordings.current}<span class="dot rec"></span>{/if}
+      </button>
       <button onclick={() => openSide('help')} title="Help" aria-label="Help">
         <BookOpen size={15} />
       </button>
@@ -120,9 +126,9 @@
   <SvelteFlowProvider>
     <FlowCanvas
       onselect={() => {
-        // the Help and Context tabs follow the selection; otherwise show the Inspector
+        // the Help, Context and Recordings tabs follow the selection; otherwise show the Inspector
         ui.helpType = null;
-        if (ui.sideTab !== 'help' && ui.sideTab !== 'context') ui.sideTab = 'inspector';
+        if (ui.sideTab !== 'help' && ui.sideTab !== 'context' && ui.sideTab !== 'recordings') ui.sideTab = 'inspector';
         ui.sideOpen = true;
       }}
       onpaneclick={() => ui.phone && (ui.sideOpen = false)}
@@ -165,6 +171,10 @@
         <FlaskConical size={14} /> <span class="lbl">Tests</span>
         {#if tests.summary.fail}<span class="count fail">{tests.summary.fail}</span>{/if}
       </button>
+      <button class:active={ui.sideTab === 'recordings'} title="Recordings" aria-label="Recordings" onclick={() => ((ui.sideTab = 'recordings'), (ui.sideOpen = true))}>
+        <Disc size={14} /> <span class="lbl">Recordings</span>
+        {#if recordings.current}<span class="dot rec"></span>{/if}
+      </button>
       <button class:active={ui.sideTab === 'help'} title="Help" aria-label="Help" onclick={() => ((ui.sideTab = 'help'), (ui.sideOpen = true))}>
         <BookOpen size={14} /> <span class="lbl">Help</span>
       </button>
@@ -182,6 +192,8 @@
           <ContextPanel />
         {:else if ui.sideTab === 'tests'}
           <TestsPanel />
+        {:else if ui.sideTab === 'recordings'}
+          <RecordingsPanel />
         {:else}
           <DebugPanel />
         {/if}
@@ -456,5 +468,8 @@
     .editor :global(.palette) {
       display: none;
     }
+  }
+  .dot.rec {
+    background: var(--danger);
   }
 </style>

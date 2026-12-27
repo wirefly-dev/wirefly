@@ -7,6 +7,8 @@
   import { flows } from '../stores/flows.svelte';
   import { ui } from '../stores/ui.svelte';
   import { live } from '../stores/live.svelte';
+  import SubflowChoices from './SubflowChoices.svelte';
+  import type { Choice } from './reimport';
   import type { ClipboardData, FileSubflow } from '../stores/flows.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
@@ -58,11 +60,14 @@
     }
   }
 
+  let choices = $state<Record<string, Choice>>({});
+  let blocked = $state(false);
+
   function create() {
-    if (!detail || detail.missing.length) return;
+    if (!detail || detail.missing.length || blocked) return;
     busy = true;
     ui.setView('editor');
-    flows.addFromFile(detail.title, detail.tab, detail.subflows);
+    flows.addFromFile(detail.title, detail.tab, detail.subflows, choices);
     live.toast(`“${detail.title}” added${detail.tab ? ' as a new tab' : ''}: change its settings, then Deploy`, 'success', 5);
     onclose();
   }
@@ -128,6 +133,7 @@
               </li>
             {/each}
           </ul>
+          {#key detail.id}<SubflowChoices tab={detail.tab} subflows={detail.subflows ?? []} bind:choices bind:blocked />{/key}
           {#if detail.missing.length}
             <p class="warn">
               <TriangleAlert size={14} />
@@ -141,7 +147,7 @@
     </div>
     <footer>
       <span class="hint">The copy opens in a new tab. Nothing runs until you deploy it.</span>
-      <button class="primary" disabled={!detail || detail.missing.length > 0 || busy} onclick={create}>
+      <button class="primary" disabled={!detail || detail.missing.length > 0 || blocked || busy} onclick={create}>
         <Plus size={14} /> Create tab
       </button>
     </footer>
