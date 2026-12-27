@@ -299,13 +299,13 @@ class Witness(Node):
         self._rt.note("held", self, msg)  # type: ignore[attr-defined]
 
 
-def held_registry(real: Registry, used: set[str]) -> Registry:
-    """The registry of a held replay: the nodes of RUNS as they are, a witness for every other."""
+def held_registry(real: Registry, used: set[str], runs: set[str] = RUNS) -> Registry:
+    """The registry of a held replay: the nodes of `runs` as they are, a witness for every other."""
     out = copy.copy(real)
     out._types, out._sources, out._packs = dict(real._types), dict(real._sources), dict(real._packs)
     for t in used | set(real._types):
         cls = real.get(t)
-        if cls is not None and (real.source(t) == "subflow" or (t in RUNS and real.source(t) == "builtin")):
+        if cls is not None and (real.source(t) == "subflow" or (t in runs and real.source(t) == "builtin")):
             continue
         out._types[t] = type(
             "Witness",
@@ -338,9 +338,10 @@ class Sandbox(Runtime):
         self.note("error", node, msg, text=f"{type(exc).__name__}: {exc}")
         super().report_error(node, exc, msg)
 
-    def working(self) -> list[str]:
-        """The nodes that have not finished."""
-        return [title(n) for n in self.nodes.values() if n._busy or n._tasks or not n._queue.empty()]
+
+def busy(rt: Runtime) -> list[str]:
+    """The nodes that have not finished."""
+    return [title(n) for n in rt.nodes.values() if n._busy or n._tasks or not n._queue.empty()]
 
 
 class Replay:
@@ -440,7 +441,7 @@ class Replay:
     async def _settle(self, box: Sandbox) -> None:
         """Until every node is done, or only waits."""
         seen, since = -1, time.monotonic()
-        while working := box.working():
+        while working := busy(box):
             if self._full.is_set():
                 self.ending = f"stopped after {MAX_STEPS} steps: does the flow loop?"
                 return
