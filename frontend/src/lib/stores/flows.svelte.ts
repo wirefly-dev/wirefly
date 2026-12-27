@@ -2,6 +2,7 @@ import { SvelteSet } from 'svelte/reactivity';
 import { api } from '../api';
 import {
   defaultConfig,
+  findType,
   outputCount,
   typeOf,
   setLocalTypes,
@@ -16,6 +17,7 @@ import { dashboard } from './dashboard.svelte';
 import { changedConfigIds, editorConfigErrors, mergeConfigErrors, withoutEntries } from './configerrors';
 import { fieldtexts, fill } from '../editor/fieldtexts';
 import { cleanTabLabel } from '../editor/tablabel';
+import { loops, mapIds, matchSubflows, mergeConfig, needed, type Choice, type Match } from '../editor/reimport';
 import { tabDeletion } from '../editor/tabdeletion';
 import {
   edgeId,
@@ -729,11 +731,15 @@ class FlowStore {
   paste(data: ClipboardData, at?: { x: number; y: number }): number {
     if (!data?.nodes?.length) return 0;
     this.checkpoint();
+    return this.insert(data, new Map(data.nodes.map((n) => [n.id, uid(n.type)])), at);
+  }
+
+  /** The nodes, wires and groups of `data` in the active tab, under the ids of `ids`, selected. */
+  private insert(data: ClipboardData, ids: Map<string, string>, at?: { x: number; y: number }): number {
     const minX = Math.min(...data.nodes.map((n) => n.x));
     const minY = Math.min(...data.nodes.map((n) => n.y));
     const dx = at ? at.x - minX : 40;
     const dy = at ? at.y - minY : 40;
-    const ids = new Map(data.nodes.map((n) => [n.id, uid(n.type)]));
     const pasted: BNNode[] = data.nodes.map((n) => ({
       id: ids.get(n.id)!,
       type: 'bn',
@@ -747,11 +753,7 @@ class FlowStore {
     }));
     // node-list fields pointing at copied nodes follow the copies
     for (const n of pasted) {
-      for (const [k, v] of Object.entries(n.data.config)) {
-        if (Array.isArray(v) && v.every((x) => typeof x === 'string')) {
-          n.data.config[k] = v.map((x) => ids.get(x) ?? x);
-        }
-      }
+      for (const [k, v] of Object.entries(n.data.config)) n.data.config[k] = mapIds(v, ids);
     }
     const edges: BNEdge[] = data.edges
       .filter((e) => ids.has(e.source) && ids.has(e.target))
@@ -833,34 +835,74 @@ class FlowStore {
     this.structureDirty = true;
   }
 
-  /** A new flow tab holding a copy of `data` (a flow template), with fresh ids. Saved at the next deploy. */
-  /** A flow file's content: its subflows as new ones (fresh ids, so they never replace the project's own), then
-   * its tab, if it has one. Returns the new tab's id, or the first subflow's (then opened). */
-  addFromFile(title: string, tab: ClipboardData | null, subflows: FileSubflow[] = []): string {
-    const types = new Map(subflows.map((s) => [SUBFLOW_PREFIX + s.id, SUBFLOW_PREFIX + uid('subflow')]));
+  /** The subflows of a flow file against the project's own. */
+  matchSubflows(subflows: FileSubflow[]): Match[] {
+    return matchSubflows(subflows, this.toApi().subflows, (type) => findType(type)?.config.properties ?? null);
+  }
+
+  /**
+   * A flow file's content: its subflows, then its tab, if it has one. `choices` says what becomes of a subflow the
+   * project already has; by default it is added as a new one, with fresh ids, and the project's own is left alone.
+   * Returns the new tab's id, or the first subflow's (then opened).
+   */
+  addFromFile(title: string, tab: ClipboardData | null, subflows: FileSubflow[] = [], choices: Record<string, Choice> = {}): string {
+    const matches = this.matchSubflows(subflows);
+    const plan: Record<string, Choice> = Object.fromEntries(matches.map((m) => [m.file.id, (m.mine && choices[m.file.id]) || 'copy']));
+    const used = Object.keys(choices).length ? needed(tab, matches, plan) : new Set(subflows.map((s) => s.id));
+    const looped = loops(matches, plan, used, this.toApi().subflows);
+    if (looped) throw new Error(`“${looped}” would contain itself`);
+    const types = new Map(matches.map((m) => [SUBFLOW_PREFIX + m.file.id, SUBFLOW_PREFIX + (plan[m.file.id] === 'copy' ? uid('subflow') : m.mine!.id)]));
+    const target = (id: string) => types.get(SUBFLOW_PREFIX + id)!.slice(SUBFLOW_PREFIX.length);
     const retype = (d: ClipboardData): ClipboardData => ({
       ...d,
       nodes: d.nodes.map((n) => ({ ...n, type: types.get(n.type) ?? n.type })),
     });
-    const made = subflows.map((s) => {
-      const sf = new FlowTab(types.get(SUBFLOW_PREFIX + s.id)!.slice(SUBFLOW_PREFIX.length), s.label, [], [], 'subflow');
-      sf.description = s.description;
-      sf.params = s.params.map((p) => ({ ...p }));
-      sf.setIcon(s.icon || 'boxes');
+    const copies = subflows.filter((s) => used.has(s.id) && plan[s.id] === 'copy');
+    const made = copies.map((s) => {
+      const sf = new FlowTab(target(s.id), s.label, [], [], 'subflow');
+      this.describe(sf, s);
       return sf;
     });
     // every subflow exists before any graph is pasted: their instances refer to each other
     this.subflows = [...this.subflows, ...made];
-    subflows.forEach((s, i) => {
+    const replaced = matches.filter((m) => used.has(m.file.id) && plan[m.file.id] === 'replace');
+    for (const m of replaced) this.describe(this.subflow(m.mine!.id)!, m.file);
+    copies.forEach((s, i) => {
       this.activeId = made[i].id;
       this.paste(retype(s.graph), { x: 80, y: 80 });
       made[i].nodes = made[i].nodes.map((n) => ({ ...n, selected: false }));
       this.history.delete(made[i].id);
     });
+    for (const m of replaced) this.replaceGraph(this.subflow(m.mine!.id)!, retype(m.file.graph), m.nodes);
     this.structureDirty = true;
     if (tab) return this.addTabFrom(title, retype(tab));
-    this.openSubflow(made[0].id);
-    return made[0].id;
+    this.openSubflow(target(subflows[0].id));
+    return target(subflows[0].id);
+  }
+
+  private describe(sf: FlowTab, s: FileSubflow) {
+    sf.label = s.label;
+    sf.description = s.description;
+    sf.params = s.params.map((p) => ({ ...p }));
+    sf.setIcon(s.icon || 'boxes');
+  }
+
+  /** The nodes and wires of a flow file in place of a subflow's. A node that stays (`kept`: file id → its id) keeps its
+   * id, so its values, its place on the dashboard, and what the file cannot hold (see mergeConfig). */
+  private replaceGraph(sf: FlowTab, data: ClipboardData, kept: Map<string, string>) {
+    this.activeId = sf.id;
+    this.checkpoint();
+    const before = new Map(sf.nodes.map((n) => [n.id, $state.snapshot(n.data.config)]));
+    [sf.nodes, sf.edges, sf.groups] = [[], [], []];
+    if (data.nodes.length) this.insert(data, new Map(data.nodes.map((n) => [n.id, kept.get(n.id) ?? uid(n.type)])), { x: 80, y: 80 });
+    sf.nodes = sf.nodes.map((n) => {
+      const own = before.get(n.id);
+      const t = findType(n.data.type);
+      const config = own ? mergeConfig(n.data.config, { ...defaultConfig(typeOf(n.data.type)), ...own }, t?.config.properties ?? null).config : n.data.config;
+      return { ...n, selected: false, data: { ...n.data, config } };
+    });
+    this.selectedId = null;
+    for (const { node } of this.instancesOf(sf.id)) this.changed.add(node.id); // ports, parameters
   }
 
   addTabFrom(label: string, data: ClipboardData): string {
