@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Circle, Square, Play, Trash2, ChevronRight, ChevronDown, Hand, Send, CircleX, LoaderCircle, TriangleAlert } from '@lucide/svelte';
+  import { Circle, Square, Play, Trash2, FlaskConical, ChevronRight, ChevronDown, Hand, Send, CircleX, LoaderCircle, TriangleAlert } from '@lucide/svelte';
   import { recordings, type Recorded, type Recording, type Step } from '../stores/recordings.svelte';
   import { flows } from '../stores/flows.svelte';
   import { live } from '../stores/live.svelte';
@@ -51,6 +51,22 @@
     void act(() => recordings.remove(r.id));
     if (openId === r.id) openId = null;
   }
+
+  /** the message being made into a test: it can take a few seconds */
+  let making = $state<number | null>(null);
+
+  const makeTest = (id: string, index: number) =>
+    act(async () => {
+      making = index;
+      try {
+        const { title, tab, loose } = await recordings.makeTest(id, index);
+        flows.addFromFile(title, tab);
+        const types = loose.length ? ` It checks only the type of ${loose.join(', ')}: the value varies.` : '';
+        live.toast(`Test ready: read it, then deploy.${types}`, 'success', 8);
+      } finally {
+        making = null;
+      }
+    });
 
   function reveal(nodeId: string) {
     const tab = flows.tabs.find((t) => t.nodes.some((n) => n.id === nodeId));
@@ -162,6 +178,9 @@
               <div class="row">
                 <span class="hint">{m.at.toFixed(1)} s · {r.nodes[m.node]?.name ?? m.node}</span>
                 <button class="btn small" disabled={replay?.running} onclick={() => act(() => recordings.play(r.id, { index: i }))}><Play size={12} /> Replay this one</button>
+                <button class="btn small" disabled={making !== null} title="A new tab with this message, a copy of the node and an Assert" onclick={() => makeTest(r.id, i)}>
+                  {#if making === i}<LoaderCircle size={12} class="spin" />{:else}<FlaskConical size={12} />{/if} Make a test
+                </button>
               </div>
               {#if m.lost}<p class="note warn">Kept as text only: {m.lost.join(', ')}</p>{/if}
               <JsonTree value={body(m.msg)} />
@@ -207,7 +226,8 @@
   .name { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; text-align: left; }
   .name .hint { display: block; }
   .message { margin: 8px 0 0 20px; padding-top: 6px; border-top: 1px dashed var(--border); }
-  .message .row { justify-content: space-between; }
+  .message .row { flex-wrap: wrap; }
+  .message .row .hint { flex: 1; }
   .empty ol { margin: 6px 0 0; padding-left: 18px; line-height: 1.6; }
   .empty p { margin: 0; }
   .panel :global(.spin) { animation: spin 0.9s linear infinite; }

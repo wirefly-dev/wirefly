@@ -53,6 +53,7 @@ from .auth.roles import visible as visible_to_dashboard
 from .auth.routes import register as auth_register
 from .palette.startup import ensure_deps, swap_pending, waiting_packs
 from .project import ID_PATTERN, Project
+from .maketest import make_test
 from .recorder import RecordError, Recorder, decode
 from .registry import Registry, default_registry
 from .history import DeployHistory
@@ -559,6 +560,10 @@ class StartReplay(BaseModel):
     index: int | None = None
     pace: Literal["fast", "recorded"] = "fast"
     hold: bool = True
+
+
+class MakeTest(BaseModel):
+    index: int
 
 
 class RunTests(BaseModel):
@@ -1466,6 +1471,15 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
     async def start_replay(rid: str, body: StartReplay) -> dict[str, Any]:
         with recording_errors():
             return recorder.start_replay(rid, body.index, body.pace, body.hold).report()
+
+    @app.post("/api/recordings/{rid}/test")
+    async def test_from_recording(rid: str, body: MakeTest) -> dict[str, Any]:
+        """A tab for the editor: nothing is deployed."""
+        with recording_errors():
+            _, messages = await asyncio.to_thread(recorder.load, rid)
+            if not 0 <= body.index < len(messages):
+                raise KeyError(body.index)
+            return await make_test(runtime, messages[body.index]["node"], messages[body.index])
 
     @app.get("/api/replay")
     async def get_replay() -> dict[str, Any] | None:

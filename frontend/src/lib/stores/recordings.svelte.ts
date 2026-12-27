@@ -1,5 +1,6 @@
 // The messages recorded at some nodes, and their replay, kept up to date by the live connection.
 import { api } from '../api';
+import type { ClipboardData } from './flows.svelte';
 import type { Msg } from './live.svelte';
 
 export interface About {
@@ -85,6 +86,11 @@ class Recordings {
 
   async play(id: string, opts: { index?: number; pace?: 'fast' | 'recorded' } = {}) {
     this.replay = await api.post<ReplayReport>(`/api/recordings/${id}/replay`, { ...opts, hold: this.hold });
+  }
+
+  /** a tab that tests the node with this message; `loose`: its checks that look at the type only */
+  makeTest(id: string, index: number): Promise<{ title: string; tab: ClipboardData; loose: string[] }> {
+    return api.post(`/api/recordings/${id}/test`, { index });
   }
 
   async stopReplay() {
