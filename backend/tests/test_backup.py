@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import sqlite3
 import stat
 import subprocess
 import sys
@@ -15,6 +16,7 @@ from pathlib import Path
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+
 from wirefly import backup as b
 from wirefly.auth.roles import allowed
 from wirefly.server import create_app
@@ -390,3 +392,37 @@ def test_the_command(home: Path, tmp_path: Path) -> None:
     assert out.returncode == 0 and "Start Wirefly" in out.stdout
     b.apply_staged(tmp_path / "new")
     assert (tmp_path / "new/secrets.yaml").read_text() == SECRET["secrets.yaml"]
+
+
+@pytest.mark.parametrize("mode", ["delete", "wal"])
+def test_a_database_being_written_is_copied_whole(home: Path, tmp_path: Path, mode: str) -> None:
+    (home / "measures").mkdir()
+    write(home, {"measures/notes-wal": "beside no database"})
+    db = sqlite3.connect(home / "measures" / "measures.db")
+    db.execute(f"PRAGMA journal_mode={mode}")
+    db.execute("PRAGMA cache_size=1")  # what is not committed reaches the disk too
+    db.execute("CREATE TABLE m (v TEXT)")
+    db.executemany("INSERT INTO m VALUES (?)", [("kept" * 500,)] * 50)
+    db.commit()
+    if mode == "wal":
+        db.executemany("INSERT INTO m VALUES (?)", [("half" * 500,)] * 50)  # a write in progress
+    b.create(home, tmp_path / "b.zip")
+    db.rollback()
+    db.close()
+    with zipfile.ZipFile(tmp_path / "b.zip") as z:
+        names = [n for n in z.namelist() if "measures/" in n]
+        assert sorted(names) == ["project/measures/", "project/measures/measures.db", "project/measures/notes-wal"]
+        z.extractall(tmp_path / "out")
+    copy = sqlite3.connect(tmp_path / "out" / "project" / "measures" / "measures.db")
+    assert copy.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+    assert copy.execute("SELECT COUNT(*), MIN(v) FROM m").fetchone() == (50, "kept" * 500)
+    copy.close()
+
+
+def test_a_damaged_database_does_not_stop_the_backup(home: Path, tmp_path: Path) -> None:
+    broken = b.SQLITE + b"\xff" * 5000
+    (home / "measures").mkdir()
+    (home / "measures" / "measures.db").write_bytes(broken)
+    b.create(home, tmp_path / "b.zip")
+    with zipfile.ZipFile(tmp_path / "b.zip") as z:
+        assert z.read("project/measures/measures.db") == broken
