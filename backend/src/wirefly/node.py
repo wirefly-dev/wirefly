@@ -25,6 +25,7 @@ import asyncio
 import inspect
 import logging
 import re
+import time
 import uuid
 from collections.abc import Awaitable, Callable, Coroutine
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
@@ -292,6 +293,9 @@ class Node:
         except asyncio.QueueFull:
             self.status("red", "queue full — dropping messages")
             return
+        health = getattr(self._rt, "health", None)
+        if health is not None:
+            health.received[self.id] = time.time()
         recorder = getattr(self._rt, "recorder", None)
         if recorder is not None and self.id in recorder.nodes:
             recorder.add(self, msg)

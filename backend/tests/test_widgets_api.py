@@ -26,6 +26,7 @@ SAFE_GETS = {
     "/api/history",  # the kept deploys, read from history/ if it exists
     "/api/history/{entry_id}",
     "/api/profile",
+    "/api/node-health",
     "/api/git/diff",  # the last commit's flows and the files' own; git runs without its optional locks
     "/api/node-types",
     "/api/flows",

@@ -235,6 +235,9 @@ class Runtime:
         from .debugger import Debugger
 
         self.debugger = Debugger(self)  # breakpoints: messages held on their way into a node
+        from .health import Health
+
+        self.health = Health(self)  # the last message and the errors of each node
         from .profiler import Profiler
 
         self.profiler = Profiler(self)  # how long each node takes, when asked
@@ -336,6 +339,7 @@ class Runtime:
 
     async def _start_node(self, d: NodeDef) -> tuple[str | None, list[FieldError]]:
         """Start one node. Returns the error (None if it started) and every config error found."""
+        self.health.errors.pop(d.id, None)  # those of its previous version
         cls = self.registry.get(d.type)
         if cls is None:
             if d.type.startswith("desktop-"):
@@ -482,6 +486,7 @@ class Runtime:
         """Called by Node.send(): deliver `msg` to everything wired to `output`."""
         msg.setdefault("_msgid", new_msgid())
         self.sent_count[node.id] = self.sent_count.get(node.id, 0) + 1
+        self.health.sent[node.id] = time.time()
         clean = self._log(node, msg, "output", output)  # sanitized once, shared by the log and the wire events
         d = self.defs.get(node.id)
         if d is None or output >= len(d.wires):
@@ -582,6 +587,7 @@ class Runtime:
     def report_error(self, node: Node, exc: BaseException, msg: Msg | None) -> None:
         text = f"{type(exc).__name__}: {exc}"
         self.error_count[node.id] = self.error_count.get(node.id, 0) + 1
+        self.health.failed(node.id, text)
         log.warning("node %s (%s) error: %s", node.id, node.type, text)
         log.debug("".join(traceback.format_exception(exc)))
         err_msg: Msg = dict(msg) if msg else {"_msgid": new_msgid()}

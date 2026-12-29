@@ -7,7 +7,7 @@
     SunMoon,
     LayoutDashboard,
     Workflow,
-    Database,
+    Database, HeartPulse,
     FlaskConical,
     FolderGit2,
     LayoutTemplate,
@@ -104,6 +104,13 @@
           },
         ] satisfies Cmd[])
       : []),
+    {
+      id: 'health',
+      group: 'Actions',
+      label: 'Show health: errors and last message of each node',
+      icon: HeartPulse,
+      run: inEditor(() => ((ui.sideTab = 'health'), (ui.sideOpen = true))),
+    },
     {
       id: 'tests',
       group: 'Actions',
