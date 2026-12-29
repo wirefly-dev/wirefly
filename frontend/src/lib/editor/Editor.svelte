@@ -1,6 +1,6 @@
 <script lang="ts">
   import { SvelteFlowProvider } from '@xyflow/svelte';
-  import { SlidersVertical, Bug, PanelRightClose, PanelLeftOpen, BookOpen, Database, FlaskConical, Disc } from '@lucide/svelte';
+  import { SlidersVertical, Bug, PanelRightClose, PanelLeftOpen, BookOpen, Database, FlaskConical, Disc, HeartPulse } from '@lucide/svelte';
   import Palette from './Palette.svelte';
   import FlowCanvas from './FlowCanvas.svelte';
   import Inspector from './Inspector.svelte';
@@ -8,6 +8,7 @@
   import HelpPanel from '../help/HelpPanel.svelte';
   import ContextPanel from './ContextPanel.svelte';
   import TestsPanel from './TestsPanel.svelte';
+  import HealthPanel from './HealthPanel.svelte';
   import RecordingsPanel from './RecordingsPanel.svelte';
   import { recordings } from '../stores/recordings.svelte';
   import { tests } from '../stores/tests.svelte';
@@ -128,7 +129,7 @@
       onselect={() => {
         // the Help, Context and Recordings tabs follow the selection; otherwise show the Inspector
         ui.helpType = null;
-        if (ui.sideTab !== 'help' && ui.sideTab !== 'context' && ui.sideTab !== 'recordings') ui.sideTab = 'inspector';
+        if (ui.sideTab !== 'help' && ui.sideTab !== 'context' && ui.sideTab !== 'recordings' && ui.sideTab !== 'health') ui.sideTab = 'inspector';
         ui.sideOpen = true;
       }}
       onpaneclick={() => ui.phone && (ui.sideOpen = false)}
@@ -175,6 +176,9 @@
         <Disc size={14} /> <span class="lbl">Recordings</span>
         {#if recordings.current}<span class="dot rec"></span>{/if}
       </button>
+      <button class:active={ui.sideTab === 'health'} title="Health" aria-label="Health" onclick={() => ((ui.sideTab = 'health'), (ui.sideOpen = true))}>
+        <HeartPulse size={14} /> <span class="lbl">Health</span>
+      </button>
       <button class:active={ui.sideTab === 'help'} title="Help" aria-label="Help" onclick={() => ((ui.sideTab = 'help'), (ui.sideOpen = true))}>
         <BookOpen size={14} /> <span class="lbl">Help</span>
       </button>
@@ -192,6 +196,8 @@
           <ContextPanel />
         {:else if ui.sideTab === 'tests'}
           <TestsPanel />
+        {:else if ui.sideTab === 'health'}
+          <HealthPanel />
         {:else if ui.sideTab === 'recordings'}
           <RecordingsPanel />
         {:else}

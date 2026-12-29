@@ -51,7 +51,7 @@ TAG = "$wirefly"  # {TAG: kind, "v": …} stands for a value JSON does not have
 # the built-in nodes that only work on messages: what is not here is held
 RUNS = {
     "comment", "env", "catch", "status", "complete", "link-in", "link-out", "link-call",
-    "function", "template", "switch", "change", "range", "delay", "trigger", "filter", "metric",
+    "function", "template", "switch", "change", "range", "delay", "trigger", "filter", "silence", "metric",
     "json", "yaml", "xml", "csv", "html", "split", "join", "sort", "batch",
     "subflow-in", "subflow-out",
 }  # fmt: skip

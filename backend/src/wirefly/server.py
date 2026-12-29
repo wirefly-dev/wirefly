@@ -1534,6 +1534,17 @@ def create_app(project_dir: Path, ui_dir: Path | None = None, registry: Registry
             await recorder.replay.stop()
         return await get_replay()
 
+    # ---- Health: errors and last message of each node -------------------------
+    @app.get("/api/node-health")
+    async def node_health() -> dict[str, Any]:
+        return runtime.health.report()
+
+    @app.post("/api/node-health/clear")
+    async def clear_errors() -> dict[str, Any]:
+        """Forget the errors listed; what fails again comes back."""
+        runtime.health.errors.clear()
+        return runtime.health.report()
+
     # ---- Profiling: how long each node takes ----------------------------------
     @app.get("/api/profile")
     async def get_profile() -> dict[str, Any]:
