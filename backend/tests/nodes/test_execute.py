@@ -647,3 +647,102 @@ async def test_the_three_outputs_do_not_share_nested_objects(harness):
     datas = [m["data"] for _, m in h.sent]
     assert len(datas) == 3 and all(d == {"k": 1} for d in datas)
     assert len({id(d) for d in datas}) == 3  # a node mutating one branch does not change the others
+
+
+# ----------------------------------------------------------------- retries
+
+
+def flaky(tmp_path, fails: int) -> str:
+    """A command that fails `fails` times, then succeeds; it prints the number of the run."""
+    f = tmp_path / "runs"
+    return py(f"import pathlib, sys; f = pathlib.Path({str(f)!r}); n = len(f.read_text()) + 1 if f.exists() else 1; f.write_text('x' * n); print('run', n); sys.exit(3 if n <= {fails} else 0)")
+
+
+async def ended(h: NodeHarness, count: int = 1) -> None:
+    async with asyncio.timeout(10):
+        while len(on(h, 2)) < count:
+            await asyncio.sleep(0.01)
+
+
+def test_retry_config_is_off_by_default_and_last():
+    assert (Exec.Config().retries, Exec.Config().retry_delay) == (0, 5)
+    assert list(Exec.describe()["config"]["properties"])[-2:] == ["retries", "retry_delay"]
+
+
+@pytest.mark.parametrize(("retries", "fails", "runs", "code"), [(0, 1, 1, 3), (3, 2, 3, 0), (1, 5, 2, 3)])
+async def test_retries_send_the_last_run_only(tmp_path, retries, fails, runs, code):
+    h = NodeHarness(Exec, {"command": flaky(tmp_path, fails), "retries": retries, "retry_delay": 0.01})
+    await h.start()
+    await h.input({})
+    await ended(h)
+    assert on(h, 0) == [f"run {runs}\n"] and on(h, 2) == [code]
+    assert h.status["color"] == ("red" if code else "green")
+    await h.stop()
+
+
+async def test_stream_mode_sends_the_lines_of_every_run(tmp_path):
+    h = NodeHarness(Exec, {"command": flaky(tmp_path, 1), "mode": "stream", "retries": 2, "retry_delay": 0.01})
+    await h.start()
+    await h.input({})
+    await ended(h)
+    assert on(h, 0) == ["run 1", "run 2"] and on(h, 2) == [0]
+    await h.stop()
+
+
+async def test_a_timeout_is_retried_and_a_missing_program_is_not():
+    h = NodeHarness(Exec, {"command": py("import time; time.sleep(30)"), "timeout": 0.3, "retries": 1, "retry_delay": 0.01})
+    await h.start()
+    await h.input({})
+    await ended(h)
+    assert len(on(h, 2)) == 1 and h.sent[-1][1]["timeout"] is True
+    await h.stop()
+    h = NodeHarness(Exec, {"command": "no-such-program-here", "retries": 5, "retry_delay": 60})
+    await h.start()
+    await h.input({})
+    async with asyncio.timeout(5):
+        while not h.rt.errors:
+            await asyncio.sleep(0.01)
+    assert h.sent == []
+    await h.stop()
+
+
+async def test_kill_gives_up_the_retries_and_later_messages_still_retry(tmp_path):
+    h = NodeHarness(Exec, {"command": flaky(tmp_path, 1), "retries": 5, "retry_delay": 60})
+    await h.start()
+    await h.input({})
+    async with asyncio.timeout(10):
+        while "retry 1/5 in 60 s" not in (h.status or {}).get("text", ""):
+            await asyncio.sleep(0.01)
+    await h.input({"kill": True})
+    await ended(h)
+    assert on(h, 2) == [3] and on(h, 0) == ["run 1\n"]  # what the last run gave
+    await h.input({})
+    await ended(h, 2)
+    assert on(h, 2) == [3, 0]
+    await h.stop()
+
+
+async def test_a_running_command_that_is_killed_is_not_retried():
+    h = NodeHarness(Exec, {"command": py("import time; time.sleep(30)"), "retries": 5, "retry_delay": 0.01})
+    await h.start()
+    await h.input({})
+    async with asyncio.timeout(5):
+        while not h.node.running:
+            await asyncio.sleep(0.01)
+    await h.input({"kill": True})
+    await ended(h)
+    await h.wait(0.05)
+    assert len(on(h, 2)) == 1 and not h.node.running
+    await h.stop()
+
+
+async def test_stopping_the_flow_during_a_wait_sends_nothing(tmp_path):
+    h = NodeHarness(Exec, {"command": flaky(tmp_path, 9), "retries": 5, "retry_delay": 60})
+    await h.start()
+    await h.input({})
+    async with asyncio.timeout(10):
+        while "retry" not in (h.status or {}).get("text", ""):
+            await asyncio.sleep(0.01)
+    await h.stop()
+    await h.wait(0.05)
+    assert h.sent == []

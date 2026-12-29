@@ -337,6 +337,10 @@ class Converter:
         self._used: set[str] = set(taken or set())
         self.broker_options: dict[str, dict[str, Any]] = {}  # Node-RED broker id -> name, client id, TLS…
         self.broker_of: dict[str, str] = {}  # converted MQTT node id -> its Node-RED broker id
+        self._groups_by_z: dict[str, list[dict[str, Any]]] = {}  # once for all tabs, like _by_z
+        for i in self.items:
+            if i["type"] == "group":
+                self._groups_by_z.setdefault(str(i.get("z")), []).append(i)
         self._by_z: dict[str, list[dict[str, Any]]] | None = None  # built on first use (see members())
         self._containers: set[str] = set()  # ids of the imported tabs and subflows (see _index_links())
         self.link_channels: dict[str, str] = {}  # converted link in (Node-RED id) → its channel
@@ -434,7 +438,7 @@ class Converter:
             return found
 
         out = []
-        for g in (i for i in self.items if i["type"] == "group" and str(i.get("z")) == z):
+        for g in self._groups_by_z.get(z, []):
             nodes = [n for n in dict.fromkeys(inside(g, {str(g["id"])})) if n in ids]
             if not nodes:
                 continue

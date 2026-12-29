@@ -1153,3 +1153,94 @@ def test_valid_limits_are_read_from_the_environment(monkeypatch) -> None:
     monkeypatch.setenv("WIREFLY_HTTP_MAX_BODY", "2048")
     monkeypatch.setenv("WIREFLY_HTTP_MAX_PENDING", "7")
     assert (http_mod.max_body(), http_mod.max_pending()) == (2048, 7)
+
+
+# ----------------------------------------------------------------- HttpRequest: retries
+
+RETRY = {"retries": 2, "retry_delay": 0.01}
+
+
+class Script:
+    """Answers one after the other: a status, a response, or an error to raise. The last one repeats."""
+
+    def __init__(self, *answers: Any) -> None:
+        self.answers = list(answers)
+        self.bodies: list[bytes] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.bodies.append(request.content)
+        a = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
+        if isinstance(a, Exception):
+            raise a
+        return a if isinstance(a, httpx.Response) else httpx.Response(a, text="x")
+
+
+def test_retry_config_is_off_by_default_bounded_and_last():
+    c = HttpRequest.Config()
+    assert (c.retries, c.retry_delay) == (0, 5)
+    assert list(HttpRequest.describe()["config"]["properties"])[-2:] == ["retries", "retry_delay"]
+    for bad in ({"retries": -1}, {"retries": 11}, {"retries": 1.5}, {"retry_delay": 0}, {"retry_delay": 3601}):
+        with pytest.raises(ValidationError):
+            HttpRequest.Config.model_validate(bad)
+
+
+def test_the_waits_double_up_to_an_hour():
+    from wirefly.nodes._retry import wait_after
+
+    assert [wait_after(n, 5) for n in (1, 2, 3, 10)] == [5, 10, 20, 2560]
+    assert wait_after(10, 60) == 3600
+    assert (wait_after(1, 5, at_least=30), wait_after(1, 5, at_least=1e9)) == (30, 3600)
+
+
+async def test_without_retries_one_failure_is_final(new_node):
+    script = Script(503, 200)
+    h = await request_node(new_node, script)
+    await h.input({"payload": 1})
+    assert len(script.bodies) == 1 and only_sent(h)[1]["statusCode"] == 503
+
+
+@pytest.mark.parametrize("failure", [408, 429, 500, 502, 503, 504, httpx.ConnectError("no"), httpx.ReadTimeout("late")])
+async def test_retries_until_it_answers_with_the_same_body(new_node, failure):
+    script = Script(failure, failure, 200)
+    h = await request_node(new_node, script, {**RETRY, "method": "POST"})
+    await h.input({"payload": {"a": 1}})
+    assert only_sent(h)[1]["statusCode"] == 200
+    assert len(script.bodies) == 3 and len(set(script.bodies)) == 1
+    assert h.status["color"] == "green"
+
+
+async def test_after_the_last_retry_the_answer_or_the_error(new_node):
+    script = Script(503)
+    h = await request_node(new_node, script, RETRY)
+    await h.input({})
+    assert len(script.bodies) == 3 and only_sent(h)[1]["statusCode"] == 503
+    script = Script(httpx.ConnectError("no"))
+    h = await request_node(new_node, script, RETRY)
+    with pytest.raises(httpx.ConnectError):
+        await h.input({})
+    assert len(script.bodies) == 3 and h.sent == [] and h.status == {"color": "red", "text": "ConnectError"}
+
+
+@pytest.mark.parametrize("answer", [200, 201, 400, 401, 404, 501, httpx.UnsupportedProtocol("ftp"), httpx.InvalidURL("bad")])
+async def test_a_final_answer_is_not_retried(new_node, answer):
+    script = Script(answer)
+    h = await request_node(new_node, script, RETRY)
+    try:
+        await h.input({})
+    except (httpx.UnsupportedProtocol, httpx.InvalidURL):
+        pass
+    assert len(script.bodies) == 1
+
+
+@pytest.mark.parametrize(("after", "shown"), [("0.5", "0.01 s"), ("7", "7 s"), ("999999999", "3600 s"), ("-3", "0.01 s"), ("Wed, 21 Oct 2026 07:28:00 GMT", "0.01 s"), ("²", "0.01 s")])
+async def test_retry_after_is_respected(new_node, after, shown):
+    seen: list[str] = []
+    script = Script(httpx.Response(503, headers=[(b"retry-after", after.encode())]), 200)
+    h = await request_node(new_node, script, RETRY)
+    keep = h.rt.set_status
+    h.rt.set_status = lambda id, status: (seen.append((status or {}).get("text", "")), keep(id, status))
+    task = asyncio.create_task(h.input({}))
+    await until(lambda: any("retry" in t for t in seen))
+    assert next(t for t in seen if "retry" in t) == f"503: retry 1/2 in {shown}"
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)

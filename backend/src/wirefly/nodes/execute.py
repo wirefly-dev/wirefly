@@ -15,6 +15,7 @@ from pydantic import Field, field_validator
 
 from ..jsonutil import dumps
 from ..node import NODE_FAILURES, Msg, Node, SendFn
+from ._retry import retries_field, retry_delay_field, wait_after
 
 MAX_OUTPUT = 16 * 1024 * 1024  # bytes kept per stream in `wait` mode
 PIPE_GRACE = 0.5  # seconds given to the output pipes after the command exits
@@ -36,7 +37,7 @@ class Exec(Node):
     ### Inputs
     - **Input** — runs the command once per message (several can run at once). With **Append payload**
       on, `payload` is added as the last argument. A message with `kill` set to `true` stops the
-      commands still running instead.
+      commands still running instead, and gives up the retries.
 
     ### Outputs
     1. **stdout** — what the command printed: the whole text when it ends (`wait`), or one message per
@@ -56,6 +57,10 @@ class Exec(Node):
       soon as it is printed.
     - **Timeout** — seconds after which the command is stopped (SIGTERM, then SIGKILL); `0` (default):
       no limit.
+    - **Retries** — how many more times to run the command when it fails (an exit code other than `0`, or a timeout): `0`
+      (default, never) to 10.
+    - **First delay (s)** — the wait before the first retry, twice as long before each next one, up to an hour.
+      Default 5: 5 s, 10 s, 20 s…
 
     ### Details
     - The command runs in the project folder, with Wirefly's environment plus the parameters of the
@@ -65,7 +70,9 @@ class Exec(Node):
     - The exit code is sent when the command itself ends, even if a program it left running in the
       background keeps printing: that later output is not waited for.
     - Stopping the flow (redeploy) stops the commands still running.
-    - A command that cannot start (program not found…) is an error that a Catch node can handle.
+    - With retries, only the last run is sent; in `stream` mode, the lines of every run are. Only retry a command that can
+      safely run twice.
+    - A command that cannot start (program not found…) is an error that a Catch node can handle; it is not retried.
     - Status: blue with the number of commands running, then green `exit 0` or red with the code.
     """
 
@@ -83,6 +90,8 @@ class Exec(Node):
         shell: bool = Field(default=False, title="Use shell")
         mode: Literal["wait", "stream"] = Field(default="wait", title="Output")
         timeout: float = Field(default=0, ge=0, le=86400, title="Timeout")
+        retries: int = retries_field()
+        retry_delay: float = retry_delay_field()
 
         @field_validator("command")
         @classmethod
@@ -98,6 +107,7 @@ class Exec(Node):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.running: set[asyncio.subprocess.Process] = set()
+        self._killed = asyncio.Event()  # set, then replaced, by each `kill`
 
     async def on_message(self, msg: Msg, send: SendFn) -> None:
         if msg.get("kill") is True:
@@ -134,6 +144,31 @@ class Exec(Node):
             raise PermissionError(f"not allowed to run {argv[0]}") from e
 
     async def _execute(self, msg: Msg, send: SendFn) -> None:
+        killed = self._killed
+        retries = self.config.retries
+        for tried in range(1, retries + 2):
+            code, out, err, timed_out = await self._run_once(msg, send)
+            sig = signal.Signals(-code).name if code < 0 and -code in signal.Signals._value2member_map_ else None
+            text = "timeout" if timed_out else f"killed ({sig})" if sig else f"exit {code}"
+            if code == 0 or tried > retries or killed.is_set():
+                break
+            delay = wait_after(tried, self.config.retry_delay)
+            self.status("yellow", f"{text}: retry {tried}/{retries} in {delay:g} s")
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(killed.wait(), delay)
+                break  # killed: what the last run gave is sent
+        if self.config.mode == "wait":
+            await send({**msg, "payload": out.decode("utf-8", errors="replace")}, 0)
+            if err:
+                await send({**copy.deepcopy(msg), "payload": err.decode("utf-8", errors="replace")}, 1)
+        self.status("green" if code == 0 else "red", text)
+        if self.running:
+            self._show_running()
+        # its own copy: the three outputs must not share nested objects of the incoming message
+        await send({**copy.deepcopy(msg), "payload": code, "signal": sig, "timeout": timed_out}, 2)
+
+    async def _run_once(self, msg: Msg, send: SendFn) -> tuple[int, bytes, bytes, bool]:
+        """The exit code, what it printed (`wait` mode), and whether it was stopped by the timeout."""
         proc = await self._spawn(msg)
         assert proc.stdout and proc.stderr
         self.running.add(proc)
@@ -166,17 +201,7 @@ class Exec(Node):
                 reading.cancel()
                 await asyncio.gather(reading, return_exceptions=True)
             self.running.discard(proc)
-        if not streaming:
-            await send({**msg, "payload": bytes(out).decode("utf-8", errors="replace")}, 0)
-            if err:
-                await send({**copy.deepcopy(msg), "payload": bytes(err).decode("utf-8", errors="replace")}, 1)
-        sig = signal.Signals(-code).name if code < 0 and -code in signal.Signals._value2member_map_ else None
-        text = "timeout" if timed_out else f"killed ({sig})" if sig else f"exit {code}"
-        self.status("green" if code == 0 else "red", text)
-        if self.running:
-            self._show_running()
-        # its own copy: the three outputs must not share nested objects of the incoming message
-        await send({**copy.deepcopy(msg), "payload": code, "signal": sig, "timeout": timed_out}, 2)
+        return code, bytes(out), bytes(err), timed_out
 
     async def _pump(self, stream: asyncio.StreamReader, msg: Msg, send: SendFn, output: int) -> None:
         """Stream mode: one message per line, as soon as it is printed."""
@@ -218,6 +243,8 @@ class Exec(Node):
             await proc.wait()
 
     async def _kill_all(self) -> None:
+        self._killed.set()
+        self._killed = asyncio.Event()
         await asyncio.gather(*(self._terminate(p) for p in list(self.running)))
 
     async def on_stop(self) -> None:
