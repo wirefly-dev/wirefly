@@ -2005,19 +2005,21 @@ def test_every_converted_node_of_hostile_settings_passes_its_config_schema(node)
 # 15. many tabs: members grouped once
 
 
-def test_four_thousand_tabs_of_ten_nodes_convert_in_time():
+def test_many_tabs_convert_in_time_that_grows_with_their_number():
     import time
 
-    nodes: list[dict[str, Any]] = []
-    for t in range(4000):
-        nodes.append({"id": f"t{t}", "type": "tab", "label": f"T{t}"})
-        nodes += [{"id": f"t{t}n{i}", "type": "debug", "z": f"t{t}", "x": i, "y": t} for i in range(10)]
-    started = time.perf_counter()
-    r = convert(nodes)
-    # ~0.2 s on a workstation, 2.3 s seen on a busy GitHub runner: the bound only has to catch work that grows
-    # with the square of the 40,000 nodes (grouping tab members again for each node), which takes minutes
-    assert time.perf_counter() - started < 10
-    assert len(r["tabs"]) == 4000
+    def took(tabs: int) -> float:
+        nodes: list[dict[str, Any]] = []
+        for t in range(tabs):
+            nodes.append({"id": f"t{t}", "type": "tab", "label": f"T{t}"})
+            nodes += [{"id": f"t{t}n{i}", "type": "debug", "z": f"t{t}", "x": i, "y": t} for i in range(10)]
+        started = time.process_time()
+        assert len(convert(nodes)["tabs"]) == tabs
+        return time.process_time() - started
+
+    # 8 times the tabs: about 8 times as long, 64 times if tab members were grouped again for each node. A bound in
+    # seconds failed on a slow GitHub runner
+    assert min(took(4000) for _ in range(2)) < 30 * min(took(500) for _ in range(3))
 
 
 @pytest.mark.parametrize("node_type, fields", [("mqtt in", {"topic": "a", "datatype": "utf8"}), ("mqtt out", {"topic": "a", "retain": ""})])
