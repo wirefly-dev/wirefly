@@ -35,6 +35,8 @@ from ..nodes._seq import unescape
 from ..nodes.mqtt import check_broker
 from ..nodes.sequence import MAX_WAITING
 from ..project import ID_PATTERN
+from ..runtime import NodeDef
+from ..subflows import SubflowDef, find_cycle
 
 _ID_RE = re.compile(ID_PATTERN)
 NODE_W, NODE_H = 170, 48  # Node-RED positions are node centres, ours top-left corners
@@ -383,6 +385,13 @@ class Converter:
                 out_subflows.append(self.subflow(sf))
             except Exception as exc:  # noqa: BLE001 - a malformed subflow must not abort the import
                 self.report.add("warning", sf, f"subflow skipped: could not convert ({type(exc).__name__}: {exc})")
+        defs = [
+            SubflowDef(id=s["id"], label=s["label"], nodes=[NodeDef(id=n["id"], type=n["type"], flow_id=s["id"], config={}) for n in s["nodes"]])
+            for s in out_subflows
+        ]
+        if cycle := find_cycle(defs):
+            names = {s["id"]: s["label"] for s in out_subflows}
+            raise ValueError(f"a subflow of this export contains itself: {' → '.join(names[i] for i in cycle)}")
         self._wire_brokers([*out_tabs, *out_subflows], {s["id"] for s in out_subflows})
         known = {"tab", "subflow"} | CONFIG_TYPES
         orphans = [i for i in self.items if i["type"] not in known and not i.get("z")]

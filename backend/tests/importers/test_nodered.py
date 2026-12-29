@@ -2280,3 +2280,11 @@ def test_an_empty_group_is_left_out_and_a_tab_without_groups_has_no_key():
 def test_imported_groups_are_accepted_by_the_api():
     r = convert_nodes(N("debug", "a"), {"id": "g", "type": "group", "z": "t1", "name": "G", "nodes": ["a"]})
     ApiFlows.model_validate({"tabs": r["tabs"]})
+
+
+@pytest.mark.parametrize("inside", [{"a": "a"}, {"a": "b", "b": "a"}])
+def test_a_subflow_that_contains_itself_is_refused(inside):
+    nodes: list[dict[str, Any]] = [{"id": s, "type": "subflow", "name": s.upper(), "in": [], "out": []} for s in inside]
+    nodes += [{"id": f"n{s}", "type": f"subflow:{of}", "z": s, "wires": []} for s, of in inside.items()]
+    with pytest.raises(ValueError, match="contains itself: A → "):
+        convert(nodes)
