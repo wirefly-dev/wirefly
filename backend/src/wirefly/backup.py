@@ -15,6 +15,7 @@ reads the project. The files it replaces go to `.before-restore-<time>/`.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import fnmatch
 import io
 import json
@@ -23,6 +24,7 @@ import os
 import re
 import secrets
 import shutil
+import sqlite3
 import tempfile
 import time
 import zipfile
@@ -58,7 +60,9 @@ HOUR = 3  # of the night, local time
 PASSPHRASE_ENV = "WIREFLY_BACKUP_PASSPHRASE"
 
 PRIVATE = {"auth.yaml", "secrets.yaml", "push", "history", "recordings", ".ssh", ".env"}  # even when .gitignore does not say so
-CLEAR = {"context", "charts", "maps", "heatmaps"}
+CLEAR = {"context", "charts", "maps", "heatmaps", "measures"}
+SQLITE = b"SQLite format 3\0"
+SQLITE_ASIDE = ("-journal", "-wal", "-shm")  # what goes with a database: its copy is whole without them
 SKIPPED_DIRS = {"__pycache__", ".venv", "node_modules"}
 _CREDENTIALS = re.compile(rb"://[^/\s@]+@")
 
@@ -98,6 +102,13 @@ def _private(rel: PurePosixPath, ignored: list[str]) -> bool:
     return False
 
 
+def _is_sqlite(path: Path) -> bool:
+    if not path.is_file():
+        return False
+    with path.open("rb") as f:
+        return f.read(len(SQLITE)) == SQLITE
+
+
 def _walk(root: Path) -> Iterator[tuple[PurePosixPath, Path]]:
     """The folders and files of the project, links to folders left out."""
     for folder, dirs, files in os.walk(root):
@@ -116,8 +127,27 @@ def _walk(root: Path) -> Iterator[tuple[PurePosixPath, Path]]:
         dirs[:] = kept
         for name in sorted(files):
             path = here / name
+            if name.endswith(SQLITE_ASIDE) and _is_sqlite(here / name.rsplit("-", 1)[0]):
+                continue
             if path.is_file() and not (name.startswith(".") and name.endswith(".tmp")):  # not a file being written
                 yield PurePosixPath(path.relative_to(root).as_posix()), path
+
+
+def _read(path: Path) -> bytes:
+    """The file's bytes; for an SQLite database, which may be written right now, a copy of its last complete state."""
+    if not _is_sqlite(path):
+        return path.read_bytes()
+    fd, name = tempfile.mkstemp(suffix=".db")
+    os.close(fd)
+    try:
+        with contextlib.closing(sqlite3.connect(path, timeout=30)) as db, contextlib.closing(sqlite3.connect(name)) as copy:
+            db.backup(copy)
+        return Path(name).read_bytes()
+    except sqlite3.DatabaseError as exc:  # damaged: kept as it is
+        log.warning("backup: %s copied as a plain file (%s)", path.name, exc)
+        return path.read_bytes()
+    finally:
+        os.unlink(name)
 
 
 def _add(z: zipfile.ZipFile, name: str, data: bytes, mode: int) -> None:
@@ -154,7 +184,7 @@ def create(root: Path, target: Path, passphrase: str = "") -> dict[str, Any]:
                         (private if hidden else z).writestr(f"{'' if hidden else 'project/'}{rel}/", b"")
                     continue
                 try:
-                    data, mode = path.read_bytes(), path.stat().st_mode
+                    data, mode = _read(path), path.stat().st_mode
                 except FileNotFoundError:  # removed meanwhile
                     continue
                 # a repository's address may hold a password
